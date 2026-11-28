@@ -305,12 +305,6 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddClientModal(context),
-        backgroundColor: const Color(0xFF5B50EC),
-        elevation: 3,
-        child: const Icon(LucideIcons.userPlus, color: Colors.white, size: 22),
-      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -628,20 +622,6 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                           stampsRequired: stampsRequired,
                           onTap: () => context
                               .push('/merchant/clients/${client.id}'),
-                          onSms: () {
-                            final cName = client.client?.name ?? 'Client';
-                            final cPhone = client.client?.phone ?? '';
-                            final cInitials = client.client?.initials ??
-                                (cName.isNotEmpty ? cName[0].toUpperCase() : 'C');
-                            context.push(
-                              '/merchant/sms/conversation',
-                              extra: {
-                                'clientName': cName,
-                                'clientPhone': cPhone,
-                                'clientInitials': cInitials,
-                              },
-                            );
-                          },
                         );
                       },
                     ),
@@ -1065,13 +1045,11 @@ class _ClientListItem extends StatelessWidget {
     required this.client,
     required this.stampsRequired,
     required this.onTap,
-    required this.onSms,
   });
 
   final LoyaltyCardModel client;
   final int stampsRequired;
   final VoidCallback onTap;
-  final VoidCallback onSms;
 
   static const _avatarColors = [
     Color(0xFF6366F1),
@@ -1200,22 +1178,10 @@ class _ClientListItem extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            InkWell(
-              onTap: onSms,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryTint,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  LucideIcons.messageSquare,
-                  size: 16,
-                  color: Color(0xFF5B50EC),
-                ),
-              ),
+            Icon(
+              LucideIcons.chevronRight,
+              size: 18,
+              color: AppColors.textSecondary.withValues(alpha: 0.5),
             ),
           ],
         ),

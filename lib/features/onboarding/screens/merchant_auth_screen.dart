@@ -206,27 +206,9 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Back Button
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.centerLeft,
-                  icon: Icon(
-                    LucideIcons.arrowLeft,
-                    size: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/onboarding/merchant');
-                    }
-                  },
-                ),
+                const SizedBox(height: Sp.sm),
 
-                const SizedBox(height: Sp.md),
-
-                // 2. Title (Reduced size, no subtitle description)
+                // 1. Title (Reduced size, no subtitle description)
                 Text(
                   _isLogin ? 'Bon retour !' : 'Créer votre compte',
                   style: AppTextStyles.h2().copyWith(
@@ -234,13 +216,11 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                     fontSize: 20,
                     color: AppColors.textPrimary,
                   ),
-                )
-                    .animate(key: ValueKey('title_$_isLogin'))
-                    .fadeIn(duration: 200.ms),
+                ),
 
                 const SizedBox(height: Sp.md),
 
-                // 3. Segmented Capsule Control
+                // 2. Segmented Capsule Control
                 Container(
                   height: 46,
                   padding: const EdgeInsets.all(3),
@@ -336,7 +316,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                       ),
                     ],
                   ),
-                ).animate().fadeIn(duration: 400.ms),
+                ),
 
                 const SizedBox(height: Sp.xl),
 
@@ -357,9 +337,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                     }
                     return null;
                   },
-                )
-                    .animate(key: ValueKey('email_$_isLogin'))
-                    .fadeIn(duration: 300.ms),
+                ),
 
                 AppInput(
                   label: 'MOT DE PASSE',
@@ -387,9 +365,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                     }
                     return null;
                   },
-                )
-                    .animate(key: ValueKey('pass_$_isLogin'))
-                    .fadeIn(duration: 300.ms),
+                ),
 
                 if (!_isLogin)
                   PasswordRulesChecklist(password: _passwordCtrl.text),
@@ -414,7 +390,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                         ),
                       ),
                     ),
-                  ).animate().fadeIn(duration: 200.ms),
+                  ),
                   const SizedBox(height: Sp.md),
                 ],
 
@@ -494,7 +470,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   icon: LucideIcons.arrowRight,
                   loading: _loading,
                   onPressed: _handleSubmit,
-                ).animate().fadeIn(duration: 400.ms),
+                ),
 
                 const SizedBox(height: Sp.md),
 
@@ -516,7 +492,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                     ),
                     Expanded(child: Divider(color: AppColors.border.withValues(alpha: 0.5), thickness: 1)),
                   ],
-                ).animate().fadeIn(duration: 400.ms),
+                ),
 
                 const SizedBox(height: Sp.md),
 
@@ -527,7 +503,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   onTap: () {
                     if (!_loading) _continueWithSocial('google');
                   },
-                ).animate().fadeIn(duration: 400.ms),
+                ),
                 const SizedBox(height: Sp.sm),
                 _SocialAuthButton(
                   label: 'Continuer avec Apple',
@@ -535,7 +511,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   onTap: () {
                     if (!_loading) _continueWithSocial('apple');
                   },
-                ).animate().fadeIn(duration: 450.ms),
+                ),
 
                 const SizedBox(height: Sp.xl),
 
@@ -575,7 +551,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                         ],
                       ),
                     ),
-                  ).animate().fadeIn(duration: 450.ms),
+                  ),
 
               ],
             ),

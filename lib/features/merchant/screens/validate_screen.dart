@@ -438,6 +438,22 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'merchant_qr_fab',
+        onPressed: () => context.push('/merchant/more/qr-code'),
+        backgroundColor: const Color(0xFF5B50EC),
+        elevation: 4,
+        icon: const Icon(LucideIcons.qrCode, color: Colors.white, size: 20),
+        label: const Text(
+          'Mon QR Code',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            letterSpacing: 0.2,
+          ),
+        ),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -810,82 +826,126 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
   Widget _buildManualIdentifierContent(AppLocalizations t) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Recherche manuelle',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Entrez le numéro de téléphone ou le code client pour valider un tampon.',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(LucideIcons.userCheck, color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Saisie manuelle client',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Recherchez par téléphone ou code client',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           Container(
             decoration: BoxDecoration(
               color: AppColors.background,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border, width: 1.2),
             ),
             child: TextField(
               controller: _identifierCtrl,
               keyboardType: TextInputType.text,
               textCapitalization: TextCapitalization.characters,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+                letterSpacing: 0.3,
+              ),
               decoration: InputDecoration(
                 hintText: 'Ex : +228 90 12 34 56 ou CODE',
-                hintStyle:
-                    TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
-                prefixIcon: Icon(LucideIcons.phone,
-                    color: AppColors.textSecondary, size: 18),
+                hintStyle: TextStyle(
+                  color: AppColors.textSecondary.withValues(alpha: 0.7),
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w400,
+                ),
+                prefixIcon: const Icon(
+                  LucideIcons.phone,
+                  color: AppColors.primary,
+                  size: 19,
+                ),
+                suffixIcon: _identifierCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(LucideIcons.circleX, size: 16),
+                        onPressed: () {
+                          _identifierCtrl.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
                 border: InputBorder.none,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               ),
+              onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _searchClientByIdentifier(),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 50,
             child: ElevatedButton.icon(
-              onPressed: _searchClientByIdentifier,
+              onPressed: _identifierCtrl.text.trim().isNotEmpty
+                  ? _searchClientByIdentifier
+                  : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
+                disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              icon: const Icon(LucideIcons.search, size: 16, color: Colors.white),
+              icon: const Icon(LucideIcons.search, size: 18, color: Colors.white),
               label: Text(
                 t.merchantValidateSearchButton,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),

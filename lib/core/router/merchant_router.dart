@@ -147,6 +147,7 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
         final isOperatorReachable = location == '/merchant' ||
             location == '/merchant/validate' ||
             location.startsWith('/merchant/validate') ||
+            location == '/merchant/more/qr-code' ||
             location == '/merchant/more/change-password' ||
             location == '/merchant/more/profile';
 
