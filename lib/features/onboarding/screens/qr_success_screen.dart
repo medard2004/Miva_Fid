@@ -5,7 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/widgets/miva_qr_code.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -194,20 +194,11 @@ class _QrSuccessScreenState extends ConsumerState<QrSuccessScreen> {
                     ),
                     child: Column(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: QrImageView(
-                            data: qrPayload,
-                            size: 200,
-                            eyeStyle: const QrEyeStyle(
-                              eyeShape: QrEyeShape.square,
-                              color: AppColors.merchant,
-                            ),
-                          ),
+                        MivaQrCode(
+                          data: qrPayload,
+                          size: 210,
+                          type: MivaQrType.merchant,
+                          borderRadius: BorderRadius.circular(22),
                         ),
                         const SizedBox(height: Sp.sm),
                         Text(state.commerceName, style: AppTextStyles.h3()),

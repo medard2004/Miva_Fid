@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:miva_fid/core/api/core/api_exceptions.dart';
+import 'package:miva_fid/core/api/storage/local_preferences.dart';
 import 'package:miva_fid/core/errors/error_messages.dart';
 import 'package:miva_fid/core/utils/toast_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
@@ -55,6 +56,9 @@ class _JoinRestaurantScreenState extends ConsumerState<JoinRestaurantScreen>
       final result =
           await ref.read(walletProvider.notifier).joinByQrToken(qrToken);
       if (!mounted) return;
+
+      // Le code en attente a été honoré avec succès : on peut maintenant le purger
+      clearPendingJoinCode(ref);
 
       if (!result.isNew) {
         // Carte déjà existante — pas de doublon, pas de ré-adhésion : on

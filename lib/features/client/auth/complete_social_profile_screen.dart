@@ -71,7 +71,7 @@ class _CompleteSocialProfileScreenState
 
     if (success) {
       ref.read(signupFlowProvider.notifier).reset();
-      context.go(consumePostClientAuthRoute(ref));
+      context.go(postClientAuthRoute(ref));
     } else {
       handleError(
         ref.read(authProvider).lastError,

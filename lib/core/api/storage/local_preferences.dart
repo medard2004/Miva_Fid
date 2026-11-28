@@ -93,15 +93,31 @@ final hasSeenOnboardingProvider = StateProvider<bool>((ref) => false);
 /// Miroir en mémoire du `qr_token` scanné avant authentification client.
 final pendingJoinCodeProvider = StateProvider<String?>((ref) => null);
 
-/// Consomme l'éventuel `qr_token` en attente après authentification client et
-/// retourne la route cible (`/client/onboarding/join?code=...` ou
-/// `/client/wallet`).
-String consumePostClientAuthRoute(dynamic ref) {
+/// Retourne la route post-authentification client : la page de création de
+/// carte si un `qr_token` est en attente, sinon le wallet.
+///
+/// **Ne vide pas** le code en attente — cela évite la race condition entre
+/// le redirect guard du router et les callbacks d'écrans d'auth qui tentaient
+/// tous deux de consommer le code en même temps, le perdant silencieusement.
+/// Le code est purgé par [clearPendingJoinCode] uniquement une fois la carte
+/// effectivement créée (ou retrouvée) dans `JoinRestaurantScreen`.
+String postClientAuthRoute(dynamic ref) {
   final pendingCode = ref.read(pendingJoinCodeProvider) as String?;
   if (pendingCode != null && pendingCode.isNotEmpty) {
-    ref.read(pendingJoinCodeProvider.notifier).state = null;
-    ref.read(localPreferencesProvider).setPendingJoinCode(null);
     return '/client/onboarding/join?code=${Uri.encodeComponent(pendingCode)}';
   }
   return '/client/wallet';
+}
+
+/// Alias conservé pour compatibilité — appelle [postClientAuthRoute].
+@Deprecated('Utiliser postClientAuthRoute à la place')
+String consumePostClientAuthRoute(dynamic ref) => postClientAuthRoute(ref);
+
+/// Vide le `qr_token` en attente (mémoire + stockage persistant).
+///
+/// À appeler uniquement après la création effective de la carte de fidélité,
+/// jamais depuis le redirect guard ou un écran d'authentification.
+void clearPendingJoinCode(dynamic ref) {
+  ref.read(pendingJoinCodeProvider.notifier).state = null;
+  ref.read(localPreferencesProvider).setPendingJoinCode(null);
 }

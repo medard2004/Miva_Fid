@@ -6,11 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-
+import '../../../core/widgets/miva_qr_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -105,48 +104,11 @@ class QrCodeScreen extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: AppColors.merchant, width: 3),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: qrData.isEmpty
-                                ? const SizedBox(
-                                    width: 200,
-                                    height: 200,
-                                    child: Center(child: CircularProgressIndicator()),
-                                  )
-                                : QrImageView(
-                                    data: qrData,
-                                    size: 200,
-                                    eyeStyle: QrEyeStyle(
-                                      eyeShape: QrEyeShape.square,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    dataModuleStyle: QrDataModuleStyle(
-                                      dataModuleShape: QrDataModuleShape.square,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                          ),
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.merchant,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              LucideIcons.scanLine,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ],
+                      MivaQrCode(
+                        data: qrData,
+                        size: 210,
+                        type: MivaQrType.merchant,
+                        borderRadius: BorderRadius.circular(24),
                       ),
                       const SizedBox(height: Sp.md),
                       Text(

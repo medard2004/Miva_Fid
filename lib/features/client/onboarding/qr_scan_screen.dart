@@ -89,7 +89,10 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
     HapticFeedback.mediumImpact();
     _cameraController.stop();
     final token = QrLinkHelper.extractQrToken(value);
-    context.pushReplacement('/client/onboarding/join', extra: {'code': token});
+    context.pushReplacement(
+      '/client/onboarding/join?code=${Uri.encodeComponent(token)}',
+      extra: {'code': token},
+    );
   }
 
   Future<void> _openManualEntry() async {
@@ -148,7 +151,10 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
       }
       _handled = true;
       final token = QrLinkHelper.extractQrToken(code);
-      context.pushReplacement('/client/onboarding/join', extra: {'code': token});
+      context.pushReplacement(
+        '/client/onboarding/join?code=${Uri.encodeComponent(token)}',
+        extra: {'code': token},
+      );
     }
   }
 

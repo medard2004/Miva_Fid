@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:miva_fid/core/api/storage/local_preferences.dart';
 import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/error_messages.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
@@ -65,7 +66,7 @@ class _CreatePasswordScreenState extends ConsumerState<CreatePasswordScreen>
     if (success) {
       ref.read(signupFlowProvider.notifier).reset();
       showSuccessToast(ErrorMessages.signupSuccess);
-      context.go('/client/wallet');
+      context.go(postClientAuthRoute(ref));
     } else {
       handleError(
         ref.read(authProvider).lastError,

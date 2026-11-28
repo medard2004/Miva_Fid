@@ -117,6 +117,22 @@ Widget _buildClientResetPasswordScreen(GoRouterState state) {
   return const client_forgot.ForgotPasswordScreen();
 }
 
+String? _extractJoinCode(GoRouterState state) {
+  final queryCode = state.uri.queryParameters['code'];
+  if (queryCode != null && queryCode.trim().isNotEmpty) {
+    return QrLinkHelper.extractQrToken(queryCode);
+  }
+  final extra = state.extra;
+  String? raw;
+  if (extra is Map<String, dynamic>) {
+    raw = extra['code'] as String?;
+  } else if (extra is String) {
+    raw = extra;
+  }
+  if (raw == null || raw.trim().isEmpty) return null;
+  return QrLinkHelper.extractQrToken(raw);
+}
+
 const _clientPublicRoutes = {
   '/join',
   '/client/auth',
@@ -148,11 +164,10 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
       if (ref.read(appStartupProvider).isLoading) {
         if (!ref.read(authProvider).isAuthenticated &&
             (location == '/join' || location == '/client/onboarding/join')) {
-          final queryCode = state.uri.queryParameters['code'];
-          if (queryCode != null && queryCode.trim().isNotEmpty) {
-            final token = QrLinkHelper.extractQrToken(queryCode);
-            ref.read(pendingJoinCodeProvider.notifier).state = token;
-            ref.read(localPreferencesProvider).setPendingJoinCode(token);
+          final code = _extractJoinCode(state);
+          if (code != null && code.isNotEmpty) {
+            ref.read(pendingJoinCodeProvider.notifier).state = code;
+            ref.read(localPreferencesProvider).setPendingJoinCode(code);
           }
         }
         return null;
@@ -163,18 +178,17 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
       // 1. Accès racine web
       if (location == '/') {
         return isAuthenticated
-            ? consumePostClientAuthRoute(ref)
+            ? postClientAuthRoute(ref)
             : '/client/auth';
       }
 
       // 2. Gestion de l'accès public & scan QR avec redirection post-auth
       if (!isAuthenticated &&
           (location == '/join' || location == '/client/onboarding/join')) {
-        final queryCode = state.uri.queryParameters['code'];
-        if (queryCode != null && queryCode.trim().isNotEmpty) {
-          final token = QrLinkHelper.extractQrToken(queryCode);
-          ref.read(pendingJoinCodeProvider.notifier).state = token;
-          ref.read(localPreferencesProvider).setPendingJoinCode(token);
+        final code = _extractJoinCode(state);
+        if (code != null && code.isNotEmpty) {
+          ref.read(pendingJoinCodeProvider.notifier).state = code;
+          ref.read(localPreferencesProvider).setPendingJoinCode(code);
         }
         return '/client/auth';
       }
@@ -198,7 +212,7 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
           location != '/client/forgot-password';
 
       if (isAuthOnlyScreen) {
-        return consumePostClientAuthRoute(ref);
+        return postClientAuthRoute(ref);
       }
 
       return null;
@@ -228,16 +242,7 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/client/onboarding/join',
         builder: (_, state) {
-          final extra = state.extra;
-          String? code;
-          if (extra is Map<String, dynamic>) {
-            code = extra['code'] as String?;
-          } else if (extra is String) {
-            code = extra;
-          }
-          // Support direct des paramètres d'URL (Web & deep linking)
-          code ??= state.uri.queryParameters['code'];
-          return JoinRestaurantScreen(scannedCode: code);
+          return JoinRestaurantScreen(scannedCode: _extractJoinCode(state));
         },
       ),
 

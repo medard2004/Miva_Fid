@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:miva_fid/core/constants/referral_qr.dart';
@@ -105,26 +105,11 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: AppShadows.resting,
-                ),
-                child: QrImageView(
-                  data: '$referralQrPrefix${card.referralQrToken}',
-                  size: 200,
-                  backgroundColor: Colors.white,
-                  eyeStyle: const QrEyeStyle(
-                    eyeShape: QrEyeShape.square,
-                    color: Color(0xFF1E293B),
-                  ),
-                  dataModuleStyle: const QrDataModuleStyle(
-                    dataModuleShape: QrDataModuleShape.square,
-                    color: Color(0xFF1E293B),
-                  ),
-                ),
+              MivaQrCode(
+                data: '$referralQrPrefix${card.referralQrToken}',
+                size: 200,
+                type: MivaQrType.referral,
+                borderRadius: const BorderRadius.all(Radius.circular(20)),
               ),
               const SizedBox(height: 18),
               Text(

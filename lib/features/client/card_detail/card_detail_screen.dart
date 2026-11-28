@@ -19,7 +19,7 @@ import 'package:miva_fid/features/client/providers/app_providers.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:miva_fid/features/client/models/reward.dart';
 import 'package:miva_fid/features/client/widgets/components/components.dart';
 import 'package:miva_fid/features/client/widgets/shared/app_detail_bar.dart';
@@ -1099,20 +1099,12 @@ class _CardQr extends StatelessWidget {
       );
     }
 
-    return QrImageView(
+    return MivaQrCode(
       data: card.fallbackId,
       size: size,
-      backgroundColor: Colors.white,
-      // La plaque reste blanche dans les deux thèmes (lisibilité au scan) :
-      // `inkSolid`, pas `ink` qui passerait en quasi-blanc en mode sombre.
-      eyeStyle: const QrEyeStyle(
-        eyeShape: QrEyeShape.square,
-        color: AppColors.inkSolid,
-      ),
-      dataModuleStyle: const QrDataModuleStyle(
-        dataModuleShape: QrDataModuleShape.square,
-        color: AppColors.inkSolid,
-      ),
+      type: MivaQrType.clientCard,
+      customColor: card.liningColor,
+      borderRadius: const BorderRadius.all(Radius.circular(18)),
     );
   }
 }

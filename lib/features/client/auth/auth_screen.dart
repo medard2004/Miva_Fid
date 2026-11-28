@@ -65,7 +65,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with FormErrorHandler {
             .startSocialSignup(provider: provider);
         context.go('/client/complete-social-profile');
       } else {
-        context.go(consumePostClientAuthRoute(ref));
+        context.go(postClientAuthRoute(ref));
       }
     } catch (e) {
       // Une annulation utilisateur est absorbée en silence par handleError.

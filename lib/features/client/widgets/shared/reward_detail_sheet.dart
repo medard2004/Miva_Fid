@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:miva_fid/core/constants/reward_qr.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -122,18 +122,11 @@ Future<void> showRewardDetailSheet(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        QrImageView(
+                        MivaQrCode(
                           data: '$rewardQrPrefix${reward.redeemToken}',
                           size: qrSize,
-                          backgroundColor: Colors.white,
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: AppColors.inkSolid,
-                          ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.square,
-                            color: AppColors.inkSolid,
-                          ),
+                          type: MivaQrType.reward,
+                          borderRadius: const BorderRadius.all(Radius.circular(18)),
                         ),
                         const SizedBox(height: 10),
                         Row(

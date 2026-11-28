@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'miva_qr_code.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/pwa_install_service.dart';
@@ -222,17 +222,11 @@ class AppDownloadSection extends StatelessWidget {
                 style: TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.black12),
-                ),
-                child: QrImageView(
-                  data: url,
-                  size: 180,
-                ),
+              MivaQrCode(
+                data: url,
+                size: 190,
+                type: MivaQrType.download,
+                borderRadius: BorderRadius.circular(20),
               ),
               const SizedBox(height: 16),
               Row(

@@ -358,7 +358,7 @@ GoRouter appRouter(AppRouterRef ref) {
           location != '/client/reset-password' &&
           location != '/client/otp' &&
           location != '/client/forgot-password') {
-        return '/client/wallet';
+        return postClientAuthRoute(ref);
       }
 
       return null;

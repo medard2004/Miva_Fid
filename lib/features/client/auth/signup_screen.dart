@@ -88,7 +88,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
 
       context.go(result.needsProfileCompletion
           ? '/client/complete-social-profile'
-          : consumePostClientAuthRoute(ref));
+          : postClientAuthRoute(ref));
     } catch (e) {
       if (mounted) handleError(e, context: ErrorContext.socialLogin);
     }

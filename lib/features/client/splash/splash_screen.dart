@@ -77,7 +77,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     // 2. Session client restaurée
     final pendingJoinCode = ref.read(pendingJoinCodeProvider);
     if (isClientAuth) {
-      context.go(consumePostClientAuthRoute(ref));
+      context.go(postClientAuthRoute(ref));
       return;
     }
 
