@@ -2,22 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
-import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/l10n/gen/app_localizations.dart';
-import 'package:miva_fid/features/client/widgets/components/components.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 
-/// Fond du chrome caméra — volontairement fixe (jamais [AppColors.ink],
-/// qui s'inverse en mode sombre) : cet écran plein cadre reste sombre
-/// dans les deux thèmes, comme n'importe quel viseur d'appareil photo.
+/// Fond du chrome caméra — volontairement fixe et neutre, comme n'importe
+/// quel viseur d'appareil photo professionnel.
 const _kScanChrome = Color(0xFF0E0F12);
 
-/// Écran de scan QR — caméra réelle (mobile_scanner) sous un cadre net et
-/// neutre, avec repli de saisie manuelle si la caméra est indisponible.
+/// Écran de scan QR — flux caméra réel (mobile_scanner) avec cadre net
+/// et repli ergonomique de saisie manuelle si la caméra est indisponible.
 class QrScanScreen extends ConsumerStatefulWidget {
   const QrScanScreen({super.key});
 
@@ -34,6 +32,7 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
   late final MobileScannerController _cameraController;
 
   bool _handled = false;
+  bool _hasCameraError = false;
 
   @override
   void initState() {
@@ -246,10 +245,6 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Cet écran peint via les tokens statiques d'AppColors, invisibles pour
-    // le système de dépendances de Flutter : observer la luminosité
-    // effective est son seul déclencheur de rebuild sur une bascule
-    // clair/sombre.
     ref.watch(appBrightnessProvider);
     final t = AppLocalizations.of(context)!;
     final size = MediaQuery.of(context).size;
@@ -260,206 +255,365 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
       backgroundColor: _kScanChrome,
       body: Stack(
         children: [
-          // ── Flux caméra réel ────────────────────────────────────────────
-          Positioned.fill(
-            child: MobileScanner(
-              controller: _cameraController,
-              onDetect: _onDetect,
-              errorBuilder: (context, error) =>
-                  _CameraUnavailable(onManualEntry: _openManualEntry),
+          // ── Flux caméra réel (uniquement si pas d'erreur matérielle) ─────
+          if (!_hasCameraError) ...[
+            Positioned.fill(
+              child: MobileScanner(
+                controller: _cameraController,
+                onDetect: _onDetect,
+                errorBuilder: (context, error) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && !_hasCameraError) {
+                      setState(() => _hasCameraError = true);
+                    }
+                  });
+                  return const SizedBox.shrink();
+                },
+              ),
             ),
-          ),
-          // Voile sombre pour garder l'overlay lisible sur l'image caméra.
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Container(color: Colors.black.withValues(alpha: 0.32)),
+            // Voile sombre pour garder l'overlay lisible sur l'image caméra.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(color: Colors.black.withValues(alpha: 0.32)),
+              ),
             ),
-          ),
+          ],
 
           SafeArea(
             child: Column(
               children: [
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  child: Row(
-                    children: [
-                      Semantics(
-                        button: true,
-                        label: t.commonBack,
-                        child: GestureDetector(
-                          onTap: () => context.go('/client/wallet'),
-                          behavior: HitTestBehavior.opaque,
-                          child: const SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            t.qrScanTitle,
-                            style: AppTextStyles.eyebrow(
-                                color: Colors.white.withValues(alpha: 0.85)),
-                          ),
-                        ),
-                      ),
-                      Semantics(
-                        button: true,
-                        label: t.qrToggleFlash,
-                        child: GestureDetector(
-                          onTap: () => _cameraController.toggleTorch(),
-                          behavior: HitTestBehavior.opaque,
-                          child: const SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Icon(LucideIcons.zap,
-                                color: Colors.white, size: 20),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _buildAppBar(context, t),
 
-                const Spacer(flex: 2),
-
-                // ── Cadre QR animé ────────────────────────────────────────
-                AnimatedBuilder(
-                  animation: _pulseAnim,
-                  builder: (context, child) {
-                    return Transform.scale(
-                        scale: _pulseAnim.value, child: child);
-                  },
-                  child: SizedBox(
-                    width: frameW,
-                    height: frameH,
-                    child: Stack(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.5),
-                                width: 1.2),
-                          ),
-                        ),
-                        ..._buildCorners(frameW, frameH),
-                        AnimatedBuilder(
-                          animation: _scanAnim,
-                          builder: (context, _) {
-                            final top = 16.0 + (frameH - 32) * _scanAnim.value;
-                            return Positioned(
-                              left: 20,
-                              right: 20,
-                              top: top,
-                              child: Container(
-                                height: 2,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Colors.transparent,
-                                      AppColors.primary.withValues(alpha: 0.9),
-                                      AppColors.primary,
-                                      AppColors.primary.withValues(alpha: 0.9),
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.primary
-                                          .withValues(alpha: 0.5),
-                                      blurRadius: 8,
-                                      spreadRadius: 1,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 36),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    t.qrPlaceInFrame,
-                    style: AppTextStyles.bodyMedium(
-                        color: Colors.white.withValues(alpha: 0.8)),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Bouton de saisie manuelle clairement visible et professionnel
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _openManualEntry,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.25),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              LucideIcons.keyboard,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              t.qrManualEntryLabel,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ],
-                        ),
+                if (_hasCameraError)
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: _buildCameraErrorCard(t),
                       ),
                     ),
-                  ),
-                ),
+                  )
+                else ...[
+                  const Spacer(flex: 2),
 
-                const Spacer(flex: 3),
+                  // ── Cadre QR animé ────────────────────────────────────────
+                  _buildScanFrame(frameW, frameH),
+
+                  const SizedBox(height: 36),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      t.qrPlaceInFrame,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Bouton de saisie manuelle stylisé
+                  _buildBottomManualEntryButton(t),
+
+                  const Spacer(flex: 3),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAppBar(BuildContext context, AppLocalizations t) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: t.commonBack,
+            child: GestureDetector(
+              onTap: () => context.go('/client/wallet'),
+              behavior: HitTestBehavior.opaque,
+              child: const SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                t.qrScanTitle.toUpperCase(),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
+              ),
+            ),
+          ),
+          if (!_hasCameraError)
+            Semantics(
+              button: true,
+              label: t.qrToggleFlash,
+              child: GestureDetector(
+                onTap: () => _cameraController.toggleTorch(),
+                behavior: HitTestBehavior.opaque,
+                child: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(LucideIcons.zap, color: Colors.white, size: 20),
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+
+  /// Carte épurée et moderne quand la caméra est indisponible (émulateur, permission, etc.)
+  Widget _buildCameraErrorCard(AppLocalizations t) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(maxWidth: 380),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      decoration: BoxDecoration(
+        color: const Color(0xFF14161E),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.1),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 30,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Badge icône
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: const Color(0xFF241C24),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFFF87171).withValues(alpha: 0.3),
+                width: 1.2,
+              ),
+            ),
+            child: const Center(
+              child: Icon(
+                LucideIcons.cameraOff,
+                size: 28,
+                color: Color(0xFFF87171),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Titre sans-serif moderne (remplace l'ancien serif Cormorant)
+          Text(
+            t.qrCameraUnavailableTitle,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              color: Colors.white,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+
+          // Message explicatif
+          Text(
+            t.qrCameraUnavailableMessage,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w400,
+              height: 1.5,
+              color: Colors.white.withValues(alpha: 0.65),
+            ),
+          ),
+          const SizedBox(height: 26),
+
+          // Bouton principal de saisie manuelle
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: _openManualEntry,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(LucideIcons.keyboard, size: 18, color: Colors.white),
+              label: Text(
+                t.qrManualEntryLabel,
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Bouton discret pour réessayer la caméra
+          TextButton.icon(
+            onPressed: () {
+              setState(() => _hasCameraError = false);
+              _cameraController.start();
+            },
+            icon: const Icon(LucideIcons.refreshCw, size: 14, color: Colors.white54),
+            label: Text(
+              'Réessayer la caméra',
+              style: GoogleFonts.plusJakartaSans(
+                color: Colors.white60,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScanFrame(double frameW, double frameH) {
+    return AnimatedBuilder(
+      animation: _pulseAnim,
+      builder: (context, child) {
+        return Transform.scale(
+          scale: _pulseAnim.value,
+          child: child,
+        );
+      },
+      child: SizedBox(
+        width: frameW,
+        height: frameH,
+        child: Stack(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.5),
+                  width: 1.2,
+                ),
+              ),
+            ),
+            ..._buildCorners(frameW, frameH),
+            AnimatedBuilder(
+              animation: _scanAnim,
+              builder: (context, _) {
+                final top = 16.0 + (frameH - 32) * _scanAnim.value;
+                return Positioned(
+                  left: 20,
+                  right: 20,
+                  top: top,
+                  child: Container(
+                    height: 2,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          AppColors.primary.withValues(alpha: 0.9),
+                          AppColors.primary,
+                          AppColors.primary.withValues(alpha: 0.9),
+                          Colors.transparent,
+                        ],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.5),
+                          blurRadius: 8,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomManualEntryButton(AppLocalizations t) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _openManualEntry,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.25),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  LucideIcons.keyboard,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  t.qrManualEntryLabel,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -473,85 +627,54 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
 
     return [
       const Positioned(
-          left: 0,
-          top: 0,
-          child: _Corner(
-              len: len,
-              thick: thick,
-              r: r,
-              color: color,
-              flipX: false,
-              flipY: false)),
-      const Positioned(
-          right: 0,
-          top: 0,
-          child: _Corner(
-              len: len,
-              thick: thick,
-              r: r,
-              color: color,
-              flipX: true,
-              flipY: false)),
-      const Positioned(
-          left: 0,
-          bottom: 0,
-          child: _Corner(
-              len: len,
-              thick: thick,
-              r: r,
-              color: color,
-              flipX: false,
-              flipY: true)),
-      const Positioned(
-          right: 0,
-          bottom: 0,
-          child: _Corner(
-              len: len,
-              thick: thick,
-              r: r,
-              color: color,
-              flipX: true,
-              flipY: true)),
-    ];
-  }
-}
-
-/// Repli affiché quand la caméra est inaccessible (permission refusée,
-/// matériel absent, plateforme non supportée).
-class _CameraUnavailable extends StatelessWidget {
-  final VoidCallback onManualEntry;
-  const _CameraUnavailable({required this.onManualEntry});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    return Container(
-      color: _kScanChrome,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(LucideIcons.cameraOff,
-                  size: 40, color: Colors.white70),
-              const SizedBox(height: 16),
-              Text(t.qrCameraUnavailableTitle,
-                  style: AppTextStyles.displayMedium(color: Colors.white)),
-              const SizedBox(height: 8),
-              Text(
-                t.qrCameraUnavailableMessage,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMedium(
-                    color: Colors.white.withValues(alpha: 0.7)),
-              ),
-              const SizedBox(height: 20),
-              AppButton(label: t.qrManualEntryLabel, onTap: onManualEntry),
-            ],
-          ),
+        left: 0,
+        top: 0,
+        child: _Corner(
+          len: len,
+          thick: thick,
+          r: r,
+          color: color,
+          flipX: false,
+          flipY: false,
         ),
       ),
-    );
+      const Positioned(
+        right: 0,
+        top: 0,
+        child: _Corner(
+          len: len,
+          thick: thick,
+          r: r,
+          color: color,
+          flipX: true,
+          flipY: false,
+        ),
+      ),
+      const Positioned(
+        left: 0,
+        bottom: 0,
+        child: _Corner(
+          len: len,
+          thick: thick,
+          r: r,
+          color: color,
+          flipX: false,
+          flipY: true,
+        ),
+      ),
+      const Positioned(
+        right: 0,
+        bottom: 0,
+        child: _Corner(
+          len: len,
+          thick: thick,
+          r: r,
+          color: color,
+          flipX: true,
+          flipY: true,
+        ),
+      ),
+    ];
   }
 }
 
@@ -593,11 +716,12 @@ class _CornerPainter extends CustomPainter {
   final double len, thick, r;
   final Color color;
 
-  const _CornerPainter(
-      {required this.len,
-      required this.thick,
-      required this.r,
-      required this.color});
+  const _CornerPainter({
+    required this.len,
+    required this.thick,
+    required this.r,
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
