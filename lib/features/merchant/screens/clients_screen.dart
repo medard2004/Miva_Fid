@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/domain/loyalty_level.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
 import '../../../core/widgets/merchant_offline_error_widget.dart';
 import '../../../core/widgets/tier_level_icon.dart';
 import '../../../l10n/gen/app_localizations.dart';
@@ -122,175 +121,6 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     ref.read(clientsNotifierProvider.notifier).applyFilter(applied);
   }
 
-  void _showAddClientModal(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController(text: '+228 ');
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return Container(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 16,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryTint,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          LucideIcons.userPlus,
-                          color: Color(0xFF5B50EC),
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Ajouter un client',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(LucideIcons.x,
-                            size: 20, color: AppColors.textSecondary),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  Text(
-                    'Nom complet',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: nameCtrl,
-                    style: TextStyle(fontSize: 14, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'Ex: Koffi Mensah',
-                      hintStyle: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
-                      prefixIcon: Icon(LucideIcons.user,
-                          size: 17, color: AppColors.textSecondary),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    'Numéro de téléphone',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    style: TextStyle(fontSize: 14, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: '+228 90 00 00 00',
-                      hintStyle: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
-                      prefixIcon: Icon(LucideIcons.phone,
-                          size: 17, color: AppColors.textSecondary),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final name = nameCtrl.text.trim();
-                        final phone = phoneCtrl.text.trim();
-                        final digitsOnly = phone.replaceAll(RegExp(r'[^\d]'), '');
-
-                        if (name.isEmpty || name.length < 2) {
-                          ToastService.showError('Le nom doit comporter au moins 2 caractères');
-                          return;
-                        }
-                        if (digitsOnly.length < 8) {
-                          ToastService.showError('Veuillez saisir un numéro de téléphone valide (au moins 8 chiffres)');
-                          return;
-                        }
-                        Navigator.pop(ctx);
-                        ToastService.showSuccess(
-                            'Client $name ajouté avec succès');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF5B50EC),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Enregistrer le client',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(appBrightnessProvider);
@@ -305,12 +135,6 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddClientModal(context),
-        backgroundColor: const Color(0xFF5B50EC),
-        elevation: 3,
-        child: const Icon(LucideIcons.userPlus, color: Colors.white, size: 22),
-      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -628,20 +452,6 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                           stampsRequired: stampsRequired,
                           onTap: () => context
                               .push('/merchant/clients/${client.id}'),
-                          onSms: () {
-                            final cName = client.client?.name ?? 'Client';
-                            final cPhone = client.client?.phone ?? '';
-                            final cInitials = client.client?.initials ??
-                                (cName.isNotEmpty ? cName[0].toUpperCase() : 'C');
-                            context.push(
-                              '/merchant/sms/conversation',
-                              extra: {
-                                'clientName': cName,
-                                'clientPhone': cPhone,
-                                'clientInitials': cInitials,
-                              },
-                            );
-                          },
                         );
                       },
                     ),
@@ -1065,13 +875,11 @@ class _ClientListItem extends StatelessWidget {
     required this.client,
     required this.stampsRequired,
     required this.onTap,
-    required this.onSms,
   });
 
   final LoyaltyCardModel client;
   final int stampsRequired;
   final VoidCallback onTap;
-  final VoidCallback onSms;
 
   static const _avatarColors = [
     Color(0xFF6366F1),
@@ -1200,22 +1008,10 @@ class _ClientListItem extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            InkWell(
-              onTap: onSms,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryTint,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  LucideIcons.messageSquare,
-                  size: 16,
-                  color: Color(0xFF5B50EC),
-                ),
-              ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.textSecondary.withValues(alpha: 0.4),
             ),
           ],
         ),

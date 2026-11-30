@@ -408,76 +408,55 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                         ),
                         const SizedBox(height: 12),
 
-                        // 2. ACTION BUTTONS ROW
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SizedBox(
-                                height: 46,
-                                child: ElevatedButton.icon(
-                                  onPressed: () {
-                                    final digitsOnly = clientPhone.replaceAll(RegExp(r'[^\d]'), '');
-                                    if (digitsOnly.length < 8) {
-                                      AppToast.error(context, 'Numéro de téléphone invalide pour l\'envoi de SMS');
-                                      return;
-                                    }
-                                    context.push(
-                                      '/merchant/sms/conversation',
-                                      extra: {
-                                        'clientName': clientName,
-                                        'clientPhone': clientPhone,
-                                        'clientInitials': clientInitials,
-                                      },
-                                    );
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                  icon: const Icon(LucideIcons.messageSquare,
-                                      size: 16, color: Colors.white),
-                                  label: const Text(
-                                    'SMS',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
+                        // 2. ACTION CALL BUTTON (REDESIGNED)
+                        Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ElevatedButton.icon(
+                            onPressed: () => _makeCall(clientPhone),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              minimumSize: const Size.fromHeight(50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: SizedBox(
-                                height: 46,
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _makeCall(clientPhone),
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.surface,
-                                    side: BorderSide(color: AppColors.border),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                  icon: Icon(LucideIcons.phone,
-                                      size: 16, color: AppColors.textPrimary),
-                                  label: Text(
-                                    'Appeler',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
+                            icon: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                LucideIcons.phone,
+                                size: 16,
+                                color: Colors.white,
                               ),
                             ),
-                          ],
+                            label: Text(
+                              clientPhone.isNotEmpty
+                                  ? 'Appeler le client ($clientPhone)'
+                                  : 'Appeler le client',
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                                color: Colors.white,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: Sp.sm),
                         SizedBox(

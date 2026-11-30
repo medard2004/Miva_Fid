@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/api/config/api_constants.dart';
 import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/utils/toast_service.dart';
 import '../../../core/widgets/app_dialog.dart';
-import '../../../core/widgets/header_mode_switcher.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../models/loyalty_card_model.dart';
 import '../providers/merchant_auth_provider.dart';
@@ -490,30 +491,179 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(appBrightnessProvider);
-    // Un opérateur n'a pas accès au dashboard (`MerchantShell` le confine à
-    // cet écran) : sans ce menu, il n'aurait aucun moyen de changer son mot
-    // de passe ou de se déconnecter.
     final isAdmin = ref.watch(isAdminProvider);
-    final staffName = ref.watch(merchantAuthProvider).restaurant?.staffName;
+    final restaurant = ref.watch(merchantAuthProvider).restaurant;
+    final merchantName = restaurant?.name ?? 'Mon Commerce';
+    final staffName = restaurant?.staffName;
+    final rawLogoUrl = restaurant?.logoUrl?.trim() ??
+        (restaurant?.loyaltyConfig['logo_url'] as String?)?.trim();
+    final hasLogo = rawLogoUrl != null && rawLogoUrl.isNotEmpty;
     final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            // ── TOP APP BAR ──────────────────────────────────────────────
+            // ── TOP APP BAR (PROFESSIONAL MERCHANT HEADER) ───────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
               child: Row(
                 children: [
-                  const HeaderModeSwitcher(isMerchant: true),
-                  const Spacer(),
+                  // Merchant identity (logo + name) on the left
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.border.withValues(alpha: 0.8),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: hasLogo
+                                ? CachedNetworkImage(
+                                    imageUrl: ApiConstants.resolveMediaUrl(rawLogoUrl),
+                                    httpHeaders: ApiConstants.mediaHeaders(
+                                        ApiConstants.resolveMediaUrl(rawLogoUrl)),
+                                    imageRenderMethodForWeb: ApiConstants.webRenderMethodFor(
+                                        ApiConstants.resolveMediaUrl(rawLogoUrl)),
+                                    width: 40,
+                                    height: 40,
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, __) => Container(color: AppColors.surface),
+                                    errorWidget: (_, __, ___) => Center(
+                                      child: Icon(
+                                        LucideIcons.store,
+                                        color: AppColors.textPrimary,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  )
+                                : Center(
+                                    child: Icon(
+                                      LucideIcons.store,
+                                      color: AppColors.textPrimary,
+                                      size: 20,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            merchantName,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                              color: AppColors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  // Actions on the right
+                  // 1. Quick QR button (matching notification button surface & border)
+                  InkWell(
+                    onTap: () => context.push('/merchant/qrcode'),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.qrCode,
+                            size: 16,
+                            color: AppColors.textPrimary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Mon QR',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 2. Notifications if Admin
+                  if (isAdmin) ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => context.push('/merchant/more/notifications'),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              LucideIcons.bell,
+                              size: 17,
+                              color: AppColors.textPrimary,
+                            ),
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.warning,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // 3. User menu if Operator
                   if (!isAdmin) ...[
+                    const SizedBox(width: 8),
                     PopupMenuButton<String>(
                       icon: Container(
-                        width: 38,
-                        height: 38,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(12),
@@ -521,7 +671,7 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
                         ),
                         child: Icon(
                           LucideIcons.user,
-                          size: 18,
+                          size: 17,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -579,42 +729,6 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
                       ],
                     ),
                   ],
-                  if (isAdmin)
-                    InkWell(
-                      onTap: () => context.push('/merchant/more/notifications'),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Icon(
-                              LucideIcons.bell,
-                              size: 18,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.warning,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
               ),
             ),

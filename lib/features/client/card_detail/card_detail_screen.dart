@@ -63,12 +63,32 @@ class CardDetailScreen extends ConsumerWidget {
       backgroundColor: AppColors.surface,
       appBar: AppDetailBar(
         title: t.cardDetailTitle,
-        trailing: IconButton(
-          onPressed: () =>
-              _showExportModal(context, ref, card, _exportBoundaryKey, t),
-          icon: const Icon(LucideIcons.share2,
-              color: AppColors.primary, size: 20),
-          tooltip: t.cardDetailExportTooltip,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              onPressed: () => CardExportService.exportAndShareCard(
+                context,
+                card,
+                'download',
+                _exportBoundaryKey,
+              ),
+              icon: const Icon(LucideIcons.download,
+                  color: AppColors.primary, size: 20),
+              tooltip: t.cardDetailDownloadTitle,
+            ),
+            IconButton(
+              onPressed: () => CardExportService.exportAndShareCard(
+                context,
+                card,
+                'share',
+                _exportBoundaryKey,
+              ),
+              icon: const Icon(LucideIcons.share2,
+                  color: AppColors.primary, size: 20),
+              tooltip: t.cardDetailShareTitle,
+            ),
+          ],
         ),
       ),
       body: SafeArea(
@@ -239,158 +259,6 @@ class CardDetailScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Modal d'exportation et de partage de la carte.
-void _showExportModal(BuildContext context, WidgetRef ref, LoyaltyCard card,
-    GlobalKey exportKey, AppLocalizations t) {
-  showModalBottomSheet(
-    context: context,
-    builder: (context) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionEyebrow(t.cardDetailExportSheetTitle),
-                    const SizedBox(height: 4),
-                    Text(card.restaurantName,
-                        style: AppTextStyles.displayMedium()
-                            .copyWith(fontSize: 20)),
-                  ],
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: Icon(LucideIcons.x, color: AppColors.ink, size: 20),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _ExportOptionTile(
-              icon: LucideIcons.wallet,
-              title: 'Ajouter à Google Wallet',
-              subtitle: 'Enregistrer la carte dans Google Wallet',
-              onTap: () {
-                Navigator.pop(context);
-                WalletPassService.addToGoogleWallet(
-                  context: context,
-                  ref: ref,
-                  card: card,
-                  exportKey: exportKey,
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            _ExportOptionTile(
-              icon: LucideIcons.bookmarkPlus,
-              title: t.cardDetailSaveTitle,
-              subtitle: t.cardDetailSaveSubtitle,
-              onTap: () {
-                Navigator.pop(context);
-                CardExportService.exportAndShareCard(
-                    context, card, 'save', exportKey);
-              },
-            ),
-            const SizedBox(height: 10),
-            _ExportOptionTile(
-              icon: LucideIcons.download,
-              title: t.cardDetailDownloadTitle,
-              subtitle: t.cardDetailDownloadSubtitle,
-              onTap: () {
-                Navigator.pop(context);
-                CardExportService.exportAndShareCard(
-                    context, card, 'download', exportKey);
-              },
-            ),
-            const SizedBox(height: 10),
-            _ExportOptionTile(
-              icon: LucideIcons.share2,
-              title: t.cardDetailShareTitle,
-              subtitle: t.cardDetailShareSubtitle,
-              isHighlight: true,
-              onTap: () {
-                Navigator.pop(context);
-                CardExportService.exportAndShareCard(
-                    context, card, 'share', exportKey);
-              },
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-class _ExportOptionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool isHighlight;
-
-  const _ExportOptionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.isHighlight = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      backgroundColor: isHighlight ? AppColors.primary : AppColors.surfaceCard,
-      bordered: !isHighlight,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: isHighlight ? Colors.white : AppColors.primary,
-            size: 22,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.label(
-                    color: isHighlight ? Colors.white : AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.bodySmall(
-                    color: isHighlight
-                        ? Colors.white.withValues(alpha: 0.8)
-                        : AppColors.inkMuted(opacity: 0.65),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            LucideIcons.chevronRight,
-            color: isHighlight
-                ? Colors.white.withValues(alpha: 0.7)
-                : AppColors.inkMuted(opacity: 0.3),
-            size: 18,
-          ),
-        ],
       ),
     );
   }

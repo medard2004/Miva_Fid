@@ -175,9 +175,9 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
                   ),
                   _buildNavItem(
                     index: 3,
-                    icon: Icons.chat_bubble_outline_rounded,
-                    activeIcon: Icons.chat_bubble_rounded,
-                    label: t.merchantNavSms,
+                    icon: Icons.notifications_none_rounded,
+                    activeIcon: Icons.notifications_rounded,
+                    label: 'Message',
                     currentIndex: currentIndex,
                     ref: ref,
                   ),

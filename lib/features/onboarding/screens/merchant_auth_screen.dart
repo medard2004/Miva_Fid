@@ -1,7 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -222,27 +221,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Back Button
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.centerLeft,
-                  icon: Icon(
-                    LucideIcons.arrowLeft,
-                    size: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/onboarding/merchant');
-                    }
-                  },
-                ),
-
-                const SizedBox(height: Sp.md),
-
-                // 2. Title (Reduced size, no subtitle description)
+                // 1. Title (Reduced size, no subtitle description)
                 Text(
                   _isLogin ? 'Bon retour !' : 'Créer votre compte',
                   style: AppTextStyles.h2().copyWith(
@@ -592,15 +571,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   showBoth: true,
                 ),
               ],
-            )
-                .animate()
-                .fadeIn(duration: 160.ms, curve: Curves.easeOutCubic)
-                .slideY(
-                  begin: 0.015,
-                  end: 0,
-                  duration: 160.ms,
-                  curve: Curves.easeOutCubic,
-                ),
+            ),
           ),
         ),
       ),
