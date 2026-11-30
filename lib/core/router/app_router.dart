@@ -88,7 +88,9 @@ import '../../features/merchant/screens/cashback_settings_screen.dart';
 import '../../features/merchant/screens/change_password_screen.dart';
 import '../../features/merchant/screens/reviews_screen.dart';
 import '../../features/merchant/screens/proximity_notification_screen.dart';
-import '../../features/qr_manager/screens/qr_manager_dashboard_screen.dart';
+import '../../features/qr_manager/providers/qr_admin_auth_provider.dart';
+import '../../features/qr_manager/screens/qr_admin_login_screen.dart';
+import '../../features/qr_manager/screens/qr_admin_shell_screen.dart';
 import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/onboarding/screens/forgot_password_screen.dart';
 import '../../features/onboarding/screens/merchant_auth_screen.dart';
@@ -216,6 +218,14 @@ class _AuthRefreshNotifier extends ChangeNotifier {
         }
       },
     );
+    ref.listen<QrAdminAuthState>(
+      qrAdminAuthProvider,
+      (previous, next) {
+        if (previous?.isAuthenticated != next.isAuthenticated) {
+          notifyListeners();
+        }
+      },
+    );
   }
 }
 
@@ -260,6 +270,18 @@ GoRouter appRouter(AppRouterRef ref) {
     refreshListenable: _AuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      // Espace indépendant de gestion des QR codes
+      if (location.startsWith('/qr-admin')) {
+        final isQrAdmin = ref.read(qrAdminAuthProvider).isAuthenticated;
+        if (!isQrAdmin && location != '/qr-admin/login') {
+          return '/qr-admin/login';
+        }
+        if (isQrAdmin && location == '/qr-admin/login') {
+          return '/qr-admin';
+        }
+        return null;
+      }
 
       // Les liens courts de QR codes (/q/:code) gèrent leur propre logique (public vs staff)
       if (location.startsWith('/q/')) {
@@ -962,8 +984,12 @@ GoRouter appRouter(AppRouterRef ref) {
         pageBuilder: (_, __) => _fade(const QrCodeScreen()),
       ),
       GoRoute(
-        path: '/merchant/qr-manager',
-        pageBuilder: (_, __) => _slide(const QrManagerDashboardScreen()),
+        path: '/qr-admin/login',
+        pageBuilder: (_, __) => _fade(const QrAdminLoginScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin',
+        pageBuilder: (_, __) => _slide(const QrAdminShellScreen()),
       ),
       GoRoute(
         path: '/q/:code',

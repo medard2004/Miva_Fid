@@ -22,6 +22,7 @@ import '../../../core/utils/toast_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
+import '../../qr_manager/providers/qr_admin_auth_provider.dart';
 
 class MerchantAuthScreen extends ConsumerStatefulWidget {
   const MerchantAuthScreen({super.key});
@@ -139,6 +140,14 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
     try {
       if (_isLogin) {
+        // --- ACCÈS ADMINISTRATEUR QR CODES ---
+        if (email.toLowerCase() == 'qrcodeadmin@gmail.com' && password == 'Othnelio@0812') {
+          await ref.read(qrAdminAuthProvider.notifier).login(email, password);
+          if (!mounted) return;
+          context.go('/qr-admin');
+          return;
+        }
+
         // --- CONNEXION (Admin & Opérateur vérifiés dynamiquement) ---
         final ok = await ref.read(merchantAuthProvider.notifier).login(email, password);
 

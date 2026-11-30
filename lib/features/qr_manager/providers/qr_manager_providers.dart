@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
 import '../data/qr_manager_repository.dart';
 import '../models/managed_qr_code.dart';
+import 'qr_admin_auth_provider.dart';
 
 /// Provider du repository de gestion des QR codes.
 final qrManagerRepositoryProvider = Provider<QrManagerRepository>((ref) {
@@ -10,12 +11,16 @@ final qrManagerRepositoryProvider = Provider<QrManagerRepository>((ref) {
 
 /// Provider vérifiant si l'utilisateur connecté est un membre autorisé de l'équipe MivaFid.
 final isStaffMemberProvider = Provider<bool>((ref) {
+  // 1. Session admin QR dédiée (qrcodeadmin@gmail.com)
+  final qrAdminAuth = ref.watch(qrAdminAuthProvider);
+  if (qrAdminAuth.isAuthenticated) return true;
+
+  // 2. Compte merchant connecté rôle admin ou staff
   final merchantAuth = ref.watch(merchantAuthProvider);
   if (!merchantAuth.isAuthenticated) return false;
   final restaurant = merchantAuth.restaurant;
   if (restaurant == null) return false;
 
-  // Membre staff explicite ou compte restaurant principal / admin
   final isStaffActor = restaurant.actorType == 'staff';
   final isAdminRole = restaurant.staffRole == 'admin';
 
