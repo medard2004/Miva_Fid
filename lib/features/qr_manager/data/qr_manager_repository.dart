@@ -74,11 +74,11 @@ class QrManagerRepository {
   }
 
   /// Recherche un QR code par son code court ou son URL (Backend en priorité, puis cache local).
-  Future<ManagedQrCode?> findByCode(String codeOrUrl) async {
+  Future<ManagedQrCode?> findByCode(String codeOrUrl, {bool trackScan = false}) async {
     final clean = _normalizeCode(codeOrUrl);
 
     try {
-      final res = await _apiService.resolve(clean);
+      final res = await _apiService.resolve(clean, track: trackScan);
       final data = res['data'] as Map<String, dynamic>?;
       if (data != null) {
         return ManagedQrCode.fromJson(data);

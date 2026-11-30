@@ -119,9 +119,12 @@ class QrAdminApiService {
     }
   }
 
-  Future<Map<String, dynamic>> resolve(String code) async {
+  Future<Map<String, dynamic>> resolve(String code, {bool track = false}) async {
     try {
-      final response = await _dio.get('/qr-manager/resolve/$code');
+      final response = await _dio.get(
+        '/qr-manager/resolve/$code',
+        queryParameters: track ? {'track': 1} : null,
+      );
       return response.data as Map<String, dynamic>;
     } on DioException catch (e) {
       throw _handleError(e);

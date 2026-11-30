@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/qr_link_helper.dart';
 import '../models/managed_qr_code.dart';
 import '../providers/qr_manager_providers.dart';
 import 'qr_activation_screen.dart';
@@ -38,7 +39,7 @@ class _QrRedirectScreenState extends ConsumerState<QrRedirectScreen> {
 
     try {
       final repo = ref.read(qrManagerRepositoryProvider);
-      final qr = await repo.findByCode(widget.code);
+      final qr = await repo.findByCode(widget.code, trackScan: true);
 
       if (!mounted) return;
 
@@ -72,10 +73,26 @@ class _QrRedirectScreenState extends ConsumerState<QrRedirectScreen> {
   }
 
   Future<void> _performRedirect(String url) async {
+    // Si la cible est un lien d'adhésion MivaFid (?code=...), on redirige directement dans l'app
+    final extractedToken = QrLinkHelper.extractQrToken(url);
+    if (extractedToken.isNotEmpty &&
+        extractedToken != url.trim() &&
+        (url.contains('/join') || url.contains('/client/onboarding/join'))) {
+      if (mounted) {
+        context.pushReplacement(
+          '/client/onboarding/join?code=${Uri.encodeComponent(extractedToken)}',
+          extra: {'code': extractedToken},
+        );
+      }
+      return;
+    }
+
     final uri = Uri.tryParse(url);
     if (uri != null) {
-      // Redirection automatique
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
     }
   }
 

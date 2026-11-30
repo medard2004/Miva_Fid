@@ -65,10 +65,10 @@ class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
     setState(() => _isProcessing = true);
     HapticFeedback.mediumImpact();
 
-    // Normalisation du code (ex: https://mivafid.app/q/MVF-8K9P -> MVF-8K9P)
+    // Normalisation du code (ex: https://.../q/MVF-8K9P -> MVF-8K9P)
     var code = raw.trim().toUpperCase();
     if (code.contains('/Q/')) {
-      code = code.split('/Q/').last.split('?').first;
+      code = code.split('/Q/').last.split('?').first.split('#').first.replaceAll('/', '').trim();
     }
 
     final repo = ref.read(qrManagerRepositoryProvider);
@@ -102,7 +102,7 @@ class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (modalContext, setModalState) {
           final code = _scannedCode ?? 'MVF-XXXX';
-          final redirectUrl = 'https://mivafid.app/q/$code';
+          final redirectUrl = ManagedQrCode.redirectUrlForCode(code);
           final isAlreadyConfigured = _detectedQr?.isConfigured ?? false;
 
           return Container(

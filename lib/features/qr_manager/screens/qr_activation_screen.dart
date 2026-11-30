@@ -212,7 +212,7 @@ class _QrActivationScreenState extends ConsumerState<QrActivationScreen>
     final isStaff = ref.watch(isStaffMemberProvider);
     final currentRestaurant = ref.watch(merchantAuthProvider).restaurant;
     final code = _codeController.text.trim();
-    final redirectUrl = 'https://mivafid.app/q/$code';
+    final redirectUrl = ManagedQrCode.redirectUrlForCode(code);
 
     return Scaffold(
       backgroundColor: AppColors.background,

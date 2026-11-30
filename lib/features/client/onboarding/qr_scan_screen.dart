@@ -89,7 +89,32 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
     _handled = true;
     HapticFeedback.mediumImpact();
     _cameraController.stop();
-    final token = QrLinkHelper.extractQrToken(value);
+    _navigateWithScannedValue(value);
+  }
+
+  void _navigateWithScannedValue(String rawValue) {
+    final trimmed = rawValue.trim();
+    final upper = trimmed.toUpperCase();
+    if (upper.contains('/Q/') || upper.startsWith('MVF-')) {
+      var shortCode = upper;
+      if (shortCode.contains('/Q/')) {
+        shortCode = shortCode
+            .split('/Q/')
+            .last
+            .split('?')
+            .first
+            .split('#')
+            .first
+            .replaceAll('/', '')
+            .trim();
+      }
+      if (shortCode.isNotEmpty) {
+        context.pushReplacement('/q/${Uri.encodeComponent(shortCode)}');
+        return;
+      }
+    }
+
+    final token = QrLinkHelper.extractQrToken(trimmed);
     context.pushReplacement(
       '/client/onboarding/join?code=${Uri.encodeComponent(token)}',
       extra: {'code': token},
@@ -246,11 +271,7 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
         return;
       }
       _handled = true;
-      final token = QrLinkHelper.extractQrToken(code);
-      context.pushReplacement(
-        '/client/onboarding/join?code=${Uri.encodeComponent(token)}',
-        extra: {'code': token},
-      );
+      _navigateWithScannedValue(code);
     }
   }
 

@@ -64,7 +64,11 @@ void main() {
       expect(restored.isConfigured, isTrue);
       expect(restored.destinationType, equals(QrDestinationType.mivaFidProgram));
       expect(restored.scanCount, equals(15));
-      expect(restored.buildRedirectUrl(), equals('https://mivafid.app/q/MVF-9K2X'));
+      expect(restored.buildRedirectUrl(), endsWith('/q/MVF-9K2X'));
+      expect(
+        restored.buildRedirectUrl(baseUrl: 'https://mivafid.app'),
+        equals('https://mivafid.app/q/MVF-9K2X'),
+      );
     });
 
     test('Short code generation does not contain ambiguous characters', () {

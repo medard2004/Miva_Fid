@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/api/config/api_constants.dart';
 
 /// Statut du QR code physique pré-imprimé.
 enum QrCodeStatus {
@@ -65,7 +66,10 @@ enum QrDestinationType {
   static QrDestinationType detect(String? url) {
     if (url == null || url.isEmpty) return QrDestinationType.customUrl;
     final lower = url.toLowerCase();
-    if (lower.contains('mivafid.app') || lower.contains('/client/onboarding/join')) {
+    if (lower.contains('mivafid.app') ||
+        lower.contains('miva-fid-client') ||
+        lower.contains('/client/onboarding/join') ||
+        lower.contains('/join?code=')) {
       return QrDestinationType.mivaFidProgram;
     }
     if (lower.contains('google.com/maps') || lower.contains('g.page') || lower.contains('search.google.com/local/writereview')) {
@@ -150,9 +154,23 @@ class ManagedQrCode {
   /// Type de destination déduit de l'URL cible.
   QrDestinationType get destinationType => QrDestinationType.detect(targetUrl);
 
+  /// Construit l'URL complète de redirection dynamique pour un code court.
+  /// Utilise l'origine du serveur backend (`ApiConstants.apiOrigin`) par défaut
+  /// pour que le scan natif depuis la caméra du téléphone atteigne `/q/{code}`.
+  static String redirectUrlForCode(String code, {String? baseUrl}) {
+    final origin = (baseUrl != null && baseUrl.trim().isNotEmpty)
+        ? baseUrl.trim()
+        : (ApiConstants.apiOrigin.isNotEmpty
+            ? ApiConstants.apiOrigin
+            : 'https://mivafid.app');
+    final cleanOrigin =
+        origin.endsWith('/') ? origin.substring(0, origin.length - 1) : origin;
+    return '$cleanOrigin/q/$code';
+  }
+
   /// Construit l'URL complète de redirection dynamique pour ce QR code.
-  String buildRedirectUrl({String baseUrl = 'https://mivafid.app'}) {
-    return '$baseUrl/q/$code';
+  String buildRedirectUrl({String? baseUrl}) {
+    return redirectUrlForCode(code, baseUrl: baseUrl);
   }
 
   ManagedQrCode copyWith({
