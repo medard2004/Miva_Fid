@@ -1103,7 +1103,6 @@ class _CardQr extends StatelessWidget {
       data: card.fallbackId,
       size: size,
       type: MivaQrType.clientCard,
-      customColor: card.liningColor,
       borderRadius: const BorderRadius.all(Radius.circular(18)),
     );
   }

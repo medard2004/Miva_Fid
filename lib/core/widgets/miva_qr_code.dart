@@ -65,29 +65,10 @@ class MivaQrCode extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(22)),
   });
 
-  /// Résolution de la couleur thématique signature selon le type d'usage.
-  Color get _effectiveColor {
-    if (customColor != null) {
-      // Sécurité optique : si une couleur personnalisée est trop claire, on
-      // l'assombrit pour que les modules conservent un contraste net sur fond blanc.
-      if (customColor!.computeLuminance() > 0.65) {
-        return HSLColor.fromColor(customColor!).withLightness(0.35).toColor();
-      }
-      return customColor!;
-    }
-    switch (type) {
-      case MivaQrType.merchant:
-        return const Color(0xFF7C3AED); // Violet électrique MivaFid Merchant
-      case MivaQrType.reward:
-        return const Color(0xFFD97706); // Or ambré vibrant (haute visibilité & contraste)
-      case MivaQrType.clientCard:
-        return const Color(0xFF4F46E5); // Indigo royal MivaFid
-      case MivaQrType.referral:
-        return const Color(0xFF059669); // Vert émeraude de parrainage
-      case MivaQrType.download:
-        return const Color(0xFF0284C7); // Bleu océan
-    }
-  }
+  /// Résolution de la couleur thématique des modules du QR code.
+  /// Tous les QR codes de l'application sont désormais en noir pur pour une lisibilité
+  /// et un contraste universels optimaux, tout en conservant le style unique néo-fintech.
+  Color get _effectiveColor => customColor ?? const Color(0xFF000000);
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +95,7 @@ class MivaQrCode extends StatelessWidget {
         borderRadius: borderRadius,
         boxShadow: [
           BoxShadow(
-            color: qrColor.withValues(alpha: 0.08),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -161,7 +142,7 @@ class MivaQrCode extends StatelessWidget {
                     ),
                   ],
                   border: Border.all(
-                    color: qrColor.withValues(alpha: 0.15),
+                    color: Colors.black.withValues(alpha: 0.12),
                     width: 1.5,
                   ),
                 ),
