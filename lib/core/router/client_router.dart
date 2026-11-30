@@ -289,37 +289,46 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // ── Client: Coquille principale (Bottom tab bar) ──────────────────────
-      ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
-        routes: [
-          GoRoute(
-            path: '/client/wallet',
-            pageBuilder: (_, state) => _clientTabFadePage(state, const WalletDashboardScreen()),
-          ),
-          GoRoute(
-            path: '/client/rewards',
-            pageBuilder: (_, state) => _clientTabFadePage(
-              state,
-              RewardsScreen(openRewardId: state.uri.queryParameters['openReward']),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => AppShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/wallet',
+              pageBuilder: (_, state) => _clientTabFadePage(state, const WalletDashboardScreen()),
             ),
-          ),
-          GoRoute(
-            path: '/client/referral',
-            pageBuilder: (_, state) => _clientTabFadePage(
-              state,
-              ReferralScreen(initialCardId: state.uri.queryParameters['cardId']),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/rewards',
+              pageBuilder: (_, state) => _clientTabFadePage(
+                state,
+                RewardsScreen(openRewardId: state.uri.queryParameters['openReward']),
+              ),
             ),
-          ),
-          GoRoute(
-            path: '/client/profile',
-            pageBuilder: (_, state) => _clientTabFadePage(state, const ProfileScreen()),
-          ),
-          GoRoute(
-            path: '/client/settings',
-            pageBuilder: (_, state) =>
-                _clientTabFadePage(state, const client_settings.SettingsScreen()),
-          ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/referral',
+              pageBuilder: (_, state) => _clientTabFadePage(
+                state,
+                ReferralScreen(initialCardId: state.uri.queryParameters['cardId']),
+              ),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/settings',
+              pageBuilder: (_, state) =>
+                  _clientTabFadePage(state, const client_settings.SettingsScreen()),
+            ),
+          ]),
         ],
+      ),
+
+      GoRoute(
+        path: '/client/profile',
+        pageBuilder: (_, state) => _clientTabFadePage(state, const ProfileScreen()),
       ),
 
       // ── Détail de carte & sous-écrans ──────────────────────────────────────

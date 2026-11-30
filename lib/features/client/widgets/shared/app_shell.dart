@@ -10,19 +10,12 @@ import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'bottom_nav_bar.dart';
 
-const _shellRoutes = [
-  '/client/wallet',
-  '/client/rewards',
-  '/client/referral',
-  '/client/settings',
-];
-
 /// Coquille avec bottom tab bar. Le device frame desktop (fond neutre
 /// assombri) est appliqué ici pour détacher l'app du chrome du navigateur
 /// sur les grands écrans.
 class AppShell extends ConsumerStatefulWidget {
-  final Widget child;
-  const AppShell({super.key, required this.child});
+  final StatefulNavigationShell navigationShell;
+  const AppShell({super.key, required this.navigationShell});
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
@@ -31,19 +24,13 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   DateTime? _lastBackPressTime;
 
-  int _indexForLocation(String location) {
-    final i = _shellRoutes.indexWhere((r) => location.startsWith(r));
-    return i == -1 ? 0 : i;
-  }
-
   @override
   Widget build(BuildContext context) {
     // AppColors est un flag global lu directement (pas via Theme.of), donc
     // rien ne force naturellement ce widget à se reconstruire quand le
     // thème change ailleurs dans l'app. On observe explicitement le thème.
     ref.watch(appBrightnessProvider);
-    final location = GoRouterState.of(context).uri.toString();
-    final currentIndex = _indexForLocation(location);
+    final currentIndex = widget.navigationShell.currentIndex;
     final isWide = MediaQuery.of(context).size.width > 620;
 
     final scaffold = PopScope(
@@ -54,7 +41,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         // on retourne d'abord sur la page Cartes.
         if (currentIndex != 0) {
           tabSlideDirection = -1;
-          context.go('/client/wallet');
+          widget.navigationShell.goBranch(0);
           return;
         }
         // Sur la page Cartes : double tap requis dans les 2 secondes pour quitter
@@ -86,7 +73,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     const OfflineBanner(),
                     const PwaTopInstallBanner(),
                     const WebPushPromptBanner(),
-                    Expanded(child: widget.child),
+                    Expanded(child: widget.navigationShell),
                   ],
                 ),
               ),
@@ -99,7 +86,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                 currentIndex: currentIndex,
                 onTap: (i) {
                   tabSlideDirection = i >= currentIndex ? 1 : -1;
-                  context.go(_shellRoutes[i]);
+                  widget.navigationShell.goBranch(
+                    i,
+                    initialLocation: i == currentIndex,
+                  );
                 },
               ),
             ),
