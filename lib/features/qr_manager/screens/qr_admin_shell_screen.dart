@@ -95,34 +95,37 @@ class _QrAdminShellScreenState extends ConsumerState<QrAdminShellScreen> {
             top: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
           ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          selectedItemColor: const Color(0xFF7C3AED),
-          unselectedItemColor: AppColors.textSecondary,
-          selectedLabelStyle:
-              const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
-          type: BottomNavigationBarType.fixed,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(LucideIcons.scanLine),
-              activeIcon: Icon(LucideIcons.scanLine, color: Color(0xFF7C3AED)),
-              label: 'Scanner & Lier',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(LucideIcons.box),
-              activeIcon: Icon(LucideIcons.box, color: Color(0xFF7C3AED)),
-              label: 'QR Vides',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(LucideIcons.checkCircle2),
-              activeIcon: Icon(LucideIcons.checkCircle2, color: Color(0xFF7C3AED)),
-              label: 'QR Utilisés',
-            ),
-          ],
+        child: SafeArea(
+          top: false,
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) => setState(() => _currentIndex = index),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            selectedItemColor: const Color(0xFF7C3AED),
+            unselectedItemColor: AppColors.textSecondary,
+            selectedLabelStyle:
+                const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+            unselectedLabelStyle: const TextStyle(fontSize: 11),
+            type: BottomNavigationBarType.fixed,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(LucideIcons.scanLine),
+                activeIcon: Icon(LucideIcons.scanLine, color: Color(0xFF7C3AED)),
+                label: 'Scanner & Lier',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(LucideIcons.box),
+                activeIcon: Icon(LucideIcons.box, color: Color(0xFF7C3AED)),
+                label: 'QR Vides',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(LucideIcons.checkCircle2),
+                activeIcon: Icon(LucideIcons.checkCircle2, color: Color(0xFF7C3AED)),
+                label: 'QR Utilisés',
+              ),
+            ],
+          ),
         ),
       ),
     );
