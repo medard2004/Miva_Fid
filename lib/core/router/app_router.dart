@@ -88,6 +88,8 @@ import '../../features/merchant/screens/cashback_settings_screen.dart';
 import '../../features/merchant/screens/change_password_screen.dart';
 import '../../features/merchant/screens/reviews_screen.dart';
 import '../../features/merchant/screens/proximity_notification_screen.dart';
+import '../../features/qr_manager/screens/qr_manager_dashboard_screen.dart';
+import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/onboarding/screens/forgot_password_screen.dart';
 import '../../features/onboarding/screens/merchant_auth_screen.dart';
 import '../../features/onboarding/screens/merchant_location_map_screen.dart';
@@ -258,6 +260,11 @@ GoRouter appRouter(AppRouterRef ref) {
     refreshListenable: _AuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      // Les liens courts de QR codes (/q/:code) gèrent leur propre logique (public vs staff)
+      if (location.startsWith('/q/')) {
+        return null;
+      }
 
       if (location != '/splash' && ref.read(appStartupProvider).isLoading) {
         return null;
@@ -953,6 +960,17 @@ GoRouter appRouter(AppRouterRef ref) {
       GoRoute(
         path: '/merchant/qrcode',
         pageBuilder: (_, __) => _fade(const QrCodeScreen()),
+      ),
+      GoRoute(
+        path: '/merchant/qr-manager',
+        pageBuilder: (_, __) => _slide(const QrManagerDashboardScreen()),
+      ),
+      GoRoute(
+        path: '/q/:code',
+        pageBuilder: (_, state) {
+          final code = state.pathParameters['code'] ?? '';
+          return _fade(QrRedirectScreen(code: code));
+        },
       ),
 
     ],

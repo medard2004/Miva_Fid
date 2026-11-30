@@ -132,6 +132,7 @@ class MoreScreen extends ConsumerWidget {
     final t = AppLocalizations.of(context)!;
     final locale = ref.watch(localeProvider);
     final account = ref.watch(merchantAuthProvider.select((s) => s.restaurant));
+    final isAdmin = ref.watch(isAdminProvider);
     final display = MerchantDisplay.fromType(account?.loyaltyType);
     final teamAsync = ref.watch(teamNotifierProvider);
     final proximitySettingsAsync = ref.watch(proximitySettingsProvider);
@@ -506,6 +507,12 @@ class MoreScreen extends ConsumerWidget {
                   label: t.merchantMoreMyQrCode,
                   onTap: () => context.push('/merchant/more/account/qrcode'),
                 ),
+                if (isAdmin)
+                  _buildMenuItem(
+                    icon: LucideIcons.printer,
+                    label: 'Gestionnaire QR Codes (Lots & Terrains)',
+                    onTap: () => context.push('/merchant/qr-manager'),
+                  ),
                 _buildMenuItem(
                   icon: LucideIcons.star,
                   label: 'Avis clients',

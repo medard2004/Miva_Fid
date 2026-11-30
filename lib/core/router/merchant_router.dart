@@ -44,6 +44,8 @@ import '../../features/merchant/screens/change_password_screen.dart';
 import '../../features/merchant/screens/merchant_legal_screen.dart';
 import '../../features/merchant/screens/reviews_screen.dart';
 import '../../features/merchant/screens/proximity_notification_screen.dart';
+import '../../features/qr_manager/screens/qr_manager_dashboard_screen.dart';
+import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/onboarding/screens/forgot_password_screen.dart';
 import '../../features/onboarding/screens/merchant_auth_screen.dart';
 import '../../features/onboarding/screens/merchant_location_map_screen.dart';
@@ -492,6 +494,17 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/merchant/qrcode',
         pageBuilder: (_, __) => _fade(const QrCodeScreen()),
+      ),
+      GoRoute(
+        path: '/merchant/qr-manager',
+        pageBuilder: (_, __) => _slide(const QrManagerDashboardScreen()),
+      ),
+      GoRoute(
+        path: '/q/:code',
+        pageBuilder: (_, state) {
+          final code = state.pathParameters['code'] ?? '';
+          return _fade(QrRedirectScreen(code: code));
+        },
       ),
       GoRoute(
         path: '/merchant/legal/terms',
