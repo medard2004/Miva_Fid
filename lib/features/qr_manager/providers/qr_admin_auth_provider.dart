@@ -62,11 +62,13 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
     final cleanPassword = password.trim();
 
     if (cleanEmail == _expectedEmail && cleanPassword == _expectedPassword) {
-      await _cacheDb.put(_storageKey, {
-        'authenticated': true,
-        'email': cleanEmail,
-        'logged_at': DateTime.now().toIso8601String(),
-      });
+      try {
+        await _cacheDb.put(_storageKey, {
+          'authenticated': true,
+          'email': cleanEmail,
+          'logged_at': DateTime.now().toIso8601String(),
+        });
+      } catch (_) {}
       state = QrAdminAuthState(
         isAuthenticated: true,
         email: cleanEmail,
@@ -83,7 +85,9 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
   }
 
   Future<void> logout() async {
-    await _cacheDb.delete(_storageKey);
+    try {
+      await _cacheDb.delete(_storageKey);
+    } catch (_) {}
     state = const QrAdminAuthState();
   }
 }

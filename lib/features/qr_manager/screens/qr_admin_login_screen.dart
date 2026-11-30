@@ -40,8 +40,8 @@ class _QrAdminLoginScreenState extends ConsumerState<QrAdminLoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final success = await ref.read(qrAdminAuthProvider.notifier).login(
-          _emailController.text,
-          _passwordController.text,
+          _emailController.text.trim(),
+          _passwordController.text.trim(),
         );
 
     if (success && mounted) {

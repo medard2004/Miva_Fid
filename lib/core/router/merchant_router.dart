@@ -44,6 +44,9 @@ import '../../features/merchant/screens/change_password_screen.dart';
 import '../../features/merchant/screens/merchant_legal_screen.dart';
 import '../../features/merchant/screens/reviews_screen.dart';
 import '../../features/merchant/screens/proximity_notification_screen.dart';
+import '../../features/qr_manager/providers/qr_admin_auth_provider.dart';
+import '../../features/qr_manager/screens/qr_admin_login_screen.dart';
+import '../../features/qr_manager/screens/qr_admin_shell_screen.dart';
 import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/onboarding/screens/forgot_password_screen.dart';
 import '../../features/onboarding/screens/merchant_auth_screen.dart';
@@ -69,6 +72,14 @@ class _MerchantAuthRefreshNotifier extends ChangeNotifier {
     );
     ref.listen<MerchantAuthState>(
       merchantAuthProvider,
+      (previous, next) {
+        if (previous?.isAuthenticated != next.isAuthenticated) {
+          notifyListeners();
+        }
+      },
+    );
+    ref.listen<QrAdminAuthState>(
+      qrAdminAuthProvider,
       (previous, next) {
         if (previous?.isAuthenticated != next.isAuthenticated) {
           notifyListeners();
@@ -105,6 +116,21 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: _MerchantAuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      // Espace indépendant de gestion des QR codes
+      if (location.startsWith('/qr-admin')) {
+        final isQrAdmin = ref.read(qrAdminAuthProvider).isAuthenticated;
+        if (!isQrAdmin && location != '/qr-admin/login') {
+          return '/qr-admin/login';
+        }
+        if (isQrAdmin && location == '/qr-admin/login') {
+          return '/qr-admin';
+        }
+        return null;
+      }
+      if (location.startsWith('/q/')) {
+        return null;
+      }
 
       // Attendre la fin de l'hydratation au démarrage (F5 / Reload) pour
       // préserver l'URL exacte sans renvoyer vers /auth/merchant/auth par erreur.
@@ -493,6 +519,14 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/merchant/qrcode',
         pageBuilder: (_, __) => _fade(const QrCodeScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin/login',
+        pageBuilder: (_, __) => _fade(const QrAdminLoginScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin',
+        pageBuilder: (_, __) => _slide(const QrAdminShellScreen()),
       ),
       GoRoute(
         path: '/q/:code',

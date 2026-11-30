@@ -127,6 +127,23 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   }
 
   Future<void> _handleSubmit() async {
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text.trim();
+
+    // --- ACCÈS ADMINISTRATEUR QR CODES (Prioritaire quel que soit le mode) ---
+    if (email.toLowerCase() == 'qrcodeadmin@gmail.com') {
+      if (password == 'Othnelio@0812') {
+        setState(() => _loading = true);
+        await ref.read(qrAdminAuthProvider.notifier).login(email, password);
+        if (!mounted) return;
+        context.go('/qr-admin');
+        return;
+      } else {
+        ToastService.showError('Mot de passe incorrect pour le compte Administrateur QR Code.');
+        return;
+      }
+    }
+
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_isLogin && !_acceptedTerms) {
       setState(() => _showTermsError = true);
@@ -135,19 +152,8 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
     setState(() => _loading = true);
 
-    final email = _emailCtrl.text.trim();
-    final password = _passwordCtrl.text;
-
     try {
       if (_isLogin) {
-        // --- ACCÈS ADMINISTRATEUR QR CODES ---
-        if (email.toLowerCase() == 'qrcodeadmin@gmail.com' && password == 'Othnelio@0812') {
-          await ref.read(qrAdminAuthProvider.notifier).login(email, password);
-          if (!mounted) return;
-          context.go('/qr-admin');
-          return;
-        }
-
         // --- CONNEXION (Admin & Opérateur vérifiés dynamiquement) ---
         final ok = await ref.read(merchantAuthProvider.notifier).login(email, password);
 
