@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:miva_fid/features/qr_manager/providers/qr_admin_auth_provider.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('QrAdminAuthProvider Tests', () {
     test('Successful login with valid admin credentials', () async {
       final notifier = QrAdminAuthNotifier();

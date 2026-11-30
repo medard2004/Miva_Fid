@@ -211,19 +211,19 @@ class ManagedQrCode {
 
   factory ManagedQrCode.fromJson(Map<String, dynamic> json) {
     return ManagedQrCode(
-      id: json['id'] as String,
-      code: json['code'] as String,
+      id: json['id']?.toString() ?? '',
+      code: json['code'] as String? ?? '',
       batchId: json['batch_id'] as String? ?? 'DEFAULT',
       status: QrCodeStatus.fromString(json['status'] as String?),
       targetUrl: json['target_url'] as String?,
-      merchantId: json['merchant_id'] as String?,
+      merchantId: json['merchant_id']?.toString(),
       merchantName: json['merchant_name'] as String?,
       locationLabel: json['location_label'] as String?,
       notes: json['notes'] as String?,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
       configuredAt: json['configured_at'] != null ? DateTime.tryParse(json['configured_at'] as String) : null,
-      configuredByStaffId: json['configured_by_staff_id'] as String?,
-      configuredByStaffName: json['configured_by_staff_name'] as String?,
+      configuredByStaffId: json['configured_by_staff_id']?.toString(),
+      configuredByStaffName: (json['configured_by_name'] ?? json['configured_by_staff_name']) as String?,
       scanCount: (json['scan_count'] as num?)?.toInt() ?? 0,
       lastScannedAt: json['last_scanned_at'] != null ? DateTime.tryParse(json['last_scanned_at'] as String) : null,
     );
