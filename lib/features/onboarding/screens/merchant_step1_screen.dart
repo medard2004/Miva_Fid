@@ -420,10 +420,11 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
           key: _formKey,
           child: Column(
             children: [
-              const OnboardingProgressBar(
+              OnboardingProgressBar(
                 current: 1,
                 total: 4,
                 showBackButton: true,
+                onBack: () => context.go('/auth/merchant/auth'),
               ),
               Expanded(
                 child: SingleChildScrollView(

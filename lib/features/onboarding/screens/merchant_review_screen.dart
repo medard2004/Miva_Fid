@@ -34,6 +34,7 @@ class _MerchantReviewScreenState extends ConsumerState<MerchantReviewScreen> {
           .read(onboardingNotifierProvider.notifier)
           .submitLoyaltyProgram();
       if (!ok) throw Exception('refreshFromApi failed');
+      ref.read(onboardingNotifierProvider.notifier).reset();
       await AppHaptics.heavy();
       if (mounted) {
         ToastService.showSuccess(

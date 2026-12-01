@@ -60,14 +60,10 @@ class OnboardingProgressBar extends ConsumerWidget {
               if (effectiveShowBack)
                 IconButton(
                   onPressed: onBack ?? () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      if (current == 1) context.go('/auth/merchant/auth');
-                      if (current == 2) context.go('/auth/merchant/step1');
-                      if (current == 3) context.go('/auth/merchant/step2');
-                      if (current == 4) context.go('/auth/merchant/step3');
-                    }
+                    if (current == 1) context.go('/auth/merchant/auth');
+                    if (current == 2) context.go('/auth/merchant/step1');
+                    if (current == 3) context.go('/auth/merchant/step2');
+                    if (current == 4) context.go('/auth/merchant/step3');
                   },
                   icon: Icon(
                     Icons.arrow_back_ios_new_rounded,

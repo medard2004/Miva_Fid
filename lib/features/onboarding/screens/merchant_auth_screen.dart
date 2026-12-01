@@ -293,113 +293,9 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   ),
                 ),
 
-                const SizedBox(height: Sp.md),
-
-                // 3. Segmented Capsule Control
-                Container(
-                  height: 46,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                        color: AppColors.border.withValues(alpha: 0.5)),
-                  ),
-                  child: Row(
-                    children: [
-                      // Inscription Tab
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (_isLogin) {
-                              if (ref.read(onboardingNotifierProvider).commerceName.isEmpty) {
-                                context.go('/auth/merchant/step1');
-                              } else {
-                                setState(() => _isLogin = false);
-                              }
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  !_isLogin ? AppColors.background : Colors.transparent,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: !_isLogin
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.08),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                        spreadRadius: 0,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'Inscription',
-                              style: AppTextStyles.bodyMd().copyWith(
-                                fontWeight: !_isLogin
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: !_isLogin
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Connexion Tab
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (!_isLogin) {
-                              setState(() => _isLogin = true);
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  _isLogin ? AppColors.background : Colors.transparent,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: _isLogin
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.08),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                        spreadRadius: 0,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'Connexion',
-                              style: AppTextStyles.bodyMd().copyWith(
-                                fontWeight: _isLogin
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: _isLogin
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
                 const SizedBox(height: Sp.xl),
 
-                // 4. Form Fields
+                // 2. Form Fields
                 // Common Email & Password
                 AppInput(
                   label: 'EMAIL',
@@ -454,7 +350,10 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () => context.go('/auth/forgot-password'),
+                      onPressed: () => context.go(
+                        '/auth/forgot-password',
+                        extra: {'identifier': _emailCtrl.text.trim()},
+                      ),
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
                         minimumSize: Size.zero,
@@ -594,9 +493,29 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
                 const SizedBox(height: Sp.xl),
 
-                // 6. Footer Links — inscription : déjà couvert par la case à
-                // cocher ci-dessus. Connexion : simple rappel, pas de re-consentement.
-                if (_isLogin)
+                // 6. Footer Links & CTA Créer sa carte
+                if (_isLogin) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        ref.read(onboardingNotifierProvider.notifier).reset();
+                        context.go('/auth/merchant/step1');
+                      },
+                      icon: const Icon(LucideIcons.sparkles, size: 18),
+                      label: const Text('Créer sa carte'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.merchant,
+                        side: const BorderSide(color: AppColors.merchant, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: AppTextStyles.labelBold().copyWith(fontSize: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Sp.md),
                   Center(
                     child: RichText(
                       textAlign: TextAlign.center,
@@ -631,6 +550,20 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                       ),
                     ),
                   ),
+                ] else ...[
+                  Center(
+                    child: TextButton(
+                      onPressed: () => context.go('/auth/merchant/auth'),
+                      child: Text(
+                        'Déjà un compte ? Se connecter',
+                        style: AppTextStyles.bodyMd().copyWith(
+                          color: AppColors.merchant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
 
                 const AppDownloadSection(
                   primaryTarget: AppDownloadTarget.merchant,

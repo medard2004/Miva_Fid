@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -33,11 +35,61 @@ class _MerchantVerifyOtpScreenState
   final _formKey = GlobalKey<FormState>();
   final _otpCtrl = TextEditingController();
   bool _loading = false;
+  bool _resending = false;
+  int _secondsLeft = 60;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    _secondsLeft = 60;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_secondsLeft <= 0) {
+        t.cancel();
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _otpCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _resend() async {
+    if (_resending || _secondsLeft > 0) return;
+    setState(() => _resending = true);
+
+    final ok = await ref
+        .read(merchantAuthProvider.notifier)
+        .forgotPassword(widget.identifier);
+
+    if (!mounted) return;
+    setState(() => _resending = false);
+
+    if (ok) {
+      ToastService.showSuccess('Un nouveau code a été envoyé.');
+      _startCountdown();
+    } else {
+      final error = ref.read(merchantAuthProvider).lastError;
+      ToastService.showError(ErrorTranslator.translate(
+            error,
+            context: ErrorContext.merchantForgotPassword,
+          ).displayMessage ??
+          ErrorMessages.forgotSendFailed);
+    }
   }
 
   Future<void> _verify() async {
@@ -130,6 +182,27 @@ class _MerchantVerifyOtpScreenState
                   icon: LucideIcons.arrowRight,
                   loading: _loading,
                   onPressed: _verify,
+                ),
+
+                const SizedBox(height: Sp.md),
+
+                Center(
+                  child: TextButton(
+                    onPressed: (_secondsLeft > 0 || _resending) ? null : _resend,
+                    child: Text(
+                      _resending
+                          ? 'Envoi en cours...'
+                          : _secondsLeft > 0
+                              ? 'Renvoyer le code (${_secondsLeft}s)'
+                              : 'Renvoyer le code',
+                      style: AppTextStyles.bodyMd().copyWith(
+                        color: (_secondsLeft > 0 || _resending)
+                            ? AppColors.textSecondary
+                            : AppColors.merchant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
