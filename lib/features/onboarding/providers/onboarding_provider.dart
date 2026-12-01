@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -22,6 +24,7 @@ class OnboardingState {
     this.country = '',
     this.description = '',
     this.logoUrl,
+    this.pendingLogoBytes,
     this.colorPrimary = const Color(0xFF4F46E5),
     this.colorSecondary = const Color(0xFF3730A3),
     this.tiers = const [ProgramTier(goal: 10, rewardDescription: '')],
@@ -58,6 +61,7 @@ class OnboardingState {
   final String country;
   final String description;
   final String? logoUrl;
+  final Uint8List? pendingLogoBytes;
   final Color colorPrimary;
   final Color colorSecondary;
   final List<ProgramTier> tiers;
@@ -114,6 +118,8 @@ class OnboardingState {
     String? country,
     String? description,
     String? logoUrl,
+    Uint8List? pendingLogoBytes,
+    bool clearPendingLogoBytes = false,
     Color? colorPrimary,
     Color? colorSecondary,
     List<ProgramTier>? tiers,
@@ -152,6 +158,9 @@ class OnboardingState {
       country: country ?? this.country,
       description: description ?? this.description,
       logoUrl: logoUrl ?? this.logoUrl,
+      pendingLogoBytes: clearPendingLogoBytes
+          ? null
+          : (pendingLogoBytes ?? this.pendingLogoBytes),
       colorPrimary: colorPrimary ?? this.colorPrimary,
       colorSecondary: colorSecondary ?? this.colorSecondary,
       tiers: tiers ?? this.tiers,
@@ -253,6 +262,8 @@ class OnboardingState {
         'country': country,
         'description': description,
         'logoUrl': logoUrl,
+        if (pendingLogoBytes != null)
+          'pendingLogoBase64': base64Encode(pendingLogoBytes!),
         'colorPrimary': colorPrimary.toARGB32(),
         'colorSecondary': colorSecondary.toARGB32(),
         'loyaltyMode': loyaltyMode,
@@ -298,6 +309,9 @@ class OnboardingState {
       country: json['country'] as String? ?? '',
       description: json['description'] as String? ?? '',
       logoUrl: json['logoUrl'] as String?,
+      pendingLogoBytes: json['pendingLogoBase64'] is String
+          ? base64Decode(json['pendingLogoBase64'] as String)
+          : null,
       colorPrimary: json['colorPrimary'] is int
           ? Color(json['colorPrimary'] as int)
           : const Color(0xFF4F46E5),
@@ -368,6 +382,13 @@ class OnboardingNotifier extends _$OnboardingNotifier {
   void setCountry(String v) => state = state.copyWith(country: v);
   void setDescription(String v) => state = state.copyWith(description: v);
   void setLogoUrl(String v) => state = state.copyWith(logoUrl: v);
+  void setPendingLogoBytes(Uint8List? bytes) {
+    if (bytes == null) {
+      state = state.copyWith(clearPendingLogoBytes: true);
+    } else {
+      state = state.copyWith(pendingLogoBytes: bytes);
+    }
+  }
   void setColorPrimary(Color c) => state = state.copyWith(colorPrimary: c);
   void setStampsRequired(int v) {
     final (min, max) = switch (state.loyaltyMode) {
@@ -474,11 +495,35 @@ class OnboardingNotifier extends _$OnboardingNotifier {
   void setLocation(double lat, double lng) =>
       state = state.copyWith(latitude: lat, longitude: lng);
 
-  /// Crée le compte marchand (email + password) via l'API Laravel.
-  Future<bool> registerUser(String email, String password) async {
+  void setLoading(bool v) => state = state.copyWith(isLoading: v);
+
+  /// Pré-valide côté serveur les infos du commerce (nom unique, catégorie, téléphone unique).
+  Future<bool> validateStep1() async {
     state = state.copyWith(isLoading: true);
-    final ok = await ref.read(merchantAuthProvider.notifier).register(email, password);
+    final ok = await ref
+        .read(merchantAuthProvider.notifier)
+        .validateStep1(state.toBusinessInfoJson());
     state = state.copyWith(isLoading: false);
+    return ok;
+  }
+
+  /// Crée le compte marchand (email + password) via l'API Laravel.
+  Future<bool> registerUser(
+    String email,
+    String password, {
+    bool keepLoadingOnSuccess = false,
+  }) async {
+    state = state.copyWith(isLoading: true);
+    final hasBusinessInfo =
+        state.commerceName.isNotEmpty || state.phone.isNotEmpty;
+    final ok = await ref.read(merchantAuthProvider.notifier).register(
+          email,
+          password,
+          businessInfo: hasBusinessInfo ? state.toBusinessInfoJson() : null,
+        );
+    if (!ok || !keepLoadingOnSuccess) {
+      state = state.copyWith(isLoading: false);
+    }
     return ok;
   }
 
@@ -490,6 +535,43 @@ class OnboardingNotifier extends _$OnboardingNotifier {
         .updateBusinessInfo(state.toBusinessInfoJson());
     state = state.copyWith(isLoading: false);
     return ok;
+  }
+
+  /// Synchronise avec le serveur les données saisies avant l'authentification
+  /// (infos commerce de l'étape 1 + logo éventuel de l'étape design).
+  Future<bool> commitPreAuthData() async {
+    state = state.copyWith(isLoading: true);
+    final alreadySaved =
+        ref.read(merchantAuthProvider).restaurant?.hasBusinessInfo ?? false;
+    if (!alreadySaved &&
+        (state.commerceName.isNotEmpty || state.phone.isNotEmpty)) {
+      final ok = await submitBusinessInfo();
+      if (!ok) {
+        state = state.copyWith(isLoading: false);
+        return false;
+      }
+    }
+
+    final pendingLogo = state.pendingLogoBytes;
+    if (pendingLogo != null) {
+      state = state.copyWith(isLoading: true);
+      final uploaded = await ref
+          .read(merchantAuthProvider.notifier)
+          .uploadLogo(pendingLogo);
+      if (uploaded) {
+        final url = ref.read(merchantAuthProvider).restaurant?.logoUrl ?? '';
+        state = state.copyWith(
+          logoUrl: url,
+          clearPendingLogoBytes: true,
+          isLoading: false,
+        );
+      } else {
+        state = state.copyWith(isLoading: false);
+      }
+    }
+
+    state = state.copyWith(isLoading: false);
+    return true;
   }
 
   /// Envoie la position choisie (étape localisation) — même transport que

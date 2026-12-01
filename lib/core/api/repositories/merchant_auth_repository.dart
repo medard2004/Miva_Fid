@@ -34,8 +34,21 @@ class MerchantAuthRepository {
 
   MerchantAuthRepository(this._authService, this._tokenStorage, [this._cache]);
 
-  Future<RestaurantAccount> register(String email, String password) async {
-    final response = await _authService.register(email, password);
+  Future<bool> validateStep1(Map<String, dynamic> data) async {
+    await _authService.validateStep1(data);
+    return true;
+  }
+
+  Future<RestaurantAccount> register(
+    String email,
+    String password, {
+    Map<String, dynamic>? businessInfo,
+  }) async {
+    final response = await _authService.register(
+      email,
+      password,
+      businessInfo: businessInfo,
+    );
     final token = response['access_token'];
     if (token != null) {
       await _tokenStorage.saveToken(token);
@@ -75,9 +88,14 @@ class MerchantAuthRepository {
     String provider,
     String idToken, {
     String action = 'login',
+    Map<String, dynamic>? businessInfo,
   }) async {
-    final response =
-        await _authService.socialLogin(provider, idToken, action: action);
+    final response = await _authService.socialLogin(
+      provider,
+      idToken,
+      action: action,
+      businessInfo: businessInfo,
+    );
     final token = response['access_token'];
     final restaurantData = response['restaurant'] ?? {};
     final writes = <Future<void>>[];

@@ -27,11 +27,11 @@ class OnboardingProgressBar extends ConsumerWidget {
       case 1:
         return 'Votre commerce';
       case 2:
-        return 'Localisation';
-      case 3:
         return 'Votre programme';
-      case 4:
+      case 3:
         return 'Design de la carte';
+      case 4:
+        return 'Localisation';
       default:
         return '';
     }
@@ -65,8 +65,8 @@ class OnboardingProgressBar extends ConsumerWidget {
                     } else {
                       if (current == 1) context.go('/auth/merchant/auth');
                       if (current == 2) context.go('/auth/merchant/step1');
-                      if (current == 3) context.go('/auth/merchant/location');
-                      if (current == 4) context.go('/auth/merchant/step2');
+                      if (current == 3) context.go('/auth/merchant/step2');
+                      if (current == 4) context.go('/auth/merchant/step3');
                     }
                   },
                   icon: Icon(

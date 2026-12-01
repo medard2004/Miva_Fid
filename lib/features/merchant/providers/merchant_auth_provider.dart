@@ -50,10 +50,28 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
     state = const MerchantAuthState();
   }
 
-  Future<bool> register(String email, String password) async {
+  Future<bool> validateStep1(Map<String, dynamic> data) async {
     state = state.copyWith(clearError: true);
     try {
-      final restaurant = await _authRepository.register(email, password);
+      return await _authRepository.validateStep1(data);
+    } catch (e) {
+      state = state.copyWith(lastError: e);
+      return false;
+    }
+  }
+
+  Future<bool> register(
+    String email,
+    String password, {
+    Map<String, dynamic>? businessInfo,
+  }) async {
+    state = state.copyWith(clearError: true);
+    try {
+      final restaurant = await _authRepository.register(
+        email,
+        password,
+        businessInfo: businessInfo,
+      );
       state = MerchantAuthState(isAuthenticated: true, restaurant: restaurant);
       return true;
     } catch (e) {
@@ -102,6 +120,7 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
     String provider,
     String idToken, {
     String action = 'login',
+    Map<String, dynamic>? businessInfo,
   }) async {
     state = state.copyWith(clearError: true);
     try {
@@ -109,6 +128,7 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
         provider,
         idToken,
         action: action,
+        businessInfo: businessInfo,
       );
       state = MerchantAuthState(isAuthenticated: true, restaurant: restaurant);
       return true;

@@ -38,6 +38,13 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
       );
       if (!mounted || picked == null) return;
 
+      if (!ref.read(merchantAuthProvider).isAuthenticated) {
+        ref
+            .read(onboardingNotifierProvider.notifier)
+            .setPendingLogoBytes(picked.bytes);
+        return;
+      }
+
       setState(() => _uploadingLogo = true);
       final ok = await ref
           .read(merchantAuthProvider.notifier)
@@ -61,6 +68,10 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
   }
 
   Future<void> _removeLogo() async {
+    if (!ref.read(merchantAuthProvider).isAuthenticated) {
+      ref.read(onboardingNotifierProvider.notifier).setPendingLogoBytes(null);
+      return;
+    }
     setState(() => _uploadingLogo = true);
     final ok = await ref.read(merchantAuthProvider.notifier).deleteLogo();
     if (!mounted) return;
@@ -87,7 +98,11 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
       body: SafeArea(
         child: Column(
           children: [
-            const OnboardingProgressBar(current: 4, total: 4),
+            OnboardingProgressBar(
+              current: 3,
+              total: 4,
+              onBack: () => context.go('/auth/merchant/step2'),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(Sp.md),
@@ -256,7 +271,16 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
               ),
               child: AppButton.merchant(
                 'Continuer',
-                onPressed: () => context.go('/auth/merchant/review'),
+                onPressed: () {
+                  final auth = ref.read(merchantAuthProvider);
+                  if (!auth.isAuthenticated) {
+                    context.go('/auth/merchant/auth?mode=signup');
+                  } else if (auth.restaurant?.hasLocation ?? false) {
+                    context.go('/auth/merchant/review');
+                  } else {
+                    context.go('/auth/merchant/location');
+                  }
+                },
                 icon: LucideIcons.arrowRight,
                 disabled: _uploadingLogo,
               ),
@@ -267,8 +291,9 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
     );
   }
 
-  Widget _buildLogoPicker(dynamic state) {
-    final hasLogo = state.logoUrl != null && state.logoUrl!.isNotEmpty;
+  Widget _buildLogoPicker(OnboardingState state) {
+    final hasBytes = state.pendingLogoBytes != null && state.pendingLogoBytes!.isNotEmpty;
+    final hasLogo = hasBytes || (state.logoUrl != null && state.logoUrl!.isNotEmpty);
     return GestureDetector(
       onTap: _pickLogo,
       child: Column(
@@ -291,6 +316,13 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
                     children: [
                       if (!hasLogo)
                         const Icon(LucideIcons.store, color: AppColors.merchant, size: 28)
+                      else if (hasBytes)
+                        Image.memory(
+                          state.pendingLogoBytes!,
+                          width: 76,
+                          height: 76,
+                          fit: BoxFit.cover,
+                        )
                       else
                         Builder(builder: (_) {
                           final url = ApiConstants.resolveMediaUrl(state.logoUrl);

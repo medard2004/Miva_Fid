@@ -53,11 +53,20 @@ class MerchantAuthService {
     }
   }
 
-  Future<Map<String, dynamic>> register(String email, String password) =>
+  Future<void> validateStep1(Map<String, dynamic> data) => _guard(() async {
+        await _apiClient.dio.post('/auth/merchant/validate-step1', data: data);
+      });
+
+  Future<Map<String, dynamic>> register(
+    String email,
+    String password, {
+    Map<String, dynamic>? businessInfo,
+  }) =>
       _guard(() async {
         final response = await _apiClient.dio.post('/auth/merchant/register', data: {
           'email': email,
           'password': password,
+          if (businessInfo != null) 'business_info': businessInfo,
         });
         return response.data as Map<String, dynamic>;
       });
@@ -84,12 +93,14 @@ class MerchantAuthService {
     String provider,
     String idToken, {
     String action = 'login',
+    Map<String, dynamic>? businessInfo,
   }) =>
       _guard(() async {
         final response = await _apiClient.dio.post('/auth/merchant/social', data: {
           'provider': provider,
           'id_token': idToken,
           'action': action,
+          if (businessInfo != null) 'business_info': businessInfo,
         });
         return response.data as Map<String, dynamic>;
       });

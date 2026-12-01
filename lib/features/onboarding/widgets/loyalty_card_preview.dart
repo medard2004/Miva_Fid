@@ -92,6 +92,7 @@ class LoyaltyCardPreview extends ConsumerWidget {
                   commerceType: state.commerceType,
                   commerceName: state.commerceName,
                   logoUrl: state.logoUrl,
+                  logoBytes: state.pendingLogoBytes,
                   primaryColor: primary,
                 ),
                 _CardBottomGroup(
@@ -125,17 +126,20 @@ class _CardTopGroup extends StatelessWidget {
     required this.commerceType,
     required this.commerceName,
     required this.logoUrl,
+    this.logoBytes,
     required this.primaryColor,
   });
 
   final String commerceType;
   final String commerceName;
   final String? logoUrl;
+  final Uint8List? logoBytes;
   final Color primaryColor;
 
   @override
   Widget build(BuildContext context) {
-    final hasLogo = logoUrl != null && logoUrl!.isNotEmpty;
+    final hasBytes = logoBytes != null && logoBytes!.isNotEmpty;
+    final hasLogo = hasBytes || (logoUrl != null && logoUrl!.isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,6 +181,14 @@ class _CardTopGroup extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Builder(builder: (context) {
+                    if (hasBytes) {
+                      return Image.memory(
+                        logoBytes!,
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.cover,
+                      );
+                    }
                     final url = ApiConstants.resolveMediaUrl(logoUrl);
                     Widget fallback() => Icon(
                           iconForCommerceType(commerceType),

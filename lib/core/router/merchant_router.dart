@@ -60,6 +60,7 @@ import '../../features/onboarding/screens/merchant_verify_otp_screen.dart';
 import '../../features/onboarding/screens/merchant_reset_password_screen.dart';
 import '../../features/onboarding/screens/qr_success_screen.dart';
 import '../../features/onboarding/screens/profile_onboarding_screen.dart';
+import '../../features/onboarding/providers/onboarding_provider.dart';
 import '../../models/campaign_model.dart';
 
 final GlobalKey<NavigatorState> merchantNavigatorKey = GlobalKey<NavigatorState>();
@@ -97,6 +98,12 @@ const _merchantPublicRoutes = {
   '/onboarding/merchant',
   '/merchant/legal/terms',
   '/merchant/legal/privacy',
+};
+
+const _merchantPreAuthSteps = {
+  '/auth/merchant/step1',
+  '/auth/merchant/step2',
+  '/auth/merchant/step3',
 };
 
 const _merchantOnboardingRoutes = {
@@ -153,17 +160,27 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // 2. Gestion des non-authentifiés
       if (!isAuthenticated) {
-        if (_merchantPublicRoutes.contains(location)) return null;
+        if (_merchantPublicRoutes.contains(location) ||
+            _merchantPreAuthSteps.contains(location)) {
+          return null;
+        }
         return '/auth/merchant/auth';
       }
 
       // 3. Marchand connecté accédant aux routes d'authentification publique
       if (_merchantPublicRoutes.contains(location)) {
+        // Laisser MerchantAuthScreen terminer commitPreAuthData() avant de rediriger.
+        if (location == '/auth/merchant/auth' &&
+            ref.read(onboardingNotifierProvider).isLoading) {
+          return null;
+        }
         final restaurant = merchantAuth.restaurant;
         if (restaurant?.hasLoyaltyProgram ?? false) {
           return '/merchant';
         }
-        return '/auth/merchant/step1';
+        if (!(restaurant?.hasBusinessInfo ?? false)) return '/auth/merchant/step1';
+        if (!(restaurant?.hasLocation ?? false)) return '/auth/merchant/location';
+        return '/auth/merchant/step2';
       }
 
       // 4. Protection des étapes d'onboarding pour marchand déjà configuré
@@ -200,7 +217,10 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/auth/merchant/auth',
-        pageBuilder: (_, __) => _slide(const MerchantAuthScreen()),
+        pageBuilder: (_, state) {
+          final isSignup = state.uri.queryParameters['mode'] == 'signup';
+          return _slide(MerchantAuthScreen(initialIsLogin: !isSignup));
+        },
       ),
       GoRoute(
         path: '/auth/forgot-password',

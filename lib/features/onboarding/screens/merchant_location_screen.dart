@@ -177,7 +177,7 @@ class _MerchantLocationScreenState
     setState(() => _submitting = false);
 
     if (ok) {
-      context.go('/auth/merchant/step2');
+      context.go('/auth/merchant/review');
     } else {
       ToastService.showError('Impossible d\'enregistrer la position. Réessayez.');
     }
@@ -194,10 +194,10 @@ class _MerchantLocationScreenState
         child: Column(
           children: [
             OnboardingProgressBar(
-              current: 2,
+              current: 4,
               total: 4,
               stepTitle: 'Localisation',
-              onBack: () => context.go('/auth/merchant/step1'),
+              onBack: () => context.go('/auth/merchant/step3'),
             ),
             Expanded(
               child: SingleChildScrollView(

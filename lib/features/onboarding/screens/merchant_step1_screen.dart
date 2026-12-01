@@ -173,13 +173,17 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
       notifier.setCommerceType(_customCategoryCtrl.text.trim());
     }
 
+    final isAuthenticated = ref.read(merchantAuthProvider).isAuthenticated;
+
     setState(() => _submitting = true);
-    final ok = await notifier.submitBusinessInfo();
+    final ok = isAuthenticated
+        ? await notifier.submitBusinessInfo()
+        : await notifier.validateStep1();
     if (!mounted) return;
     setState(() => _submitting = false);
 
     if (ok) {
-      context.go('/auth/merchant/location');
+      context.go('/auth/merchant/step2');
     } else {
       final error = ref.read(merchantAuthProvider).lastError;
       final appError = ErrorTranslator.translate(error, context: ErrorContext.updateProfile);
@@ -416,7 +420,11 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
           key: _formKey,
           child: Column(
             children: [
-              const OnboardingProgressBar(current: 1, total: 4),
+              const OnboardingProgressBar(
+                current: 1,
+                total: 4,
+                showBackButton: true,
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(Sp.md),

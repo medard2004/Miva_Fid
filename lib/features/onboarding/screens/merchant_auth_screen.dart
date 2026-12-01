@@ -24,7 +24,9 @@ import '../../merchant/providers/merchant_auth_provider.dart';
 import '../../qr_manager/providers/qr_admin_auth_provider.dart';
 
 class MerchantAuthScreen extends ConsumerStatefulWidget {
-  const MerchantAuthScreen({super.key});
+  const MerchantAuthScreen({super.key, this.initialIsLogin = true});
+
+  final bool initialIsLogin;
 
   @override
   ConsumerState<MerchantAuthScreen> createState() => _MerchantAuthScreenState();
@@ -32,7 +34,7 @@ class MerchantAuthScreen extends ConsumerStatefulWidget {
 
 class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   final _formKey = GlobalKey<FormState>();
-  bool _isLogin = false; // false = Inscription, true = Connexion
+  late bool _isLogin = widget.initialIsLogin; // false = Inscription, true = Connexion
   bool _loading = false;
   bool _acceptedTerms = false;
   bool _showTermsError = false;
@@ -48,6 +50,14 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   void initState() {
     super.initState();
     _passwordCtrl.addListener(_onPasswordChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant MerchantAuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialIsLogin != widget.initialIsLogin) {
+      _isLogin = widget.initialIsLogin;
+    }
   }
 
   void _onPasswordChanged() {
@@ -80,15 +90,28 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
       // `null` = l'utilisateur a fermé la feuille du fournisseur.
       if (idToken == null) return;
 
+      final onboardingNotifier = ref.read(onboardingNotifierProvider.notifier);
+      final onboardingState = ref.read(onboardingNotifierProvider);
+      Map<String, dynamic>? businessInfo;
+      if (!_isLogin) {
+        onboardingNotifier.setLoading(true);
+        if (onboardingState.commerceName.isNotEmpty ||
+            onboardingState.phone.isNotEmpty) {
+          businessInfo = onboardingState.toBusinessInfoJson();
+        }
+      }
+
       final ok = await ref.read(merchantAuthProvider.notifier).socialLogin(
             provider,
             idToken,
             action: _isLogin ? 'login' : 'signup',
+            businessInfo: businessInfo,
           );
 
       if (!mounted) return;
 
       if (!ok) {
+        if (!_isLogin) onboardingNotifier.setLoading(false);
         ToastService.showError(_translatedError(
           ErrorContext.socialLogin,
           fallback: ErrorMessages.socialFailedGoogle,
@@ -96,14 +119,28 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         return;
       }
 
-      final restaurant = ref.read(merchantAuthProvider).restaurant;
-      // Repart du compte réel : évite de rejouer les saisies d'un parcours
-      // précédent, et préremplit un onboarding repris en cours de route.
-      ref.read(onboardingNotifierProvider.notifier).hydrateFrom(restaurant);
-      if (restaurant?.hasLoyaltyProgram ?? false) {
-        context.go('/merchant/validate');
+      if (_isLogin) {
+        final restaurant = ref.read(merchantAuthProvider).restaurant;
+        // Repart du compte réel : évite de rejouer les saisies d'un parcours
+        // précédent, et préremplit un onboarding repris en cours de route.
+        onboardingNotifier.hydrateFrom(restaurant);
+        if (restaurant?.hasLoyaltyProgram ?? false) {
+          context.go('/merchant/validate');
+        } else {
+          context.go('/auth/merchant/step1');
+        }
       } else {
-        context.go('/auth/merchant/step1');
+        final committed = await onboardingNotifier.commitPreAuthData();
+        if (!mounted) return;
+        if (committed) {
+          context.go('/auth/merchant/location');
+        } else {
+          ToastService.showError(_translatedError(
+            ErrorContext.updateProfile,
+            fallback: ErrorMessages.profileSaveFailed,
+          ));
+          context.go('/auth/merchant/step1');
+        }
       }
     } catch (e) {
       debugPrint("Merchant social auth error: $e");
@@ -175,15 +212,26 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
       } else {
         // --- INSCRIPTION ---
         final notifier = ref.read(onboardingNotifierProvider.notifier);
-        final ok = await notifier.registerUser(email, password);
+        final ok = await notifier.registerUser(
+          email,
+          password,
+          keepLoadingOnSuccess: true,
+        );
 
         if (!mounted) return;
 
         if (ok) {
-          // Compte neuf : on repart d'un état vierge plutôt que des valeurs
-          // laissées par un parcours précédent de la même session.
-          ref.read(onboardingNotifierProvider.notifier).reset();
-          context.go('/auth/merchant/step1');
+          final committed = await notifier.commitPreAuthData();
+          if (!mounted) return;
+          if (committed) {
+            context.go('/auth/merchant/location');
+          } else {
+            ToastService.showError(_translatedError(
+              ErrorContext.updateProfile,
+              fallback: ErrorMessages.profileSaveFailed,
+            ));
+            context.go('/auth/merchant/step1');
+          }
         } else {
           ToastService.showError(_translatedError(
             ErrorContext.signup,
@@ -221,6 +269,20 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (!_isLogin &&
+                    ref.read(onboardingNotifierProvider).commerceName.isNotEmpty) ...[
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.centerLeft,
+                    icon: Icon(
+                      LucideIcons.arrowLeft,
+                      size: 20,
+                      color: AppColors.textPrimary,
+                    ),
+                    onPressed: () => context.go('/auth/merchant/step3'),
+                  ),
+                  const SizedBox(height: Sp.md),
+                ],
                 // 1. Title (Reduced size, no subtitle description)
                 Text(
                   _isLogin ? 'Bon retour !' : 'Créer votre compte',
@@ -250,7 +312,11 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                         child: GestureDetector(
                           onTap: () {
                             if (_isLogin) {
-                              setState(() => _isLogin = false);
+                              if (ref.read(onboardingNotifierProvider).commerceName.isEmpty) {
+                                context.go('/auth/merchant/step1');
+                              } else {
+                                setState(() => _isLogin = false);
+                              }
                             }
                           },
                           child: Container(

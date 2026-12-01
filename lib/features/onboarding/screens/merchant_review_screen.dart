@@ -111,7 +111,7 @@ class _MerchantReviewScreenState extends ConsumerState<MerchantReviewScreen> {
                       if (context.canPop()) {
                         context.pop();
                       } else {
-                        context.go('/auth/merchant/step3');
+                        context.go('/auth/merchant/location');
                       }
                     },
                   ),
@@ -292,7 +292,7 @@ class _MerchantReviewScreenState extends ConsumerState<MerchantReviewScreen> {
                         if (context.canPop()) {
                           context.pop();
                         } else {
-                          context.go('/auth/merchant/step3');
+                          context.go('/auth/merchant/location');
                         }
                       },
                       style: OutlinedButton.styleFrom(
