@@ -25,6 +25,7 @@ import '../api/core/api_client.dart';
 class ReverbConfig {
   ReverbConfig._();
 
+  static const String _hostOverride = String.fromEnvironment('REVERB_HOST');
   static const int _portOverride = int.fromEnvironment('REVERB_PORT', defaultValue: -1);
   static const String appKey = String.fromEnvironment(
     'REVERB_APP_KEY',
@@ -32,6 +33,9 @@ class ReverbConfig {
   );
   static const bool _hasTlsOverride = bool.hasEnvironment('REVERB_TLS');
   static const bool _tlsOverride = bool.fromEnvironment('REVERB_TLS');
+
+  static String hostFor(Uri apiUri) =>
+      _hostOverride.isNotEmpty ? _hostOverride : apiUri.host;
 
   static int portFor(Uri apiUri) => _portOverride != -1 ? _portOverride : apiUri.port;
 
@@ -134,7 +138,7 @@ class RealtimeService {
     final scheme = ReverbConfig.useTlsFor(apiUri) ? 'wss' : 'ws';
     final uri = Uri(
       scheme: scheme,
-      host: apiUri.host,
+      host: ReverbConfig.hostFor(apiUri),
       port: ReverbConfig.portFor(apiUri),
       path: '/app/${ReverbConfig.appKey}',
       queryParameters: {'protocol': '7', 'client': 'flutter', 'version': '1.0'},
