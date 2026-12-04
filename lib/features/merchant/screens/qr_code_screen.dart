@@ -20,6 +20,7 @@ import '../../../l10n/gen/app_localizations.dart';
 
 import '../providers/merchant_provider.dart';
 import '../providers/merchant_auth_provider.dart';
+import '../providers/dashboard_stats_provider.dart';
 import '../../client/providers/settings_provider.dart';
 
 class QrCodeScreen extends ConsumerStatefulWidget {
@@ -222,15 +223,44 @@ class _QrCodeScreenState extends ConsumerState<QrCodeScreen> {
                 // Statistiques Section Card
                 _buildSectionContainer(
                   title: t.merchantDashboardTitle,
-                  child: Row(
-                    children: [
-                      _buildStatBox(value: '43', label: t.merchantQrCodeThisWeekLabel),
-                      const SizedBox(width: Sp.xs),
-                      _buildStatBox(value: '183', label: t.merchantQrCodeThisMonthLabel),
-                      const SizedBox(width: Sp.xs),
-                      _buildStatBox(value: '12', label: t.merchantQrCodeNewLabel),
-                    ],
-                  ),
+                  child: ref.watch(dashboardStatsProvider).when(
+                        loading: () => Row(
+                          children: [
+                            _buildStatBox(value: '—', label: t.merchantQrCodeThisWeekLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '—', label: t.merchantQrCodeThisMonthLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '—', label: t.merchantQrCodeNewLabel),
+                          ],
+                        ),
+                        error: (_, __) => Row(
+                          children: [
+                            _buildStatBox(value: '0', label: t.merchantQrCodeThisWeekLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '0', label: t.merchantQrCodeThisMonthLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '0', label: t.merchantQrCodeNewLabel),
+                          ],
+                        ),
+                        data: (stats) => Row(
+                          children: [
+                            _buildStatBox(
+                              value: stats.qrWeekCount.toString(),
+                              label: t.merchantQrCodeThisWeekLabel,
+                            ),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(
+                              value: stats.qrMonthCount.toString(),
+                              label: t.merchantQrCodeThisMonthLabel,
+                            ),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(
+                              value: stats.qrNewClientsCount.toString(),
+                              label: t.merchantQrCodeNewLabel,
+                            ),
+                          ],
+                        ),
+                      ),
                 ),
                 const SizedBox(height: Sp.md),
 

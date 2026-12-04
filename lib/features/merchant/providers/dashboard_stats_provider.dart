@@ -30,6 +30,9 @@ class DashboardStats {
     required this.totalClients,
     required this.stampsToday,
     this.stampsThisMonth = 0,
+    this.qrWeekCount = 0,
+    this.qrMonthCount = 0,
+    this.qrNewClientsCount = 0,
     required this.activeRewards,
     required this.recentActivity,
     this.weeklyActivity = const [0, 0, 0, 0],
@@ -37,6 +40,9 @@ class DashboardStats {
   final int totalClients;
   final int stampsToday;
   final int stampsThisMonth;
+  final int qrWeekCount;
+  final int qrMonthCount;
+  final int qrNewClientsCount;
   final int activeRewards;
   final List<ActivityItem> recentActivity;
   final List<int> weeklyActivity;
@@ -110,6 +116,9 @@ Future<DashboardStats> dashboardStats(DashboardStatsRef ref) async {
     totalClients: data['total_clients'] as int? ?? 0,
     stampsToday: data['stamps_today'] as int? ?? 0,
     stampsThisMonth: data['stamps_this_month'] as int? ?? 0,
+    qrWeekCount: (data['qr_week_count'] as num?)?.toInt() ?? 0,
+    qrMonthCount: (data['qr_month_count'] as num?)?.toInt() ?? 0,
+    qrNewClientsCount: (data['qr_new_clients_count'] as num?)?.toInt() ?? 0,
     weeklyActivity: weekly.length >= 4 ? weekly.sublist(0, 4) : [0, 0, 0, 0],
     activeRewards: data['active_rewards'] as int? ?? 0,
     recentActivity: activity,
