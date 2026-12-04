@@ -214,15 +214,17 @@ class SettingsScreen extends ConsumerWidget {
                         iconColor: const Color(0xFF3B82F6),
                         title: t.profileEditProfile,
                         onTap: () => context.push('/client/profile/edit'),
-                      ),
-                      _SettingNavigationRow(
-                        icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF10B981),
-                        title: t.editProfileSecurity,
-                        onTap: () =>
-                            context.push('/client/profile/verify-password'),
                         isLast: true,
                       ),
+                      // Auth client uniquement OAuth (Google / Apple) : pas de mot de passe à modifier.
+                      // _SettingNavigationRow(
+                      //   icon: LucideIcons.shieldCheck,
+                      //   iconColor: const Color(0xFF10B981),
+                      //   title: t.editProfileSecurity,
+                      //   onTap: () =>
+                      //       context.push('/client/profile/verify-password'),
+                      //   isLast: true,
+                      // ),
                     ],
                   ),
 
