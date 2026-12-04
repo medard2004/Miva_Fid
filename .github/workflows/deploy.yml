@@ -26,6 +26,7 @@ jobs:
       - name: Compilation Flutter Web (Marchand)
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          REVERB_HOST: ${{ secrets.REVERB_HOST }}
           CLIENT_WEB_APP_URL: ${{ secrets.CLIENT_WEB_APP_URL }}
           FIREBASE_VAPID_KEY: ${{ secrets.FIREBASE_VAPID_KEY }}
         run: |
@@ -34,6 +35,7 @@ jobs:
           flutter build web -t lib/main_merchant.dart --release \
             --no-tree-shake-icons \
             --dart-define=API_BASE_URL="$API_URL" \
+            --dart-define=REVERB_HOST="${REVERB_HOST:-}" \
             --dart-define=CLIENT_WEB_APP_URL="$CLIENT_URL" \
             --dart-define=FIREBASE_VAPID_KEY="${FIREBASE_VAPID_KEY:-}"
 
@@ -87,6 +89,7 @@ jobs:
       - name: Compilation Flutter Web (Client)
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          REVERB_HOST: ${{ secrets.REVERB_HOST }}
           CLIENT_WEB_APP_URL: ${{ secrets.CLIENT_WEB_APP_URL }}
           FIREBASE_VAPID_KEY: ${{ secrets.FIREBASE_VAPID_KEY }}
           VERCEL_CLIENT_PROJECT_ID: ${{ secrets.VERCEL_CLIENT_PROJECT_ID }}
@@ -97,6 +100,7 @@ jobs:
           flutter build web -t lib/main_client.dart --release \
             --no-tree-shake-icons \
             --dart-define=API_BASE_URL="$API_URL" \
+            --dart-define=REVERB_HOST="${REVERB_HOST:-}" \
             --dart-define=CLIENT_WEB_APP_URL="$CLIENT_URL" \
             --dart-define=FIREBASE_VAPID_KEY="${FIREBASE_VAPID_KEY:-}"
 
