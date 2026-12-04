@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Internet -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Push notifications (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Vibration for haptic feedback -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- NFC (optional) -->
@@ -41,6 +43,9 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="high_importance_channel" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -18,6 +18,9 @@ class NotificationService {
 
   static const String webVapidKey = String.fromEnvironment('FIREBASE_VAPID_KEY');
 
+  static const String _androidChannelId = 'high_importance_channel';
+  static const String _androidChannelName = 'Notifications Miva-Fid';
+
   final _localNotifications = FlutterLocalNotificationsPlugin();
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
   final _tokenRefreshController = StreamController<String>.broadcast();
@@ -47,6 +50,12 @@ class NotificationService {
 
     // Local notifications setup (uniquement sur plateformes mobiles natives)
     if (!kIsWeb) {
+      await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
       const androidSettings = AndroidInitializationSettings('@drawable/ic_stat_notification');
       const iosSettings = DarwinInitializationSettings();
       const initSettings = InitializationSettings(
@@ -62,6 +71,22 @@ class NotificationService {
           _routeFromPayload(response.payload);
         },
       );
+
+      final androidPlugin = _localNotifications
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        await androidPlugin.createNotificationChannel(
+          const AndroidNotificationChannel(
+            _androidChannelId,
+            _androidChannelName,
+            description: 'Notifications push et alertes Miva-Fid',
+            importance: Importance.max,
+            playSound: true,
+            enableVibration: true,
+          ),
+        );
+        await androidPlugin.requestNotificationsPermission();
+      }
     }
 
     // Handle foreground messages
@@ -113,6 +138,14 @@ class NotificationService {
     final body = notification?.body ?? data['body']?.toString() ?? '';
     if (body.isEmpty && title.isEmpty) return;
 
+    // Affiche toujours une notification push système (même au premier plan),
+    // tout en conservant les notifications in-app ci-dessous.
+    await _showForegroundPushNotification(
+      title: title.isNotEmpty ? title : 'Miva-Fid',
+      body: body.isNotEmpty ? body : title,
+      data: data,
+    );
+
     final restaurantName = data['restaurant_name']?.toString();
     final restaurantLogo = data['restaurant_logo']?.toString();
 
@@ -159,6 +192,40 @@ class NotificationService {
       ToastService.showWarning(messageText);
     } else {
       ToastService.showSuccess(messageText);
+    }
+  }
+
+  Future<void> _showForegroundPushNotification({
+    required String title,
+    required String body,
+    required Map<String, dynamic> data,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      final id = DateTime.now().millisecondsSinceEpoch.remainder(1 << 31);
+      final payload = jsonEncode({...data, 'title': title, 'body': body});
+
+      await _localNotifications.show(
+        id,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _androidChannelId,
+            _androidChannelName,
+            channelDescription: 'Notifications push et alertes Miva-Fid',
+            importance: Importance.max,
+            priority: Priority.high,
+            icon: '@drawable/ic_stat_notification',
+            playSound: true,
+            enableVibration: true,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint('[notification_service] Erreur affichage push foreground: $e');
     }
   }
 
