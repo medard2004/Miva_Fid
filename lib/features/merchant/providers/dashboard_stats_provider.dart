@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/providers/api_providers.dart';
@@ -56,71 +59,103 @@ class DashboardStats {
 
 /// Statistiques du dashboard marchand (`GET /merchant/stats`) : clientèle,
 /// tampons du jour, récompenses en attente et dernières validations.
-@riverpod
-Future<DashboardStats> dashboardStats(DashboardStatsRef ref) async {
-  final restaurant = ref.watch(
-    merchantAuthProvider.select((s) => s.restaurant),
-  );
-  if (restaurant == null) {
-    return const DashboardStats(
-      totalClients: 0,
-      stampsToday: 0,
-      stampsThisMonth: 0,
-      activeRewards: 0,
-      recentActivity: [],
-      weeklyActivity: [0, 0, 0, 0],
-    );
-  }
+///
+/// Approche Cache-First + KeepAlive : affiche instantanément le cache local
+/// puis rafraîchit silencieusement en arrière-plan.
+@Riverpod(keepAlive: true)
+class DashboardStatsNotifier extends _$DashboardStatsNotifier {
+  int _generation = 0;
 
-  final cache = ref.watch(offlineCacheServiceProvider);
-  Map<String, dynamic> data;
-  try {
-    data = await ref.read(merchantDashboardServiceProvider).stats();
-    await cache.saveMerchantStats(data);
-  } catch (e) {
+  @override
+  Future<DashboardStats> build() async {
+    final restaurant = ref.watch(
+      merchantAuthProvider.select((s) => s.restaurant),
+    );
+    if (restaurant == null) {
+      return const DashboardStats(
+        totalClients: 0,
+        stampsToday: 0,
+        stampsThisMonth: 0,
+        activeRewards: 0,
+        recentActivity: [],
+        weeklyActivity: [0, 0, 0, 0],
+      );
+    }
+
+    final gen = ++_generation;
+    final cache = ref.read(offlineCacheServiceProvider);
     final cached = await cache.getMerchantStats();
     if (cached != null) {
-      data = cached;
-    } else {
-      rethrow;
+      unawaited(_refreshInBackground(gen));
+      return _parse(cached);
+    }
+
+    final data = await ref.read(merchantDashboardServiceProvider).stats();
+    await cache.saveMerchantStats(data);
+    return _parse(data);
+  }
+
+  Future<void> _refreshInBackground(int gen) async {
+    try {
+      final data = await ref.read(merchantDashboardServiceProvider).stats();
+      await ref.read(offlineCacheServiceProvider).saveMerchantStats(data);
+      if (gen == _generation) {
+        state = AsyncData(_parse(data));
+      }
+    } catch (e) {
+      debugPrint('[dashboard_stats_provider] Refresh background ignoré: $e');
     }
   }
 
-  final activity = ((data['recent_activity'] as List?) ?? []).map((raw) {
-    final entry = (raw as Map).cast<String, dynamic>();
-    final name = entry['client_name'] as String? ?? 'Client';
-    final parts = name.trim().split(' ');
-    final initials = parts.length >= 2
-        ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
-        : (name.isNotEmpty ? name[0].toUpperCase() : '?');
-    final dt =
-        DateTime.tryParse(entry['at']?.toString() ?? '') ?? DateTime.now();
-    final diff = DateTime.now().difference(dt);
-    final timeStr = diff.inMinutes < 60
-        ? 'il y a ${diff.inMinutes} min'
-        : diff.inHours < 24
-            ? 'il y a ${diff.inHours}h'
-            : 'hier';
-    return ActivityItem(
-      clientName: name,
-      action: entry['action'] as String? ?? 'Tampon accordé',
-      time: timeStr,
-      initials: initials,
+  Future<void> refresh() async {
+    final gen = ++_generation;
+    final data = await ref.read(merchantDashboardServiceProvider).stats();
+    await ref.read(offlineCacheServiceProvider).saveMerchantStats(data);
+    if (gen == _generation) {
+      state = AsyncData(_parse(data));
+    }
+  }
+
+  DashboardStats _parse(Map<String, dynamic> data) {
+    final activity = ((data['recent_activity'] as List?) ?? []).map((raw) {
+      final entry = (raw as Map).cast<String, dynamic>();
+      final name = entry['client_name'] as String? ?? 'Client';
+      final parts = name.trim().split(' ');
+      final initials = parts.length >= 2
+          ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+          : (name.isNotEmpty ? name[0].toUpperCase() : '?');
+      final dt =
+          DateTime.tryParse(entry['at']?.toString() ?? '') ?? DateTime.now();
+      final diff = DateTime.now().difference(dt);
+      final timeStr = diff.inMinutes < 60
+          ? 'il y a ${diff.inMinutes} min'
+          : diff.inHours < 24
+              ? 'il y a ${diff.inHours}h'
+              : 'hier';
+      return ActivityItem(
+        clientName: name,
+        action: entry['action'] as String? ?? 'Tampon accordé',
+        time: timeStr,
+        initials: initials,
+      );
+    }).toList();
+
+    final rawWeekly = (data['weekly_activity'] as List?) ?? const [0, 0, 0, 0];
+    final weekly = rawWeekly.map((e) => (e as num?)?.toInt() ?? 0).toList();
+
+    return DashboardStats(
+      totalClients: data['total_clients'] as int? ?? 0,
+      stampsToday: data['stamps_today'] as int? ?? 0,
+      stampsThisMonth: data['stamps_this_month'] as int? ?? 0,
+      qrWeekCount: (data['qr_week_count'] as num?)?.toInt() ?? 0,
+      qrMonthCount: (data['qr_month_count'] as num?)?.toInt() ?? 0,
+      qrNewClientsCount: (data['qr_new_clients_count'] as num?)?.toInt() ?? 0,
+      weeklyActivity: weekly.length >= 4 ? weekly.sublist(0, 4) : [0, 0, 0, 0],
+      activeRewards: data['active_rewards'] as int? ?? 0,
+      recentActivity: activity,
     );
-  }).toList();
-
-  final rawWeekly = (data['weekly_activity'] as List?) ?? const [0, 0, 0, 0];
-  final weekly = rawWeekly.map((e) => (e as num?)?.toInt() ?? 0).toList();
-
-  return DashboardStats(
-    totalClients: data['total_clients'] as int? ?? 0,
-    stampsToday: data['stamps_today'] as int? ?? 0,
-    stampsThisMonth: data['stamps_this_month'] as int? ?? 0,
-    qrWeekCount: (data['qr_week_count'] as num?)?.toInt() ?? 0,
-    qrMonthCount: (data['qr_month_count'] as num?)?.toInt() ?? 0,
-    qrNewClientsCount: (data['qr_new_clients_count'] as num?)?.toInt() ?? 0,
-    weeklyActivity: weekly.length >= 4 ? weekly.sublist(0, 4) : [0, 0, 0, 0],
-    activeRewards: data['active_rewards'] as int? ?? 0,
-    recentActivity: activity,
-  );
+  }
 }
+
+/// Alias conservé pour compatibilité avec les appelants existants.
+final dashboardStatsProvider = dashboardStatsNotifierProvider;

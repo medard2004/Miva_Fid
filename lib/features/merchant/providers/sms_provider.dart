@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/providers/api_providers.dart';
@@ -10,8 +13,13 @@ import 'merchant_provider.dart';
 part 'sms_provider.g.dart';
 
 /// Campagnes du commerce (`/merchant/campaigns`).
-@riverpod
+///
+/// Approche Cache-First + KeepAlive : affiche immédiatement le cache local et
+/// rafraîchit en arrière-plan pour éviter tout spinner lors des retours d'écran.
+@Riverpod(keepAlive: true)
 class SmsNotifier extends _$SmsNotifier {
+  int _generation = 0;
+
   @override
   Future<List<CampaignModel>> build() async {
     final restaurant = ref.watch(
@@ -19,17 +27,37 @@ class SmsNotifier extends _$SmsNotifier {
     );
     if (restaurant == null) return [];
 
-    final cache = ref.watch(offlineCacheServiceProvider);
+    final gen = ++_generation;
+    final cache = ref.read(offlineCacheServiceProvider);
+    final cached = await cache.getMerchantCampaigns();
+    if (cached != null) {
+      unawaited(_refreshInBackground(gen));
+      return cached.map(CampaignModel.fromJson).toList();
+    }
+
+    final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
+    await cache.saveMerchantCampaigns(rows);
+    return rows.map(CampaignModel.fromJson).toList();
+  }
+
+  Future<void> _refreshInBackground(int gen) async {
     try {
       final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-      await cache.saveMerchantCampaigns(rows);
-      return rows.map(CampaignModel.fromJson).toList();
-    } catch (e) {
-      final cached = await cache.getMerchantCampaigns();
-      if (cached != null) {
-        return cached.map(CampaignModel.fromJson).toList();
+      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+      if (gen == _generation) {
+        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
       }
-      rethrow;
+    } catch (e) {
+      debugPrint('[sms_provider] Refresh background campagnes ignoré: $e');
+    }
+  }
+
+  Future<void> refresh() async {
+    final gen = ++_generation;
+    final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
+    await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+    if (gen == _generation) {
+      state = AsyncData(rows.map(CampaignModel.fromJson).toList());
     }
   }
 
@@ -76,10 +104,10 @@ class SmsNotifier extends _$SmsNotifier {
           clientIds: clientIds,
           scheduledAt: scheduledAt,
         );
-    // L'envoi débite le crédit SMS : recharger la session met le compteur
-    // du dashboard à jour en même temps que la liste des campagnes.
-    await ref.read(merchantNotifierProvider.notifier).refresh();
-    ref.invalidateSelf();
+    // L'envoi débite le crédit SMS : rafraîchissement en arrière-plan pour ne
+    // pas bloquer la redirection vers la liste des campagnes.
+    unawaited(ref.read(merchantNotifierProvider.notifier).refresh());
+    unawaited(_refreshInBackground(++_generation));
   }
 
   Future<void> saveDraft({
@@ -109,7 +137,7 @@ class SmsNotifier extends _$SmsNotifier {
           scheduledAt: scheduledAt,
           draftStep: draftStep,
         );
-    ref.invalidateSelf();
+    unawaited(_refreshInBackground(++_generation));
   }
 
   /// Édite une campagne encore programmée ou en brouillon (message/destinataires/date).
@@ -135,7 +163,7 @@ class SmsNotifier extends _$SmsNotifier {
           clientIds: clientIds,
           scheduledAt: scheduledAt,
         );
-    ref.invalidateSelf();
+    unawaited(_refreshInBackground(++_generation));
   }
 
   /// Renvoie une notification/campagne ('all' ou 'failed_only').
@@ -146,8 +174,8 @@ class SmsNotifier extends _$SmsNotifier {
     final result = await ref
         .read(merchantDashboardServiceProvider)
         .resendCampaign(campaignId, mode: mode);
-    await ref.read(merchantNotifierProvider.notifier).refresh();
-    ref.invalidateSelf();
+    unawaited(ref.read(merchantNotifierProvider.notifier).refresh());
+    unawaited(_refreshInBackground(++_generation));
     return result;
   }
 

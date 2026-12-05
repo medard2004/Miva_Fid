@@ -6,7 +6,7 @@ part of 'clients_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$clientsNotifierHash() => r'b7e52cc4d9bf2acd2434175af42528e383844f6f';
+String _$clientsNotifierHash() => r'8612d73ed0db25ba9f7e2d34c36512b57d4c599a';
 
 /// Clientèle du commerce connecté (`GET /merchant/clients`, paginé).
 ///
@@ -15,8 +15,8 @@ String _$clientsNotifierHash() => r'b7e52cc4d9bf2acd2434175af42528e383844f6f';
 ///
 /// Copied from [ClientsNotifier].
 @ProviderFor(ClientsNotifier)
-final clientsNotifierProvider = AutoDisposeAsyncNotifierProvider<
-    ClientsNotifier, ClientsListState>.internal(
+final clientsNotifierProvider =
+    AsyncNotifierProvider<ClientsNotifier, ClientsListState>.internal(
   ClientsNotifier.new,
   name: r'clientsNotifierProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -26,6 +26,6 @@ final clientsNotifierProvider = AutoDisposeAsyncNotifierProvider<
   allTransitiveDependencies: null,
 );
 
-typedef _$ClientsNotifier = AutoDisposeAsyncNotifier<ClientsListState>;
+typedef _$ClientsNotifier = AsyncNotifier<ClientsListState>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

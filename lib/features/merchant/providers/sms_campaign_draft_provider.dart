@@ -354,6 +354,7 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
   // ── Submit ────────────────────────────────────────────────────────────
   Future<void> submit() async {
     state = state.copyWith(sending: true);
+    var succeeded = false;
     try {
       final campaign = editingCampaign;
       final type = state.type?.value ?? 'promotion';
@@ -385,11 +386,18 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
               scheduledAt: state.scheduledAt,
             );
       }
+      succeeded = true;
       if (editingCampaign == null) {
-        unawaited(FormDraftStorage.clear(_draftKey));
+        // Réinitialise l'état en mémoire sans réécrire le brouillon dans
+        // FormDraftStorage, puis purge le stockage local pour éviter qu'une
+        // nouvelle campagne ne restaure l'ancien `scheduledAt`.
+        super.state = const CampaignDraft();
+        await FormDraftStorage.clear(_draftKey);
       }
     } finally {
-      if (mounted) state = state.copyWith(sending: false);
+      if (mounted && !succeeded) {
+        state = state.copyWith(sending: false);
+      }
     }
   }
 }

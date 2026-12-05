@@ -115,11 +115,12 @@ class ClientsListState {
 ///
 /// Recherche, inactivité, niveau (clé canonique) et cycles terminés sont
 /// filtrés côté serveur ; chaque changement de filtre repart de la page 1.
-@riverpod
+@Riverpod(keepAlive: true)
 class ClientsNotifier extends _$ClientsNotifier {
   ClientsFilter _filter = const ClientsFilter();
   Timer? _debounce;
   bool _isLoadingMore = false;
+  bool _forceNetwork = false;
 
   /// Incrémenté à chaque invalidation demandée : un `loadMore` parti en
   /// vol avant un changement de filtre doit jeter sa réponse périmée.
@@ -163,7 +164,32 @@ class ClientsNotifier extends _$ClientsNotifier {
       rewardSub.cancel();
     });
 
+    final gen = ++_generation;
     final cache = ref.read(offlineCacheServiceProvider);
+    final isDefaultView = _filter.search.isEmpty &&
+        _filter.inactiveDays == null &&
+        _filter.levelKey == null &&
+        _filter.minCycles == null &&
+        _filter.sort == ClientSort.activity;
+
+    if (!_forceNetwork && isDefaultView) {
+      final cached = await cache.getMerchantClients();
+      if (cached != null) {
+        final items = (cached['items'] as List?)
+                ?.map((i) => Map<String, dynamic>.from(i as Map))
+                .toList() ??
+            [];
+        unawaited(_refreshDefaultInBackground(gen));
+        return ClientsListState(
+          clients: items.map(LoyaltyCardModel.fromJson).toList(),
+          total: cached['total'] as int? ?? items.length,
+          currentPage: cached['current_page'] as int? ?? 1,
+          lastPage: cached['last_page'] as int? ?? 1,
+        );
+      }
+    }
+    _forceNetwork = false;
+
     try {
       final page = await ref.read(merchantDashboardServiceProvider).clients(
             search: _filter.search.isEmpty ? null : _filter.search,
@@ -251,8 +277,32 @@ class ClientsNotifier extends _$ClientsNotifier {
     });
   }
 
+  Future<void> _refreshDefaultInBackground(int gen) async {
+    try {
+      final page = await ref.read(merchantDashboardServiceProvider).clients(
+            sort: ClientSort.activity.apiValue,
+          );
+      await ref.read(offlineCacheServiceProvider).saveMerchantClients({
+        'items': page.items,
+        'total': page.total,
+        'current_page': page.currentPage,
+        'last_page': page.lastPage,
+      });
+      if (gen != _generation) return;
+      state = AsyncData(ClientsListState(
+        clients: page.items.map(LoyaltyCardModel.fromJson).toList(),
+        total: page.total,
+        currentPage: page.currentPage,
+        lastPage: page.lastPage,
+      ));
+    } catch (e) {
+      debugPrint('[clients_provider] Refresh background clients ignoré: $e');
+    }
+  }
+
   Future<void> refresh() async {
     _debounce?.cancel();
+    _forceNetwork = true;
     _invalidate();
     await future;
   }

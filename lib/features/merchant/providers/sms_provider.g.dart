@@ -25,14 +25,17 @@ final archivedCampaignsProvider =
 // ignore: unused_element
 typedef ArchivedCampaignsRef
     = AutoDisposeFutureProviderRef<List<CampaignModel>>;
-String _$smsNotifierHash() => r'8a3ade5e3ad31e6ccd770fd799c9e0587f93791b';
+String _$smsNotifierHash() => r'0580415431012516feeddd2a4b65e12ea47d13e7';
 
 /// Campagnes du commerce (`/merchant/campaigns`).
+///
+/// Approche Cache-First + KeepAlive : affiche immédiatement le cache local et
+/// rafraîchit en arrière-plan pour éviter tout spinner lors des retours d'écran.
 ///
 /// Copied from [SmsNotifier].
 @ProviderFor(SmsNotifier)
 final smsNotifierProvider =
-    AutoDisposeAsyncNotifierProvider<SmsNotifier, List<CampaignModel>>.internal(
+    AsyncNotifierProvider<SmsNotifier, List<CampaignModel>>.internal(
   SmsNotifier.new,
   name: r'smsNotifierProvider',
   debugGetCreateSourceHash:
@@ -41,6 +44,6 @@ final smsNotifierProvider =
   allTransitiveDependencies: null,
 );
 
-typedef _$SmsNotifier = AutoDisposeAsyncNotifier<List<CampaignModel>>;
+typedef _$SmsNotifier = AsyncNotifier<List<CampaignModel>>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
