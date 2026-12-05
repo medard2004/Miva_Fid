@@ -92,7 +92,7 @@ self.addEventListener('notificationclick', (event) => {
 // ─── PWA OFFLINE CACHE (Accès hors ligne complet) ───────────────
 // ═════════════════════════════════════════════════════════════════
 
-const OFFLINE_CACHE_NAME = 'mivafid-offline-v2';
+const OFFLINE_CACHE_NAME = 'mivafid-offline-v3';
 
 // Fichiers vitaux à pré-charger dès l'installation du Service Worker
 const PRECACHE_URLS = [
@@ -167,6 +167,36 @@ self.addEventListener('fetch', (event) => {
 
   // 4. Requêtes d'assets statiques (JS, WASM, CSS, Images, Polices)
   if (url.origin === self.location.origin) {
+    // Les bundles applicatifs (main.dart.js, flutter_bootstrap.js, etc.) utilisent
+    // Network-First pour que chaque déploiement prenne effet immédiatement tout en
+    // gardant un repli cache hors-ligne.
+    const isCoreAppAsset =
+      url.pathname === '/' ||
+      url.pathname === '/index.html' ||
+      url.pathname === '/flutter_bootstrap.js' ||
+      url.pathname === '/main.dart.js' ||
+      url.pathname === '/main.dart.wasm' ||
+      url.pathname === '/main.dart.mjs' ||
+      url.pathname === '/version.json' ||
+      url.pathname === '/manifest.json';
+
+    if (isCoreAppAsset) {
+      event.respondWith(
+        fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+              const responseToCache = networkResponse.clone();
+              caches.open(OFFLINE_CACHE_NAME).then((cache) => {
+                cache.put(request, responseToCache);
+              });
+            }
+            return networkResponse;
+          })
+          .catch(() => caches.match(request))
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         // Si présent en cache, servir immédiatement

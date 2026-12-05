@@ -54,25 +54,32 @@ class CampaignModel {
       return parsed?.toLocal();
     }
 
+    int asInt(String key, [int fallback = 0]) {
+      final v = json[key];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return int.tryParse(v?.toString() ?? '') ?? fallback;
+    }
+
     return CampaignModel(
-      id: json['id'].toString(),
+      id: (json['id'] ?? '').toString(),
       merchantId: json['merchant_id']?.toString() ?? '',
-      type: json['type'] as String? ?? 'promotion',
-      title: json['title'] as String? ?? '',
-      message: json['message'] as String? ?? '',
-      imageUrl: json['image_url'] as String?,
-      recipientType: json['recipient_type'] as String?,
+      type: json['type']?.toString() ?? 'promotion',
+      title: json['title']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      imageUrl: json['image_url']?.toString(),
+      recipientType: json['recipient_type']?.toString(),
       recipientIds: json['recipient_ids'] is List
           ? (json['recipient_ids'] as List).map((e) => e.toString()).toList()
           : null,
-      recipientsCount: json['recipients_count'] as int? ?? 0,
-      deliveredCount: json['delivered_count'] as int? ?? 0,
-      failedCount: json['failed_count'] as int? ?? 0,
-      status: json['status'] as String? ?? 'draft',
+      recipientsCount: asInt('recipients_count'),
+      deliveredCount: asInt('delivered_count'),
+      failedCount: asInt('failed_count'),
+      status: json['status']?.toString() ?? 'draft',
       scheduledAt: date('scheduled_at'),
       sentAt: date('sent_at'),
       createdAt: date('created_at') ?? DateTime.now(),
-      draftStep: json['draft_step'] as int? ?? 1,
+      draftStep: asInt('draft_step', 1),
     );
   }
 

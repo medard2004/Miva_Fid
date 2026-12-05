@@ -20,8 +20,8 @@ class ApiConstants {
     defaultValue: 'https://distract-buffalo-mockup.ngrok-free.dev/api',
   );
 
-  static const int connectTimeout = 10000; // 10 secondes
-  static const int receiveTimeout = 15000; // 15 secondes
+  static const int connectTimeout = 15000; // 15 secondes
+  static const int receiveTimeout = 25000; // 25 secondes
 
   /// Origine de l'API sans le suffixe `/api` (ex: `https://example.ngrok-free.dev`).
   static String get apiOrigin {

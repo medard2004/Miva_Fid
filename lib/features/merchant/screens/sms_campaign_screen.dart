@@ -55,7 +55,17 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
     super.initState();
     _campaignSub = RealtimeService.instance.onCampaignUpdated.listen((_) {
       if (mounted) {
-        ref.read(smsNotifierProvider.notifier).refresh();
+        unawaited(
+          ref.read(smsNotifierProvider.notifier).refresh().catchError((Object e) {
+            debugPrint('[sms_campaign_screen] Refresh realtime ignoré: $e');
+          }),
+        );
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(smsNotifierProvider).hasError) {
+        ref.invalidate(smsNotifierProvider);
       }
     });
   }
@@ -72,7 +82,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
     final isFcmSuspended = restaurant?.isFcmSuspended ?? false;
     final fcmSuspensionReason = restaurant?.fcmSuspensionReason;
 
-    final merchant = ref.watch(merchantNotifierProvider).value;
+    final merchant = ref.watch(merchantNotifierProvider).valueOrNull;
     final smsAsync = _showArchived
         ? ref.watch(archivedCampaignsProvider)
         : ref.watch(smsNotifierProvider);
@@ -376,7 +386,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   error: (err, _) => MerchantOfflineErrorWidget(
                     error: err,
                     title: 'Campagnes indisponibles',
-                    onRetry: () => ref.invalidate(smsNotifierProvider),
+                    onRetry: () => ref.invalidate(
+                      _showArchived
+                          ? archivedCampaignsProvider
+                          : smsNotifierProvider,
+                    ),
                   ),
                   data: (campaigns) {
                     if (campaigns.isEmpty) {
@@ -615,7 +629,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 
   Widget _buildKpiRow(
       AsyncValue<List<CampaignModel>> smsAsync, int? smsRemaining) {
-    final campaigns = smsAsync.value ?? const <CampaignModel>[];
+    final campaigns = smsAsync.valueOrNull ?? const <CampaignModel>[];
     final sentCount = campaigns.where((c) => c.isSent).length;
     final reached = campaigns.fold<int>(0, (sum, c) => sum + c.recipientsCount);
 

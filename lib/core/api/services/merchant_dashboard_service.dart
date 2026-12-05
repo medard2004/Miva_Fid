@@ -48,7 +48,9 @@ class MerchantDashboardService {
       _throwFromDio(e);
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw NetworkException(e.toString());
+      // Une exception hors Dio (ex: décodage/format de réponse) ne doit pas
+      // être masquée en NetworkException ("sans connexion internet").
+      throw ServerException(e.toString());
     }
   }
 
@@ -255,8 +257,13 @@ class MerchantDashboardService {
           '/merchant/campaigns',
           queryParameters: archived ? {'archived': 1} : null,
         );
-        return ((response.data as Map)['campaigns'] as List)
-            .map((e) => (e as Map).cast<String, dynamic>())
+        final data = response.data;
+        if (data is! Map || data['campaigns'] is! List) {
+          throw ServerException('Réponse campagnes invalide');
+        }
+        return (data['campaigns'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
             .toList();
       });
 

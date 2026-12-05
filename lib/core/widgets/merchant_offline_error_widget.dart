@@ -46,14 +46,16 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
     final isNet = _isNetworkProblem(isOffline);
 
     final displayTitle = title ??
-        (isNet ? 'Mode hors ligne' : 'Impossible de charger les données');
+        (isOffline ? 'Mode hors ligne' : 'Impossible de charger les données');
 
     final displayMessage = message ??
-        (isNet
+        (isOffline
             ? 'Aucune donnée en cache disponible sans connexion internet. Dès que le réseau sera rétabli, vos informations apparaîtront automatiquement.'
-            : 'Une difficulté temporaire empêche de joindre le serveur. Vos données restent sécurisées.');
+            : isNet
+                ? 'Le serveur met du temps à répondre ou est momentanément inaccessible. Appuyez sur Actualiser pour réessayer.'
+                : 'Une difficulté temporaire empêche de joindre le serveur. Vos données restent sécurisées.');
 
-    final iconData = isNet ? LucideIcons.wifiOff : LucideIcons.alertTriangle;
+    final iconData = isOffline ? LucideIcons.wifiOff : LucideIcons.alertTriangle;
     final iconColor = isNet ? const Color(0xFFD97706) : const Color(0xFFEF4444);
     final iconBg = isNet
         ? const Color(0xFFFEF3C7)

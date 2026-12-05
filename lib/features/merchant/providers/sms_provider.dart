@@ -65,7 +65,7 @@ class SmsNotifier extends _$SmsNotifier {
     final gen = ++_generation;
     final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
     await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
-    if (gen == _generation) {
+    if (!_disposed && gen == _generation) {
       state = AsyncData(rows.map(CampaignModel.fromJson).toList());
     }
   }
@@ -224,8 +224,9 @@ class SmsNotifier extends _$SmsNotifier {
 
 @riverpod
 Future<List<CampaignModel>> archivedCampaigns(ArchivedCampaignsRef ref) async {
-  final restaurant = ref.watch(merchantAuthProvider.select((s) => s.restaurant));
-  if (restaurant == null) return [];
+  final restaurantId =
+      ref.watch(merchantAuthProvider.select((s) => s.restaurant?.id));
+  if (restaurantId == null) return [];
   final rows = await ref.read(merchantDashboardServiceProvider).campaigns(archived: true);
   return rows.map(CampaignModel.fromJson).toList();
 }
