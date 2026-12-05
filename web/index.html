@@ -156,29 +156,56 @@
     // ─── Protection écran noir PWA / Web : veille prolongée & perte WebGL ─────────
     (function setupPwaResumeRecovery() {
       var _hiddenTimestamp = 0;
-      var _webglLost = false;
+      var _webglBroken = false;
+      var _wasFrozen = false;
 
-      // Détecter la révocation du contexte WebGL par l'OS mobile (iOS/Android)
+      // Détecter la révocation du contexte WebGL par l'OS mobile (iOS/Android).
+      // IMPORTANT : ne PAS remettre _webglBroken à false lors de webglcontextrestored,
+      // car CanvasKit/Skia ne recrée pas automatiquement ses surfaces/textures GPU
+      // après une perte de contexte et affiche un canvas noir.
       window.addEventListener('webglcontextlost', function(e) {
         console.warn('[PWA] Contexte WebGL perdu en arrière-plan.');
-        _webglLost = true;
+        _webglBroken = true;
         if (e && e.preventDefault) {
           e.preventDefault();
         }
       }, true);
 
       window.addEventListener('webglcontextrestored', function() {
-        console.log('[PWA] Contexte WebGL restauré avec succès.');
-        _webglLost = false;
-        window.dispatchEvent(new Event('resize'));
+        console.warn('[PWA] Contexte WebGL restauré par le navigateur -> rechargement requis pour CanvasKit.');
+        _webglBroken = true;
+        if (document.visibilityState === 'visible') {
+          onAppResume();
+        }
       }, true);
 
-      function hasDeadCanvas() {
-        if (_webglLost) return true;
+      function collectCanvases(root, out) {
+        if (!root) return;
         try {
-          var canvases = document.querySelectorAll('canvas');
+          var direct = root.querySelectorAll('canvas');
+          for (var i = 0; i < direct.length; i++) {
+            out.push(direct[i]);
+          }
+          // Flutter Web monte son canvas dans le Shadow DOM de <flt-glass-pane>.
+          var all = root.querySelectorAll('*');
+          for (var j = 0; j < all.length; j++) {
+            if (all[j].shadowRoot) {
+              collectCanvases(all[j].shadowRoot, out);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function hasDeadCanvas() {
+        if (_webglBroken) return true;
+        try {
+          var canvases = [];
+          collectCanvases(document, canvases);
           for (var i = 0; i < canvases.length; i++) {
             var c = canvases[i];
+            if (c.width === 0 || c.height === 0) {
+              return true;
+            }
             var gl = c.getContext('webgl2') || c.getContext('webgl');
             if (gl && gl.isContextLost && gl.isContextLost()) {
               return true;
@@ -188,23 +215,35 @@
         return false;
       }
 
+      function reloadSafely(now, reason) {
+        console.warn('[PWA] ' + reason + ' - Rechargement automatique préventif.');
+        var GUARD_KEY = 'miva_resume_reload_guard';
+        var lastReload = parseInt(sessionStorage.getItem(GUARD_KEY) || '0', 10);
+        if (now - lastReload > 5000) {
+          sessionStorage.setItem(GUARD_KEY, String(now));
+          window.location.reload();
+          return true;
+        }
+        return false;
+      }
+
       function onAppResume() {
         var now = Date.now();
         var elapsed = _hiddenTimestamp > 0 ? (now - _hiddenTimestamp) : 0;
         _hiddenTimestamp = 0;
+        var frozen = _wasFrozen;
+        _wasFrozen = false;
 
-        // Si le contexte WebGL a été détruit par l'OS ou si l'app est restée en arrière-plan
-        // plus de 20 minutes (seuil où WebKit / Safari suspend définitivement l'état GPU) :
+        // Sur Android/iOS, le GPU/WebGL est révoqué dès ~3 min d'écran éteint ou
+        // lorsque la page est gelée par l'OS (`freeze`).
         var isDead = hasDeadCanvas();
-        var isLongIdle = elapsed > (20 * 60 * 1000);
+        var isLongIdle = elapsed > (3 * 60 * 1000);
 
-        if (isDead || isLongIdle) {
-          console.warn('[PWA] Reprise après veille prolongée (' + Math.round(elapsed / 1000) + 's) - Rechargement automatique préventif.');
-          var GUARD_KEY = 'miva_resume_reload_guard';
-          var lastReload = parseInt(sessionStorage.getItem(GUARD_KEY) || '0', 10);
-          if (now - lastReload > 8000) {
-            sessionStorage.setItem(GUARD_KEY, String(now));
-            window.location.reload();
+        if (isDead || frozen || isLongIdle) {
+          var reason = isDead
+            ? 'Canvas/WebGL perdu'
+            : (frozen ? 'Page gelée par l\'OS' : 'Veille prolongée (' + Math.round(elapsed / 1000) + 's)');
+          if (reloadSafely(now, reason)) {
             return;
           }
         }
@@ -222,6 +261,16 @@
         if (document.visibilityState === 'hidden') {
           _hiddenTimestamp = Date.now();
         } else if (document.visibilityState === 'visible') {
+          onAppResume();
+        }
+      });
+
+      document.addEventListener('freeze', function() {
+        _wasFrozen = true;
+      });
+
+      document.addEventListener('resume', function() {
+        if (document.visibilityState === 'visible') {
           onAppResume();
         }
       });
