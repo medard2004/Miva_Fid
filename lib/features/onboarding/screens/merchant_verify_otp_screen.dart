@@ -80,11 +80,11 @@ class _MerchantVerifyOtpScreenState
     setState(() => _resending = false);
 
     if (ok) {
-      ToastService.showSuccess('Un nouveau code a été envoyé.');
+      AppNotificationService.showSuccess('Un nouveau code a été envoyé.');
       _startCountdown();
     } else {
       final error = ref.read(merchantAuthProvider).lastError;
-      ToastService.showError(ErrorTranslator.translate(
+      AppNotificationService.showError(ErrorTranslator.translate(
             error,
             context: ErrorContext.merchantForgotPassword,
           ).displayMessage ??
