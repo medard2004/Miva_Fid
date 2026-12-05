@@ -9,8 +9,11 @@ import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/pwa_top_install_banner.dart';
 import '../../../core/widgets/web_push_prompt_banner.dart';
 import '../../../l10n/gen/app_localizations.dart';
+import '../providers/clients_provider.dart';
+import '../providers/dashboard_stats_provider.dart';
 import '../providers/merchant_ui_provider.dart';
 import '../providers/merchant_auth_provider.dart';
+import '../providers/sms_provider.dart';
 import '../../client/providers/settings_provider.dart';
 
 final merchantTabIndexProvider = StateProvider<int>((ref) => 0);
@@ -25,6 +28,21 @@ class MerchantShell extends ConsumerStatefulWidget {
 
 class _MerchantShellState extends ConsumerState<MerchantShell> {
   DateTime? _lastBackPressTime;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pré-chauffe Clients, Statistiques et Messages dès l'ouverture de la
+    // coquille marchande pour que le passage sur ces onglets soit instantané.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(isAdminProvider)) {
+        ref.read(clientsNotifierProvider);
+        ref.read(dashboardStatsProvider);
+        ref.read(smsNotifierProvider);
+      }
+    });
+  }
 
   Widget _buildNavItem({
     required int index,

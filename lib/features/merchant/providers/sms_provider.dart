@@ -19,20 +19,29 @@ part 'sms_provider.g.dart';
 @Riverpod(keepAlive: true)
 class SmsNotifier extends _$SmsNotifier {
   int _generation = 0;
+  bool _disposed = false;
 
   @override
   Future<List<CampaignModel>> build() async {
-    final restaurant = ref.watch(
-      merchantAuthProvider.select((s) => s.restaurant),
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+
+    final restaurantId = ref.watch(
+      merchantAuthProvider.select((s) => s.restaurant?.id),
     );
-    if (restaurant == null) return [];
+    if (restaurantId == null) return [];
 
     final gen = ++_generation;
     final cache = ref.read(offlineCacheServiceProvider);
     final cached = await cache.getMerchantCampaigns();
     if (cached != null) {
-      unawaited(_refreshInBackground(gen));
-      return cached.map(CampaignModel.fromJson).toList();
+      try {
+        final list = cached.map(CampaignModel.fromJson).toList();
+        unawaited(_refreshInBackground(gen));
+        return list;
+      } catch (e) {
+        debugPrint('[sms_provider] Cache campagnes invalide, repli réseau: $e');
+      }
     }
 
     final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
@@ -44,7 +53,7 @@ class SmsNotifier extends _$SmsNotifier {
     try {
       final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
       await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
-      if (gen == _generation) {
+      if (!_disposed && gen == _generation) {
         state = AsyncData(rows.map(CampaignModel.fromJson).toList());
       }
     } catch (e) {

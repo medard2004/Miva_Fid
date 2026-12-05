@@ -65,13 +65,17 @@ class DashboardStats {
 @Riverpod(keepAlive: true)
 class DashboardStatsNotifier extends _$DashboardStatsNotifier {
   int _generation = 0;
+  bool _disposed = false;
 
   @override
   Future<DashboardStats> build() async {
-    final restaurant = ref.watch(
-      merchantAuthProvider.select((s) => s.restaurant),
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+
+    final restaurantId = ref.watch(
+      merchantAuthProvider.select((s) => s.restaurant?.id),
     );
-    if (restaurant == null) {
+    if (restaurantId == null) {
       return const DashboardStats(
         totalClients: 0,
         stampsToday: 0,
@@ -86,8 +90,13 @@ class DashboardStatsNotifier extends _$DashboardStatsNotifier {
     final cache = ref.read(offlineCacheServiceProvider);
     final cached = await cache.getMerchantStats();
     if (cached != null) {
-      unawaited(_refreshInBackground(gen));
-      return _parse(cached);
+      try {
+        final parsed = _parse(cached);
+        unawaited(_refreshInBackground(gen));
+        return parsed;
+      } catch (e) {
+        debugPrint('[dashboard_stats_provider] Cache stats invalide, repli réseau: $e');
+      }
     }
 
     final data = await ref.read(merchantDashboardServiceProvider).stats();
@@ -99,7 +108,7 @@ class DashboardStatsNotifier extends _$DashboardStatsNotifier {
     try {
       final data = await ref.read(merchantDashboardServiceProvider).stats();
       await ref.read(offlineCacheServiceProvider).saveMerchantStats(data);
-      if (gen == _generation) {
+      if (!_disposed && gen == _generation) {
         state = AsyncData(_parse(data));
       }
     } catch (e) {

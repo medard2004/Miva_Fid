@@ -121,6 +121,7 @@ class ClientsNotifier extends _$ClientsNotifier {
   Timer? _debounce;
   bool _isLoadingMore = false;
   bool _forceNetwork = false;
+  bool _disposed = false;
 
   /// Incrémenté à chaque invalidation demandée : un `loadMore` parti en
   /// vol avant un changement de filtre doit jeter sa réponse périmée.
@@ -138,11 +139,15 @@ class ClientsNotifier extends _$ClientsNotifier {
 
   @override
   Future<ClientsListState> build() async {
-    ref.onDispose(() => _debounce?.cancel());
-    final restaurant = ref.watch(
-      merchantAuthProvider.select((s) => s.restaurant),
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _debounce?.cancel();
+    });
+    final restaurantId = ref.watch(
+      merchantAuthProvider.select((s) => s.restaurant?.id),
     );
-    if (restaurant == null) {
+    if (restaurantId == null) {
       return const ClientsListState(
           clients: [], total: 0, currentPage: 1, lastPage: 1);
     }
@@ -288,13 +293,14 @@ class ClientsNotifier extends _$ClientsNotifier {
         'current_page': page.currentPage,
         'last_page': page.lastPage,
       });
-      if (gen != _generation) return;
-      state = AsyncData(ClientsListState(
-        clients: page.items.map(LoyaltyCardModel.fromJson).toList(),
-        total: page.total,
-        currentPage: page.currentPage,
-        lastPage: page.lastPage,
-      ));
+      if (!_disposed && gen == _generation) {
+        state = AsyncData(ClientsListState(
+          clients: page.items.map(LoyaltyCardModel.fromJson).toList(),
+          total: page.total,
+          currentPage: page.currentPage,
+          lastPage: page.lastPage,
+        ));
+      }
     } catch (e) {
       debugPrint('[clients_provider] Refresh background clients ignoré: $e');
     }

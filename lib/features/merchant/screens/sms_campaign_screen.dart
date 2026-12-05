@@ -55,7 +55,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
     super.initState();
     _campaignSub = RealtimeService.instance.onCampaignUpdated.listen((_) {
       if (mounted) {
-        ref.invalidate(smsNotifierProvider);
+        ref.read(smsNotifierProvider.notifier).refresh();
       }
     });
   }
@@ -186,7 +186,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   if (_showArchived) {
                     return ref.refresh(archivedCampaignsProvider.future);
                   }
-                  return ref.refresh(smsNotifierProvider.future);
+                  return ref.read(smsNotifierProvider.notifier).refresh();
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
