@@ -162,7 +162,7 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: MerchantOfflineErrorWidget(
-              error: NetworkException('timeout'),
+              error: NetworkException('timeout', code: 'receiveTimeout'),
               title: 'Campagnes indisponibles',
               onRetry: () {},
             ),
@@ -173,6 +173,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('momentanément inaccessible'), findsOneWidget);
     expect(find.textContaining('sans connexion internet'), findsNothing);
+    expect(find.text('Réf. : receiveTimeout'), findsOneWidget);
+  });
+
+  testWidgets(
+      'MerchantOfflineErrorWidget treats ServerException as server error even if message contains connection',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          isOfflineProvider.overrideWithValue(false),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MerchantOfflineErrorWidget(
+              error: ServerException('SQLSTATE connection refused', statusCode: 500),
+              title: 'Campagnes indisponibles',
+              onRetry: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Une difficulté temporaire'), findsOneWidget);
+    expect(find.text('Réf. : HTTP_500'), findsOneWidget);
   });
 
   test('CampaignModel.fromJson handles non-int numeric counts safely', () {

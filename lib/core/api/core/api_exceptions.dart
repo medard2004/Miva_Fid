@@ -1,23 +1,24 @@
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
+  final String? code;
 
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.code});
 
   @override
   String toString() => 'ApiException: $message (Status: $statusCode)';
 }
 
 class NetworkException extends ApiException {
-  NetworkException(super.message);
+  NetworkException(super.message, {super.code});
 }
 
 class UnauthorizedException extends ApiException {
-  UnauthorizedException(super.message, {super.statusCode = 401});
+  UnauthorizedException(super.message, {super.statusCode = 401, super.code});
 }
 
 class ServerException extends ApiException {
-  ServerException(super.message, {super.statusCode});
+  ServerException(super.message, {super.statusCode, super.code});
 }
 
 /// Erreur de validation renvoyée par l'API (HTTP 422, ou 429 sur une règle de

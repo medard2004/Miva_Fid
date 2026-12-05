@@ -31,6 +31,11 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
   bool _isNetworkProblem(bool isOffline) {
     if (isOffline) return true;
     if (error is NetworkException) return true;
+    if (error is ServerException ||
+        error is UnauthorizedException ||
+        error is ValidationException) {
+      return false;
+    }
     if (error.runtimeType.toString() == 'SocketException') return true;
     final errStr = error?.toString().toLowerCase() ?? '';
     return errStr.contains('socket') ||
@@ -38,6 +43,18 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
         errStr.contains('timeout') ||
         errStr.contains('network') ||
         errStr.contains('offline');
+  }
+
+  String _diagnosticRef(bool isOffline) {
+    if (isOffline) return 'HORS_LIGNE';
+    final err = error;
+    if (err is ApiException) {
+      if (err.statusCode != null) return 'HTTP_${err.statusCode}';
+      if (err.code != null && err.code!.isNotEmpty) return err.code!;
+      if (err is NetworkException) return 'NETWORK';
+      return 'API_ERROR';
+    }
+    return err == null ? 'UNKNOWN' : err.runtimeType.toString();
   }
 
   @override
@@ -185,6 +202,14 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Réf. : ${_diagnosticRef(isOffline)}',
+              style: AppTextStyles.caption().copyWith(
+                color: AppColors.textSecondary.withValues(alpha: 0.6),
+                fontSize: 11,
+              ),
             ),
           ],
         ),

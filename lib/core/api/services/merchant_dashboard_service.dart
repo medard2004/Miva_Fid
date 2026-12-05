@@ -31,7 +31,7 @@ class MerchantDashboardService {
         statusCode: status,
       );
     }
-    throw NetworkException(e.message ?? 'network error');
+    throw NetworkException(e.message ?? 'network error', code: e.type.name);
   }
 
   String? _backendMessage(dynamic data) {
@@ -50,7 +50,7 @@ class MerchantDashboardService {
       if (e is ApiException) rethrow;
       // Une exception hors Dio (ex: décodage/format de réponse) ne doit pas
       // être masquée en NetworkException ("sans connexion internet").
-      throw ServerException(e.toString());
+      throw ServerException(e.toString(), code: 'PARSE_ERROR');
     }
   }
 
