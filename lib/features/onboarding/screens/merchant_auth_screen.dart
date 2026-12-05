@@ -135,7 +135,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         if (committed) {
           context.go('/auth/merchant/location');
         } else {
-          ToastService.showError(_translatedError(
+          AppNotificationService.showError(_translatedError(
             ErrorContext.updateProfile,
             fallback: ErrorMessages.profileSaveFailed,
           ));
@@ -226,7 +226,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
           if (committed) {
             context.go('/auth/merchant/location');
           } else {
-            ToastService.showError(_translatedError(
+            AppNotificationService.showError(_translatedError(
               ErrorContext.updateProfile,
               fallback: ErrorMessages.profileSaveFailed,
             ));
@@ -261,38 +261,54 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding:
-              const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!_isLogin &&
-                    ref.read(onboardingNotifierProvider).commerceName.isNotEmpty) ...[
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                    icon: Icon(
-                      LucideIcons.arrowLeft,
-                      size: 20,
-                      color: AppColors.textPrimary,
-                    ),
-                    onPressed: () => context.go('/auth/merchant/step3'),
-                  ),
-                  const SizedBox(height: Sp.md),
-                ],
-                // 1. Title (Reduced size, no subtitle description)
-                Text(
-                  _isLogin ? 'Bon retour !' : 'Créer votre compte',
-                  style: AppTextStyles.h2().copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xl, Sp.md, Sp.lg),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - Sp.xl - Sp.lg)
+                    .clamp(0.0, double.infinity),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!_isLogin &&
+                            ref
+                                .read(onboardingNotifierProvider)
+                                .commerceName
+                                .isNotEmpty) ...[
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            alignment: Alignment.centerLeft,
+                            icon: Icon(
+                              LucideIcons.arrowLeft,
+                              size: 20,
+                              color: AppColors.textPrimary,
+                            ),
+                            onPressed: () => context.go('/auth/merchant/step3'),
+                          ),
+                          const SizedBox(height: Sp.md),
+                        ] else
+                          const SizedBox(height: Sp.md),
 
+                        // 1. Title (Centered with generous top breathing room)
+                        Center(
+                          child: Text(
+                            _isLogin ? 'Bon retour !' : 'Créer votre compte',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.h2().copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 22,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
                 const SizedBox(height: Sp.xl),
 
                 // 2. Form Fields
@@ -569,7 +585,11 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   primaryTarget: AppDownloadTarget.merchant,
                   showBoth: true,
                 ),
-              ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
