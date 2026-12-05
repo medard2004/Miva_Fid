@@ -3,39 +3,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:miva_fid/core/router/app_router.dart';
 import 'package:miva_fid/core/router/client_router.dart';
 import 'package:miva_fid/core/router/merchant_router.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/core/utils/loading_overlay_service.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:toastification/toastification.dart';
 
 void main() {
   tearDown(() async {
-    ToastService.hideCurrent();
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    toastification.managers.clear();
     await LoadingOverlayService.hide();
-    ToastService.navigatorKey = rootNavigatorKey;
+    AppNotificationService.navigatorKey = rootNavigatorKey;
     LoadingOverlayService.navigatorKey = rootNavigatorKey;
   });
 
+  Future<void> pumpToast(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   testWidgets(
-      'ToastService et LoadingOverlayService affichent les erreurs sur Client PWA (clientNavigatorKey)',
+      'AppNotificationService et LoadingOverlayService affichent les erreurs sur Client PWA (clientNavigatorKey)',
       (tester) async {
-    ToastService.navigatorKey = clientNavigatorKey;
+    AppNotificationService.navigatorKey = clientNavigatorKey;
     LoadingOverlayService.navigatorKey = clientNavigatorKey;
 
     await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: clientNavigatorKey,
-        scaffoldMessengerKey: ToastService.messengerKey,
-        home: const Scaffold(body: Text('Client Home')),
+      ToastificationWrapper(
+        config: AppNotificationService.defaultWrapperConfig,
+        child: MaterialApp(
+          navigatorKey: clientNavigatorKey,
+          home: const Scaffold(body: Text('Client Home')),
+        ),
       ),
     );
 
-    ToastService.showError('Identifiants client incorrects.');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    AppNotificationService.showError('Identifiants client incorrects.');
+    await pumpToast(tester);
 
     expect(find.text('Identifiants client incorrects.'), findsOneWidget);
 
-    ToastService.hideCurrent();
-    await tester.pump();
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
 
     LoadingOverlayService.show(message: 'Chargement client...');
     await tester.pump();
@@ -46,59 +55,74 @@ void main() {
   });
 
   testWidgets(
-      'ToastService et LoadingOverlayService affichent les erreurs et toasts push sur Marchand PWA (merchantNavigatorKey)',
+      'AppNotificationService et LoadingOverlayService affichent les erreurs et toasts push sur Marchand PWA (merchantNavigatorKey)',
       (tester) async {
-    ToastService.navigatorKey = merchantNavigatorKey;
+    AppNotificationService.navigatorKey = merchantNavigatorKey;
     LoadingOverlayService.navigatorKey = merchantNavigatorKey;
 
     await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: merchantNavigatorKey,
-        scaffoldMessengerKey: ToastService.messengerKey,
-        home: const Scaffold(body: Text('Merchant Home')),
+      ToastificationWrapper(
+        config: AppNotificationService.defaultWrapperConfig,
+        child: MaterialApp(
+          navigatorKey: merchantNavigatorKey,
+          home: const Scaffold(body: Text('Merchant Home')),
+        ),
       ),
     );
 
-    ToastService.showError('Erreur serveur marchand.');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    AppNotificationService.showError('Erreur serveur marchand.');
+    await pumpToast(tester);
 
     expect(find.text('Erreur serveur marchand.'), findsOneWidget);
 
-    ToastService.hideCurrent();
-    await tester.pump();
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
 
-    ToastService.showCampaign(
+    AppNotificationService.showCampaign(
       title: 'Offre spéciale',
       body: '-20% aujourd’hui',
       campaignId: '99',
     );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await pumpToast(tester);
 
     expect(find.text('Offre spéciale'), findsOneWidget);
     expect(find.text('-20% aujourd’hui'), findsOneWidget);
 
-    ToastService.hideCurrent();
-    await tester.pump();
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
   });
 
   testWidgets(
-      'ToastService bascule sur SnackBar si aucun Overlay n est encore monté',
+      'AppNotificationService supporte tous les types (success, error, warning, info) sans doublon immédiat',
       (tester) async {
-    final detachedKey = GlobalKey<NavigatorState>();
-    ToastService.navigatorKey = detachedKey;
-
     await tester.pumpWidget(
-      MaterialApp(
-        scaffoldMessengerKey: ToastService.messengerKey,
-        home: const Scaffold(body: Text('Bootstrapping')),
+      ToastificationWrapper(
+        config: AppNotificationService.defaultWrapperConfig,
+        child: MaterialApp(
+          navigatorKey: rootNavigatorKey,
+          home: const Scaffold(body: Text('Root Home')),
+        ),
       ),
     );
 
-    ToastService.showError('Erreur au démarrage');
-    await tester.pump();
+    AppNotificationService.showSuccess('Opération réussie');
+    AppNotificationService.showSuccess('Opération réussie'); // Doublon ignoré
+    await pumpToast(tester);
 
-    expect(find.text('Erreur au démarrage'), findsOneWidget);
+    expect(find.text('Opération réussie'), findsOneWidget);
+
+    AppNotificationService.showWarning('Attention requise');
+    await pumpToast(tester);
+    expect(find.text('Attention requise'), findsOneWidget);
+
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
+
+    AppNotificationService.showInfo('Information utile');
+    await pumpToast(tester);
+    expect(find.text('Information utile'), findsOneWidget);
+
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
   });
 }

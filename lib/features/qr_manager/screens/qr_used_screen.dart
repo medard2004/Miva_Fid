@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -34,11 +35,9 @@ class _QrUsedScreenState extends ConsumerState<QrUsedScreen> {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Impossible d\'ouvrir le lien : $url'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppNotificationService.showError(
+          'Impossible d\'ouvrir le lien : $url',
+          context: context,
         );
       }
     }

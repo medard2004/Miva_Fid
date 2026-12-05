@@ -11,7 +11,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_input.dart';
 import '../../../core/utils/social_links_helper.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
@@ -190,7 +190,7 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
       final message = appError.hasFieldErrors
           ? appError.fieldErrors.values.join('\n')
           : appError.displayMessage ?? ErrorMessages.profileSaveFailed;
-      ToastService.showError(message);
+      AppNotificationService.showError(message);
     }
   }
 

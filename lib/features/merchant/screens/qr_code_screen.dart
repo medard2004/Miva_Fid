@@ -11,6 +11,7 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/miva_qr_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -207,8 +208,9 @@ class _QrCodeScreenState extends ConsumerState<QrCodeScreen> {
                               ? null
                               : () {
                                   Clipboard.setData(ClipboardData(text: shortCode));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(t.merchantQrCodeCodeCopiedToast)),
+                                  AppNotificationService.showSuccess(
+                                    t.merchantQrCodeCodeCopiedToast,
+                                    context: context,
                                   );
                                 },
                           constraints: const BoxConstraints(),
@@ -468,13 +470,9 @@ class _QrCodeScreenState extends ConsumerState<QrCodeScreen> {
       final bytes = await _captureQrImage();
       if (bytes == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(t.exportFailedGeneric),
-              backgroundColor: AppColors.danger,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+          AppNotificationService.showError(
+            t.exportFailedGeneric,
+            context: context,
           );
         }
         return;
@@ -497,24 +495,17 @@ class _QrCodeScreenState extends ConsumerState<QrCodeScreen> {
       if (!mounted) return;
       if (result.status == ShareResultStatus.success ||
           result.status == ShareResultStatus.dismissed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.merchantQrCodePngSavedToast),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        AppNotificationService.showSuccess(
+          t.merchantQrCodePngSavedToast,
+          context: context,
         );
       }
     } catch (e) {
       debugPrint('[QrCodeScreen] Erreur export PNG: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(t.exportFailedGeneric),
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        AppNotificationService.showError(
+          t.exportFailedGeneric,
+          context: context,
         );
       }
     } finally {

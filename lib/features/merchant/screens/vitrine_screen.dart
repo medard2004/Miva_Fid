@@ -15,7 +15,7 @@ import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../providers/merchant_provider.dart';
@@ -80,17 +80,17 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
           .uploadLogo(picked.bytes);
       if (!mounted) return;
       if (!ok) {
-        ToastService.showError(
+        AppNotificationService.showError(
           AppLocalizations.of(context)!.merchantVitrineLogoUploadError,
         );
       } else {
         ref.invalidate(merchantNotifierProvider);
       }
     } on ImageValidationException catch (e) {
-      if (mounted) ToastService.showError(e.message);
+      if (mounted) AppNotificationService.showError(e.message);
     } catch (_) {
       if (mounted) {
-        ToastService.showError(
+        AppNotificationService.showError(
           AppLocalizations.of(context)!.merchantVitrineLogoUploadError,
         );
       }
@@ -104,7 +104,7 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
     final ok = await ref.read(merchantAuthProvider.notifier).deleteLogo();
     if (!mounted) return;
     if (!ok) {
-      ToastService.showError(AppLocalizations.of(context)!.merchantVitrineLogoRemoveError);
+      AppNotificationService.showError(AppLocalizations.of(context)!.merchantVitrineLogoRemoveError);
     } else {
       ref.invalidate(merchantNotifierProvider);
     }
@@ -123,13 +123,13 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
         'address': _addrCtrl.text.trim(),
       });
       if (mounted) {
-        ToastService.showSuccess(AppLocalizations.of(context)!.merchantVitrineSaveSuccess);
+        AppNotificationService.showSuccess(AppLocalizations.of(context)!.merchantVitrineSaveSuccess);
         context.go('/merchant');
       }
     } catch (e) {
       if (mounted) {
         final appError = ErrorTranslator.translate(e, context: ErrorContext.merchantSettings);
-        ToastService.showError(appError.displayMessage ?? AppLocalizations.of(context)!.merchantVitrineSaveError(''));
+        AppNotificationService.showError(appError.displayMessage ?? AppLocalizations.of(context)!.merchantVitrineSaveError(''));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

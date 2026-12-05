@@ -5,7 +5,7 @@ import 'package:miva_fid/features/client/core/theme/app_radius.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/widgets/components/components.dart';
 import 'package:miva_fid/features/client/widgets/shared/app_detail_bar.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +31,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   Future<void> _submitReview() async {
     if (_rating == 0) {
-      ToastService.showWarning("Veuillez sélectionner au moins une étoile.");
+      AppNotificationService.showWarning("Veuillez sélectionner au moins une étoile.");
       return;
     }
 
@@ -46,12 +46,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         'rating': _rating,
         'comment': _commentController.text,
       });
-      ToastService.showSuccess("Merci pour votre avis !");
+      AppNotificationService.showSuccess("Merci pour votre avis !");
       if (mounted) {
         Navigator.of(context).pop();
       }
     } on DioException {
-      ToastService.showError("Erreur lors de l'envoi de l'avis.");
+      AppNotificationService.showError("Erreur lors de l'envoi de l'avis.");
     } finally {
       if (mounted) {
         setState(() {

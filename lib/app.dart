@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:toastification/toastification.dart';
 
 import 'core/api/providers/api_providers.dart';
 import 'core/errors/error_messages.dart';
 import 'core/router/app_router.dart';
+import 'core/services/app_notification_service.dart';
 import 'core/services/proximity_client_service.dart';
 import 'core/theme/app_theme.dart';
-import 'core/utils/toast_service.dart';
 import 'core/widgets/pwa_lifecycle_watcher.dart';
 import 'features/client/providers/app_providers.dart';
 import 'features/client/providers/settings_provider.dart';
@@ -51,7 +52,7 @@ class MivaFidApp extends ConsumerWidget {
           next > previous &&
           ref.read(authProvider).isAuthenticated) {
         ref.read(authProvider.notifier).clearSession();
-        ToastService.showError(ErrorMessages.sessionExpired);
+        AppNotificationService.showError(ErrorMessages.sessionExpired);
       }
     });
     ref.listen<int>(merchantSessionExpiredProvider, (previous, next) {
@@ -59,38 +60,39 @@ class MivaFidApp extends ConsumerWidget {
           next > previous &&
           ref.read(merchantAuthProvider).isAuthenticated) {
         ref.read(merchantAuthProvider.notifier).clearSession();
-        ToastService.showError(ErrorMessages.sessionExpired);
+        AppNotificationService.showError(ErrorMessages.sessionExpired);
       }
     });
 
-    return MaterialApp.router(
-      title: 'Miva-Fid',
-      debugShowCheckedModeBanner: false,
-      // Canal unique des toasts (succès et erreurs) pour toute l'app.
-      scaffoldMessengerKey: ToastService.messengerKey,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: themeMode,
-      locale: locale,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      routerConfig: router,
-      // Les messages d'erreur sont produits hors de l'arbre de widgets
-      // (providers, intercepteur HTTP) : ils n'ont pas de `BuildContext` pour
-      // atteindre `AppLocalizations`. On leur pousse la table de la langue
-      // courante ici, au même endroit et pour la même raison que la
-      // synchronisation de `AppColors` avec le mode sombre.
-      builder: (context, child) {
-        ErrorMessages.bind(AppLocalizations.of(context)!);
-        return PwaLifecycleWatcher(
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
+    return ToastificationWrapper(
+      config: AppNotificationService.defaultWrapperConfig,
+      child: MaterialApp.router(
+        title: 'Miva-Fid',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: themeMode,
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+        // Les messages d'erreur sont produits hors de l'arbre de widgets
+        // (providers, intercepteur HTTP) : ils n'ont pas de `BuildContext` pour
+        // atteindre `AppLocalizations`. On leur pousse la table de la langue
+        // courante ici, au même endroit et pour la même raison que la
+        // synchronisation de `AppColors` avec le mode sombre.
+        builder: (context, child) {
+          ErrorMessages.bind(AppLocalizations.of(context)!);
+          return PwaLifecycleWatcher(
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+      ),
     );
   }
 }

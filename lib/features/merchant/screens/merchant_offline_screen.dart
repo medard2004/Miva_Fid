@@ -10,7 +10,7 @@ import '../../../core/services/offline_sync_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/clients_provider.dart';
 import '../providers/dashboard_stats_provider.dart';
 import '../providers/merchant_auth_provider.dart';
@@ -56,11 +56,11 @@ class _MerchantOfflineScreenState extends ConsumerState<MerchantOfflineScreen> {
     if (mounted) {
       setState(() => _isChecking = false);
       if (isOnline) {
-        ToastService.showSuccess('Connexion internet confirmée.');
+        AppNotificationService.showSuccess('Connexion internet confirmée.');
         await ref.read(offlineSyncProvider.notifier).syncPending();
         _loadCacheMeta();
       } else {
-        ToastService.showInfo('Toujours hors ligne. Le cache local reste actif.');
+        AppNotificationService.showInfo('Toujours hors ligne. Le cache local reste actif.');
       }
     }
   }
@@ -71,7 +71,7 @@ class _MerchantOfflineScreenState extends ConsumerState<MerchantOfflineScreen> {
       final checkOnline =
           await ref.read(connectivityStatusProvider.notifier).checkConnectivity();
       if (!checkOnline) {
-        ToastService.showInfo('Connexion requise pour envoyer les opérations en attente.');
+        AppNotificationService.showInfo('Connexion requise pour envoyer les opérations en attente.');
         return;
       }
     }

@@ -10,7 +10,7 @@ import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/haptics.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../widgets/loyalty_card_preview.dart';
 import '../../client/providers/settings_provider.dart';
@@ -37,7 +37,7 @@ class _MerchantReviewScreenState extends ConsumerState<MerchantReviewScreen> {
       ref.read(onboardingNotifierProvider.notifier).reset();
       await AppHaptics.heavy();
       if (mounted) {
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
             'Votre programme a été enregistré avec succès !');
         context.go('/merchant/qrcode');
       }
@@ -51,7 +51,7 @@ class _MerchantReviewScreenState extends ConsumerState<MerchantReviewScreen> {
         final message = error.hasFieldErrors
             ? error.fieldErrors.values.join('\n')
             : error.displayMessage ?? ErrorMessages.profileSaveFailed;
-        ToastService.showError(message);
+        AppNotificationService.showError(message);
       }
     } finally {
       if (mounted) setState(() => _loading = false);

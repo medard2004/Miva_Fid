@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/core/widgets/offline_banner.dart';
 import 'package:miva_fid/core/widgets/pwa_top_install_banner.dart';
 import 'package:miva_fid/core/widgets/web_push_prompt_banner.dart';
@@ -49,12 +50,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (_lastBackPressTime == null ||
             now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
           _lastBackPressTime = now;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Appuyez à nouveau pour quitter l\'application'),
-              duration: Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
-            ),
+          AppNotificationService.showInfo(
+            'Appuyez à nouveau pour quitter l\'application',
+            context: context,
+            duration: const Duration(seconds: 2),
           );
           return;
         }

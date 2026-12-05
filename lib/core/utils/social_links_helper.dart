@@ -1,6 +1,6 @@
 import 'package:url_launcher/url_launcher.dart';
 
-import 'toast_service.dart';
+import '../services/app_notification_service.dart';
 
 /// Utilitaires centralisés de validation, normalisation et aperçu des liens
 /// et identifiants de réseaux sociaux (utilisés dans l'onboarding marchand,
@@ -222,7 +222,7 @@ class SocialLinksHelper {
   static Future<void> launchTest(String platform, String raw) async {
     final error = validate(platform, raw);
     if (error != null) {
-      ToastService.showError(error);
+      AppNotificationService.showError(error);
       return;
     }
     final url = buildUrl(platform, raw);
@@ -230,16 +230,16 @@ class SocialLinksHelper {
 
     final uri = Uri.tryParse(url);
     if (uri == null) {
-      ToastService.showError('Lien invalide.');
+      AppNotificationService.showError('Lien invalide.');
       return;
     }
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!ok) {
-        ToastService.showError("Impossible d'ouvrir ce lien.");
+        AppNotificationService.showError("Impossible d'ouvrir ce lien.");
       }
     } catch (_) {
-      ToastService.showError("Impossible d'ouvrir ce lien.");
+      AppNotificationService.showError("Impossible d'ouvrir ce lien.");
     }
   }
 }

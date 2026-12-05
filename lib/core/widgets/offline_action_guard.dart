@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/app_notification_service.dart';
 import '../services/connectivity_service.dart';
 
 /// Empêche l'exécution d'actions d'écriture en mode hors ligne.
@@ -16,7 +17,7 @@ class OfflineActionGuard extends ConsumerWidget {
     this.dimWhenOffline = true,
   });
 
-  /// Vérifie si une action peut être exécutée. Affiche un SnackBar si hors-ligne.
+  /// Vérifie si une action peut être exécutée. Affiche une notification si hors-ligne.
   /// Renvoie `true` si en ligne, `false` si hors-ligne.
   static bool checkCanPerform(
     BuildContext context,
@@ -25,26 +26,7 @@ class OfflineActionGuard extends ConsumerWidget {
   }) {
     final isOffline = ref.read(isOfflineProvider);
     if (isOffline) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(fontSize: 13, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFD97706),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+      AppNotificationService.showWarning(message, context: context);
       return false;
     }
     return true;

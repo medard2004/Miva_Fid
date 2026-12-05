@@ -6,7 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/api/config/api_constants.dart';
 import '../../../core/widgets/app_dialog.dart';
@@ -96,12 +96,12 @@ class MoreScreen extends ConsumerWidget {
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
                       } on ValidationException catch (e) {
                         setDialogState(() => submitting = false);
-                        if (ctx.mounted) ToastService.showError(e.message);
+                        if (ctx.mounted) AppNotificationService.showError(e.message);
                       } catch (e) {
                         debugPrint('[more_screen] Erreur suppression compte: $e');
                         setDialogState(() => submitting = false);
                         if (ctx.mounted) {
-                          ToastService.showError(
+                          AppNotificationService.showError(
                               'Impossible de supprimer le compte. Réessayez.');
                         }
                       }
@@ -121,7 +121,7 @@ class MoreScreen extends ConsumerWidget {
     );
 
     if (done == true && context.mounted) {
-      ToastService.showInfo('Compte supprimé.');
+      AppNotificationService.showInfo('Compte supprimé.');
       context.go('/auth/merchant/auth');
     }
   }

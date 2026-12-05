@@ -6,7 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../models/campaign_model.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/sms_campaign_draft_provider.dart';
@@ -42,7 +42,7 @@ class _CampaignSummaryScreenState
     final scheduled =
         DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (scheduled.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation doit être au moins 5 minutes dans le futur.',
       );
       return;
@@ -53,7 +53,7 @@ class _CampaignSummaryScreenState
   Future<void> _send() async {
     final restaurant = ref.read(merchantAuthProvider).restaurant;
     if (restaurant?.isFcmSuspended == true) {
-      ToastService.showError(
+      AppNotificationService.showError(
         restaurant?.fcmSuspensionReason != null && restaurant!.fcmSuspensionReason!.isNotEmpty
             ? 'Service suspendu : ${restaurant.fcmSuspensionReason}'
             : 'Le service de notifications FCM est temporairement suspendu par l\'administrateur.',
@@ -65,16 +65,16 @@ class _CampaignSummaryScreenState
     final isEditing = widget.editingCampaign != null;
 
     if (draft.title.trim().isEmpty && draft.message.trim().isEmpty) {
-      ToastService.showError('Veuillez saisir un titre ou un message');
+      AppNotificationService.showError('Veuillez saisir un titre ou un message');
       return;
     }
     if (isEditing && draft.scheduledAt == null && widget.editingCampaign?.status != 'draft') {
-      ToastService.showError('Une date de programmation est requise.');
+      AppNotificationService.showError('Une date de programmation est requise.');
       return;
     }
     if (draft.scheduledAt != null &&
         draft.scheduledAt!.isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation est déjà passée. Veuillez choisir une date future.',
       );
       return;
@@ -122,7 +122,7 @@ class _CampaignSummaryScreenState
           .submit();
       if (mounted) {
         context.go('/merchant/sms');
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
           isEditing
               ? 'Campagne modifiée !'
               : (draft.scheduledAt != null
@@ -133,7 +133,7 @@ class _CampaignSummaryScreenState
     } catch (e) {
       if (mounted) {
         final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
-        ToastService.showError(err.displayMessage ?? 'Impossible d\'envoyer la campagne.');
+        AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'envoyer la campagne.');
       }
     }
   }
@@ -174,13 +174,13 @@ class _CampaignSummaryScreenState
               try {
                 await notifier.saveAsDraft(4);
                 if (context.mounted) {
-                  ToastService.showSuccess('Brouillon sauvegardé');
+                  AppNotificationService.showSuccess('Brouillon sauvegardé');
                   context.go('/merchant/sms');
                 }
               } catch (e) {
                 if (context.mounted) {
                   final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
-                  ToastService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
+                  AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
                 }
               }
             },
@@ -498,7 +498,7 @@ class _CampaignSummaryScreenState
                     onPressed: (draft.sending || !canSend)
                         ? (isFcmSuspended
                             ? () {
-                                ToastService.showError(
+                                AppNotificationService.showError(
                                   fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                                       ? 'Service suspendu : $fcmSuspensionReason'
                                       : 'Le service de notifications FCM est temporairement indisponible.',

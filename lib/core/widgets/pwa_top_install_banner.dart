@@ -5,7 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../services/pwa_install_service.dart';
 import '../storage/web_local_storage.dart';
 import '../theme/app_colors.dart';
-import '../utils/toast_service.dart';
+import '../services/app_notification_service.dart';
 
 /// Bandeau d'installation PWA affiché en haut de l'écran (style Fidelix / web apps modernes).
 ///
@@ -82,7 +82,7 @@ class _PwaTopInstallBannerState extends State<PwaTopInstallBanner> {
     try {
       final accepted = await PwaInstallService.promptInstall();
       if (accepted) {
-        ToastService.showSuccess('Installation de l\'application démarrée !');
+        AppNotificationService.showSuccess('Installation de l\'application démarrée !');
         setState(() {
           _isVisible = false;
         });

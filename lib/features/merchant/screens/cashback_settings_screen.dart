@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../../client/providers/settings_provider.dart';
@@ -45,7 +45,7 @@ class _CashbackSettingsScreenState extends ConsumerState<CashbackSettingsScreen>
     final percentage =
         double.tryParse(_percentageCtrl.text.trim().replaceAll(',', '.'));
     if (percentage == null || percentage <= 0 || percentage > 100) {
-      ToastService.showError('Entrez un pourcentage de cashback entre 0.1 et 100.');
+      AppNotificationService.showError('Entrez un pourcentage de cashback entre 0.1 et 100.');
       return;
     }
     final thresholdText = _thresholdCtrl.text.trim();
@@ -53,7 +53,7 @@ class _CashbackSettingsScreenState extends ConsumerState<CashbackSettingsScreen>
         ? null
         : double.tryParse(thresholdText.replaceAll(',', '.'));
     if (thresholdText.isNotEmpty && (threshold == null || threshold < 0)) {
-      ToastService.showError('Le seuil d\'utilisation doit être un montant FCFA valide.');
+      AppNotificationService.showError('Le seuil d\'utilisation doit être un montant FCFA valide.');
       return;
     }
 
@@ -66,11 +66,11 @@ class _CashbackSettingsScreenState extends ConsumerState<CashbackSettingsScreen>
           'cashback_expiry_days': int.tryParse(_expiryCtrl.text.trim()),
         'cashback_tier_basis': _tierBasis,
       });
-      if (mounted) ToastService.showSuccess('Paramètres cashback enregistrés !');
+      if (mounted) AppNotificationService.showSuccess('Paramètres cashback enregistrés !');
     } catch (e) {
       debugPrint('[cashback_settings_screen] Erreur sauvegarde cashback: $e');
       if (mounted) {
-        ToastService.showError('Impossible d\'enregistrer les paramètres cashback.');
+        AppNotificationService.showError('Impossible d\'enregistrer les paramètres cashback.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

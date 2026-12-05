@@ -7,7 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/haptics.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../client/providers/settings_provider.dart';
 import '../models/proximity_settings_model.dart';
 import '../providers/proximity_settings_provider.dart';
@@ -68,11 +68,11 @@ class _ProximityNotificationScreenState
   Future<void> _save() async {
     if (_enabled) {
       if (_titleCtrl.text.trim().isEmpty) {
-        ToastService.showError('Veuillez renseigner le titre du message.');
+        AppNotificationService.showError('Veuillez renseigner le titre du message.');
         return;
       }
       if (_messageCtrl.text.trim().isEmpty) {
-        ToastService.showError('Veuillez renseigner le contenu du message.');
+        AppNotificationService.showError('Veuillez renseigner le contenu du message.');
         return;
       }
     }
@@ -87,7 +87,7 @@ class _ProximityNotificationScreenState
           );
       AppHaptics.heavy();
       if (mounted) {
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
           _enabled
               ? 'Notifications de proximité activées et enregistrées !'
               : 'Notifications de proximité désactivées.',
@@ -95,7 +95,7 @@ class _ProximityNotificationScreenState
       }
     } catch (e) {
       if (mounted) {
-        ToastService.showError('Impossible d\'enregistrer les modifications.');
+        AppNotificationService.showError('Impossible d\'enregistrer les modifications.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

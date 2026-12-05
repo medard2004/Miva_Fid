@@ -7,7 +7,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../models/campaign_model.dart';
 import '../providers/sms_campaign_draft_provider.dart';
 
@@ -69,13 +69,13 @@ class _CampaignRecipientsScreenState
               try {
                 await notifier.saveAsDraft(3);
                 if (context.mounted) {
-                  ToastService.showSuccess('Brouillon sauvegardé');
+                  AppNotificationService.showSuccess('Brouillon sauvegardé');
                   context.go('/merchant/sms');
                 }
               } catch (e) {
                 if (context.mounted) {
                   final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
-                  ToastService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
+                  AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
                 }
               }
             },

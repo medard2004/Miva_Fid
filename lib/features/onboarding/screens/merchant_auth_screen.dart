@@ -17,7 +17,7 @@ import '../../../core/services/social_auth_service.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
@@ -112,7 +112,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
       if (!ok) {
         if (!_isLogin) onboardingNotifier.setLoading(false);
-        ToastService.showError(_translatedError(
+        AppNotificationService.showError(_translatedError(
           ErrorContext.socialLogin,
           fallback: ErrorMessages.socialFailedGoogle,
         ));
@@ -145,7 +145,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
     } catch (e) {
       debugPrint("Merchant social auth error: $e");
       if (ErrorTranslator.isUserCancellation(e)) return;
-      ToastService.showError(ErrorTranslator.translate(
+      AppNotificationService.showError(ErrorTranslator.translate(
             e,
             context: ErrorContext.socialLogin,
           ).displayMessage ??
@@ -175,7 +175,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         context.go('/qr-admin');
         return;
       } else {
-        ToastService.showError('Mot de passe incorrect pour le compte Administrateur QR Code.');
+        AppNotificationService.showError('Mot de passe incorrect pour le compte Administrateur QR Code.');
         return;
       }
     }
@@ -196,7 +196,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         if (!mounted) return;
 
         if (!ok) {
-          ToastService.showError(_translatedError(
+          AppNotificationService.showError(_translatedError(
             ErrorContext.merchantLogin,
             fallback: ErrorMessages.merchantLoginInvalidCredentials,
           ));
@@ -233,7 +233,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
             context.go('/auth/merchant/step1');
           }
         } else {
-          ToastService.showError(_translatedError(
+          AppNotificationService.showError(_translatedError(
             ErrorContext.signup,
             fallback: ErrorMessages.signupFailed,
           ));
@@ -241,7 +241,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
       }
     } catch (e) {
       debugPrint("Merchant auth error: $e");
-      ToastService.showError(ErrorTranslator.translate(
+      AppNotificationService.showError(ErrorTranslator.translate(
             e,
             context: _isLogin ? ErrorContext.merchantLogin : ErrorContext.signup,
           ).displayMessage ??

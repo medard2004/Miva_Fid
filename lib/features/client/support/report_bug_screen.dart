@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:miva_fid/core/utils/loading_overlay_service.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/providers/app_providers.dart';
@@ -133,12 +133,12 @@ class _ReportBugScreenState extends ConsumerState<ReportBugScreen> {
       await LoadingOverlayService.hide();
       if (!mounted) return;
 
-      ToastService.showSuccess(t.reportBugSuccess);
+      AppNotificationService.showSuccess(t.reportBugSuccess);
       context.pop();
     } catch (_) {
       await LoadingOverlayService.hide();
       if (mounted) {
-        ToastService.showError('Une erreur est survenue');
+        AppNotificationService.showError('Une erreur est survenue');
       }
     } finally {
       if (mounted) {

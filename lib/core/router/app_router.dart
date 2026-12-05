@@ -189,7 +189,7 @@ Widget _buildClientResetPasswordScreen(GoRouterState state) {
 
 /// Clé du navigateur racine.
 ///
-/// Nécessaire à [ToastService] et [LoadingOverlayService], qui doivent insérer
+/// Nécessaire à [AppNotificationService] et [LoadingOverlayService], qui doivent insérer
 /// une entrée d'overlay depuis en dehors de l'arbre de widgets (typiquement
 /// depuis un provider, en réponse à une erreur réseau).
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();

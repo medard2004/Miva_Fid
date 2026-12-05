@@ -9,7 +9,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/services/realtime_service.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/merchant_offline_error_widget.dart';
@@ -116,7 +116,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   InkWell(
                     onTap: isFcmSuspended
                         ? () {
-                            ToastService.showError(
+                            AppNotificationService.showError(
                               fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                                   ? 'Service suspendu : $fcmSuspensionReason'
                                   : 'Le service de notifications FCM est temporairement indisponible.',
@@ -433,11 +433,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                         await ref
                                             .read(smsNotifierProvider.notifier)
                                             .deleteCampaign(visibleCampaigns[i].id);
-                                        ToastService.showSuccess('Campagne supprimée');
+                                        AppNotificationService.showSuccess('Campagne supprimée');
                                         return true;
                                       } catch (e) {
                                         final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
-                                        ToastService.showError(err.displayMessage ?? 'Impossible de supprimer la campagne.');
+                                        AppNotificationService.showError(err.displayMessage ?? 'Impossible de supprimer la campagne.');
                                         return false;
                                       }
                                     }
@@ -479,11 +479,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                         await ref
                                             .read(smsNotifierProvider.notifier)
                                             .archive(visibleCampaigns[i].id);
-                                        ToastService.showSuccess('Campagne archivée');
+                                        AppNotificationService.showSuccess('Campagne archivée');
                                         return true;
                                       } catch (e) {
                                         final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
-                                        ToastService.showError(err.displayMessage ?? 'Impossible d\'archiver la campagne.');
+                                        AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'archiver la campagne.');
                                         return false;
                                       }
                                     } else {
@@ -500,11 +500,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                           await ref
                                               .read(smsNotifierProvider.notifier)
                                               .deleteCampaign(visibleCampaigns[i].id);
-                                          ToastService.showSuccess('Campagne supprimée');
+                                          AppNotificationService.showSuccess('Campagne supprimée');
                                           return true;
                                         } catch (e) {
                                           final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
-                                          ToastService.showError(err.displayMessage ?? 'Impossible de supprimer la campagne.');
+                                          AppNotificationService.showError(err.displayMessage ?? 'Impossible de supprimer la campagne.');
                                           return false;
                                         }
                                       }

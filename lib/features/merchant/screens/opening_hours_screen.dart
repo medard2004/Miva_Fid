@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../../client/providers/settings_provider.dart';
@@ -280,11 +280,11 @@ class _OpeningHoursScreenState extends ConsumerState<OpeningHoursScreen> {
             },
         },
       });
-      if (mounted) ToastService.showSuccess('Horaires enregistrés !');
+      if (mounted) AppNotificationService.showSuccess('Horaires enregistrés !');
     } catch (e) {
       debugPrint('[opening_hours_screen] Erreur sauvegarde horaires: $e');
       if (mounted) {
-        ToastService.showError("Impossible d'enregistrer les horaires.");
+        AppNotificationService.showError("Impossible d'enregistrer les horaires.");
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

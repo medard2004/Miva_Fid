@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/pwa_top_install_banner.dart';
@@ -103,12 +104,10 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
         if (_lastBackPressTime == null ||
             now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
           _lastBackPressTime = now;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Appuyez à nouveau pour quitter l\'application'),
-              duration: Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
-            ),
+          AppNotificationService.showInfo(
+            'Appuyez à nouveau pour quitter l\'application',
+            context: context,
+            duration: const Duration(seconds: 2),
           );
           return;
         }

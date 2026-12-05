@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import '../utils/toast_service.dart';
+import '../services/app_notification_service.dart';
 import 'app_error.dart';
 import 'error_translator.dart';
 import '../utils/loading_overlay_service.dart';
@@ -87,7 +87,7 @@ mixin FormErrorHandler<T extends StatefulWidget> on State<T> {
     }
 
     if (appError.hasGeneralMessage) {
-      ToastService.showError(appError.generalMessage!);
+      AppNotificationService.showError(appError.generalMessage!);
     }
 
     return appError;
@@ -128,11 +128,13 @@ mixin FormErrorHandler<T extends StatefulWidget> on State<T> {
 
   /// Toast de confirmation. Passe par le mixin pour que tous les écrans
   /// utilisent le même canal.
-  void showSuccessToast(String message) => ToastService.showSuccess(message);
+  void showSuccessToast(String message) =>
+      AppNotificationService.showSuccess(message);
 
   /// Toast d'erreur pour un cas décidé localement (validation purement client
   /// qui ne se rattache à aucun champ).
-  void showErrorToast(String message) => ToastService.showError(message);
+  void showErrorToast(String message) =>
+      AppNotificationService.showError(message);
 
   /// Validateur prêt à l'emploi combinant la validation locale et l'erreur
   /// serveur éventuelle pour ce champ.

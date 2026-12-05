@@ -6,7 +6,7 @@ import 'package:miva_fid/core/api/providers/api_providers.dart';
 import 'package:miva_fid/core/api/repositories/auth_repository.dart';
 import 'package:miva_fid/core/services/connectivity_service.dart';
 import 'package:miva_fid/core/services/realtime_service.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/models/reward.dart';
 import 'package:miva_fid/features/client/models/app_notification.dart';
 import 'package:miva_fid/features/client/models/user.dart';
@@ -184,7 +184,7 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
       }
     }
 
-    if (ToastService.hasBeenSeen(dedupId)) return;
+    if (AppNotificationService.hasBeenSeen(dedupId)) return;
 
     // Cas campagnes : toast façon vignette Instagram avec clic vers page détail
     if (_campaignTypes.contains(type)) {
@@ -200,7 +200,7 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
           'type': type,
           ...data,
         };
-        ToastService.showCampaign(
+        AppNotificationService.showCampaign(
           title: title.isEmpty ? 'Nouvelle offre' : title,
           body: body.isEmpty ? title : body,
           campaignId: campaignId,
@@ -216,13 +216,13 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
 
     if (body.isEmpty && title.isEmpty) return;
 
-    final alreadyShown = ToastService.markSeen(dedupId);
+    final alreadyShown = AppNotificationService.markSeen(dedupId);
     if (alreadyShown) return;
 
     final isWarning = _warningTypes.contains(type);
     if ((restaurantName != null && restaurantName.isNotEmpty) ||
         (restaurantLogo != null && restaurantLogo.isNotEmpty)) {
-      ToastService.showEstablishmentNotification(
+      AppNotificationService.showEstablishmentNotification(
         title: title,
         body: body.isNotEmpty ? body : title,
         restaurantName: restaurantName,
@@ -235,9 +235,9 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
 
     final message = body.isNotEmpty ? body : title;
     if (isWarning) {
-      ToastService.showWarning(message);
+      AppNotificationService.showWarning(message);
     } else {
-      ToastService.showSuccess(message);
+      AppNotificationService.showSuccess(message);
     }
   }
 

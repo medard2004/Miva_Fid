@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/pwa_install_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/qr_link_helper.dart';
-import '../utils/toast_service.dart';
+import '../services/app_notification_service.dart';
 
 enum AppDownloadTarget { client, merchant }
 
@@ -59,7 +59,7 @@ class AppDownloadSection extends StatelessWidget {
     if (kIsWeb && isCurrentApp && PwaInstallService.canPromptInstall()) {
       final accepted = await PwaInstallService.promptInstall();
       if (accepted) {
-        ToastService.showSuccess('Installation de l\'application démarrée !');
+        AppNotificationService.showSuccess('Installation de l\'application démarrée !');
         return;
       }
     }
@@ -97,7 +97,7 @@ class AppDownloadSection extends StatelessWidget {
     if (uri != null && await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
-      ToastService.showError('Impossible d\'ouvrir le lien de téléchargement.');
+      AppNotificationService.showError('Impossible d\'ouvrir le lien de téléchargement.');
     }
   }
 
@@ -185,7 +185,7 @@ class AppDownloadSection extends StatelessWidget {
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: url));
                 Navigator.pop(ctx);
-                ToastService.showSuccess('Lien copié dans le presse-papiers');
+                AppNotificationService.showSuccess('Lien copié dans le presse-papiers');
               },
               icon: const Icon(LucideIcons.copy, size: 16),
               label: const Text('Copier le lien'),
@@ -235,7 +235,7 @@ class AppDownloadSection extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: url));
-                      ToastService.showSuccess('Lien copié !');
+                      AppNotificationService.showSuccess('Lien copié !');
                     },
                     icon: const Icon(LucideIcons.copy, size: 15),
                     label: const Text('Copier le lien'),

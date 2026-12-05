@@ -12,7 +12,7 @@ import '../../../core/widgets/password_rules_checklist.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
 
@@ -72,11 +72,11 @@ class _MerchantResetPasswordScreenState
     setState(() => _loading = false);
 
     if (ok) {
-      ToastService.showSuccess(ErrorMessages.resetSuccess);
+      AppNotificationService.showSuccess(ErrorMessages.resetSuccess);
       context.go('/auth/merchant/auth');
     } else {
       final error = ref.read(merchantAuthProvider).lastError;
-      ToastService.showError(ErrorTranslator.translate(
+      AppNotificationService.showError(ErrorTranslator.translate(
             error,
             context: ErrorContext.resetPassword,
           ).displayMessage ??

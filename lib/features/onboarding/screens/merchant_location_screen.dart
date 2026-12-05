@@ -9,7 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_input.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../widgets/onboarding_progress_bar.dart';
 import '../../client/providers/settings_provider.dart';
@@ -101,15 +101,15 @@ class _MerchantLocationScreenState
       await _applyReverseGeocoding(position.latitude, position.longitude);
 
       if (mounted) {
-        ToastService.showSuccess('Position et adresse détectées automatiquement !');
+        AppNotificationService.showSuccess('Position et adresse détectées automatiquement !');
       }
     } on LocationServiceException catch (e) {
       if (!mounted) return;
-      ToastService.showError(_messageFor(e.reason));
+      AppNotificationService.showError(_messageFor(e.reason));
     } catch (e) {
       debugPrint('[merchant_location_screen] Erreur détection GPS: $e');
       if (!mounted) return;
-      ToastService.showError(
+      AppNotificationService.showError(
         'Position introuvable (signal GPS faible). Choisissez sur la carte.',
       );
     } finally {
@@ -148,17 +148,17 @@ class _MerchantLocationScreenState
 
     if (mounted) {
       setState(() => _locating = false);
-      ToastService.showSuccess('Adresse mise à jour depuis la carte !');
+      AppNotificationService.showSuccess('Adresse mise à jour depuis la carte !');
     }
   }
 
   Future<void> _submit() async {
     if (_countryCtrl.text.trim().isEmpty) {
-      ToastService.showError('Veuillez sélectionner votre pays.');
+      AppNotificationService.showError('Veuillez sélectionner votre pays.');
       return;
     }
     if (_cityCtrl.text.trim().isEmpty) {
-      ToastService.showError('Veuillez renseigner votre ville.');
+      AppNotificationService.showError('Veuillez renseigner votre ville.');
       return;
     }
 
@@ -179,7 +179,7 @@ class _MerchantLocationScreenState
     if (ok) {
       context.go('/auth/merchant/review');
     } else {
-      ToastService.showError('Impossible d\'enregistrer la position. Réessayez.');
+      AppNotificationService.showError('Impossible d\'enregistrer la position. Réessayez.');
     }
   }
 

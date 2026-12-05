@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
@@ -27,10 +27,10 @@ class ContactScreen extends ConsumerWidget {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
-        ToastService.showError('Impossible d\'ouvrir WhatsApp');
+        AppNotificationService.showError('Impossible d\'ouvrir WhatsApp');
       }
     } catch (_) {
-      ToastService.showError('Impossible d\'ouvrir WhatsApp');
+      AppNotificationService.showError('Impossible d\'ouvrir WhatsApp');
     }
   }
 
@@ -46,10 +46,10 @@ class ContactScreen extends ConsumerWidget {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri);
       } else {
-        ToastService.showError('Impossible d\'ouvrir l\'application email');
+        AppNotificationService.showError('Impossible d\'ouvrir l\'application email');
       }
     } catch (_) {
-      ToastService.showError('Impossible d\'ouvrir l\'application email');
+      AppNotificationService.showError('Impossible d\'ouvrir l\'application email');
     }
   }
 
@@ -59,10 +59,10 @@ class ContactScreen extends ConsumerWidget {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri);
       } else {
-        ToastService.showError('Impossible de lancer l\'appel');
+        AppNotificationService.showError('Impossible de lancer l\'appel');
       }
     } catch (_) {
-      ToastService.showError('Impossible de lancer l\'appel');
+      AppNotificationService.showError('Impossible de lancer l\'appel');
     }
   }
 

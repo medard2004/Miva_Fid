@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -134,11 +135,9 @@ class _QrActivationScreenState extends ConsumerState<QrActivationScreen>
 
     final isStaff = ref.read(isStaffMemberProvider);
     if (!isStaff) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Accès refusé : Seul un membre de l\'équipe MivaFid peut configurer ce QR code.'),
-          backgroundColor: AppColors.danger,
-        ),
+      AppNotificationService.showError(
+        'Accès refusé : Seul un membre de l\'équipe MivaFid peut configurer ce QR code.',
+        context: context,
       );
       return;
     }
@@ -170,34 +169,17 @@ class _QrActivationScreenState extends ConsumerState<QrActivationScreen>
       HapticFeedback.heavyImpact();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(LucideIcons.checkCircle2, color: Colors.white, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'QR Code ${updated.code} configuré avec succès ! Prêt à coller sur le comptoir.',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFF16A34A),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        AppNotificationService.showSuccess(
+          'QR Code ${updated.code} configuré avec succès ! Prêt à coller sur le comptoir.',
+          context: context,
         );
         Navigator.of(context).pop(updated);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur lors de l\'enregistrement : $e'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppNotificationService.showError(
+          'Erreur lors de l\'enregistrement : $e',
+          context: context,
         );
       }
     } finally {

@@ -7,8 +7,8 @@ import 'package:simple_icons/simple_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:miva_fid/core/api/config/api_constants.dart';
 import 'package:miva_fid/core/notifications/content_unavailable_view.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/core/services/wallet_pass_service.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/core/theme/app_shadows.dart';
@@ -329,8 +329,9 @@ class _TopQrPlateCard extends StatelessWidget {
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: card.fallbackId));
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.cardDetailIdCopied)),
+                    AppNotificationService.showSuccess(
+                      t.cardDetailIdCopied,
+                      context: context,
                     );
                   }
                 },
@@ -984,22 +985,22 @@ class _MerchantShowcaseCard extends StatelessWidget {
   Future<void> _launch(String urlString) async {
     final uri = Uri.tryParse(urlString);
     if (uri == null) {
-      ToastService.showError('Lien invalide.');
+      AppNotificationService.showError('Lien invalide.');
       return;
     }
     try {
       final canOpen = await canLaunchUrl(uri);
       if (!canOpen) {
-        ToastService.showError("Aucune application ne peut ouvrir ce lien.");
+        AppNotificationService.showError("Aucune application ne peut ouvrir ce lien.");
         return;
       }
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
-        ToastService.showError("Impossible d'ouvrir ce lien.");
+        AppNotificationService.showError("Impossible d'ouvrir ce lien.");
       }
     } catch (e) {
       debugPrint('[_MerchantShowcaseCard] Erreur ouverture url $urlString: $e');
-      ToastService.showError("Impossible d'ouvrir ce lien.");
+      AppNotificationService.showError("Impossible d'ouvrir ce lien.");
     }
   }
 

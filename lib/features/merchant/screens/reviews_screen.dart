@@ -7,7 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api/providers/api_providers.dart';
 import '../../../core/cache/offline_cache_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/merchant_offline_error_widget.dart';
 
 class ReviewsScreen extends ConsumerStatefulWidget {
@@ -69,7 +69,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
         });
       }
       if (_reviews.isEmpty && cached == null) {
-        ToastService.showError("Impossible de charger les avis.");
+        AppNotificationService.showError("Impossible de charger les avis.");
       }
     }
   }

@@ -9,7 +9,7 @@ import '../../../core/api/config/api_constants.dart';
 import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/haptics.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../models/loyalty_card_model.dart';
@@ -122,7 +122,7 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
     if (_processing) return;
     final raw = capture.barcodes.firstOrNull?.rawValue?.trim();
     if (raw == null || raw.isEmpty) {
-      ToastService.showError(AppLocalizations.of(context)!.merchantValidateQrInvalid);
+      AppNotificationService.showError(AppLocalizations.of(context)!.merchantValidateQrInvalid);
       return;
     }
     setState(() => _processing = true);
@@ -153,14 +153,14 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
     } catch (e) {
       debugPrint('[validate_screen] Erreur lookupByCode: $e');
       if (mounted) {
-        ToastService.showError(AppLocalizations.of(context)!.merchantValidateNoCardFound);
+        AppNotificationService.showError(AppLocalizations.of(context)!.merchantValidateNoCardFound);
       }
       return;
     }
 
     if (!mounted) return;
     if (card == null) {
-      ToastService.showError(
+      AppNotificationService.showError(
           AppLocalizations.of(context)!.merchantValidateNoCardFound);
       return;
     }
@@ -197,20 +197,20 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
           .lookupReward(token);
     } on NetworkException {
       if (mounted) {
-        ToastService.showError(AppLocalizations.of(context)!.merchantValidateNetworkError);
+        AppNotificationService.showError(AppLocalizations.of(context)!.merchantValidateNetworkError);
       }
       return;
     } catch (e) {
       debugPrint('[validate_screen] Erreur lookupReward: $e');
       if (mounted) {
-        ToastService.showError(AppLocalizations.of(context)!.errUnexpected);
+        AppNotificationService.showError(AppLocalizations.of(context)!.errUnexpected);
       }
       return;
     }
 
     if (!mounted) return;
     if (reward == null) {
-      ToastService.showError(
+      AppNotificationService.showError(
           AppLocalizations.of(context)!.merchantValidateNoRewardFound);
       return;
     }
@@ -247,27 +247,27 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
       sheetNavigator.pop();
       await AppHaptics.heavy();
       if (mounted) {
-        ToastService.showSuccess(AppLocalizations.of(context)!.merchantValidateRewardSuccess);
+        AppNotificationService.showSuccess(AppLocalizations.of(context)!.merchantValidateRewardSuccess);
       }
     } on ValidationException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(e.message);
+      AppNotificationService.showError(e.message);
     } on ServerException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(
+      AppNotificationService.showError(
         e.statusCode == 409 ? e.message : 'Échec de la validation. Réessayez.',
       );
     } on NetworkException {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError('Connexion impossible. Vérifiez votre réseau.');
+      AppNotificationService.showError('Connexion impossible. Vérifiez votre réseau.');
     } catch (e) {
       debugPrint('[validate_screen] Erreur validation récompense: $e');
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError('Échec de la validation. Réessayez.');
+      AppNotificationService.showError('Échec de la validation. Réessayez.');
     }
   }
 
@@ -290,27 +290,27 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
       if (!mounted) return;
       sheetNavigator.pop();
       if (mounted) {
-        ToastService.showSuccess('Récompense annulée.');
+        AppNotificationService.showSuccess('Récompense annulée.');
       }
     } on ValidationException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(e.message);
+      AppNotificationService.showError(e.message);
     } on ServerException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(
+      AppNotificationService.showError(
         e.statusCode == 409 ? e.message : 'Échec de l\'annulation. Réessayez.',
       );
     } on NetworkException {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError('Connexion impossible. Vérifiez votre réseau.');
+      AppNotificationService.showError('Connexion impossible. Vérifiez votre réseau.');
     } catch (e) {
       debugPrint('[validate_screen] Erreur annulation récompense: $e');
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError('Échec de l\'annulation. Réessayez.');
+      AppNotificationService.showError('Échec de l\'annulation. Réessayez.');
     }
   }
 
@@ -390,11 +390,11 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
     } on ValidationException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(e.message);
+      AppNotificationService.showError(e.message);
     } on ServerException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(
+      AppNotificationService.showError(
         e.statusCode == 409 ? e.message : AppLocalizations.of(context)!.merchantValidateFailedRetry,
       );
     } on NetworkException {
@@ -424,7 +424,7 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
       debugPrint('[validate_screen] Erreur validation stamp: $e');
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(AppLocalizations.of(context)!.merchantValidateFailedRetry);
+      AppNotificationService.showError(AppLocalizations.of(context)!.merchantValidateFailedRetry);
     }
   }
 
@@ -446,26 +446,26 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
       sheetNavigator.pop();
       await AppHaptics.medium();
       if (!mounted) return;
-      ToastService.showSuccess(outcome.message);
+      AppNotificationService.showSuccess(outcome.message);
     } on ValidationException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(e.message);
+      AppNotificationService.showError(e.message);
     } on ServerException catch (e) {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(
+      AppNotificationService.showError(
         e.statusCode == 409 ? e.message : AppLocalizations.of(context)!.merchantValidateFailedRetry,
       );
     } on NetworkException {
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(AppLocalizations.of(context)!.merchantValidateNetworkError);
+      AppNotificationService.showError(AppLocalizations.of(context)!.merchantValidateNetworkError);
     } catch (e) {
       debugPrint('[validate_screen] Erreur redeemCashback: $e');
       if (!mounted) return;
       sheetNavigator.pop();
-      ToastService.showError(AppLocalizations.of(context)!.merchantValidateFailedRetry);
+      AppNotificationService.showError(AppLocalizations.of(context)!.merchantValidateFailedRetry);
     }
   }
 

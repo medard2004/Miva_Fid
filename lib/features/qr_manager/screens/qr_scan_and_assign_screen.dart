@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -333,11 +334,9 @@ class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
                           Navigator.of(modalContext).pop();
                         }
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('QR Code $code activé avec succès !'),
-                              backgroundColor: const Color(0xFF16A34A),
-                            ),
+                          AppNotificationService.showSuccess(
+                            'QR Code $code activé avec succès !',
+                            context: context,
                           );
                         }
                       },

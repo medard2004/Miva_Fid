@@ -11,7 +11,7 @@ import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/error_messages.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
 import 'package:miva_fid/core/services/image_upload_service.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/core/widgets/offline_action_guard.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -45,7 +45,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
         imageQuality: 85,
       );
     } on ImageValidationException catch (e) {
-      if (mounted) ToastService.showError(e.message);
+      if (mounted) AppNotificationService.showError(e.message);
       return;
     }
     if (picked == null || !mounted) return;

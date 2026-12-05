@@ -6,7 +6,7 @@ import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:miva_fid/core/constants/referral_qr.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_shadows.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -59,7 +59,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
   void _copyCode(String code) {
     Clipboard.setData(ClipboardData(text: code));
     HapticFeedback.lightImpact();
-    ToastService.showSuccess('Code copié dans le presse-papier !');
+    AppNotificationService.showSuccess('Code copié dans le presse-papier !');
   }
 
   void _showQrBottomSheet(BuildContext context, LoyaltyCard card) {

@@ -8,7 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../notifications/notification_destination.dart';
 import '../router/app_router.dart';
-import '../utils/toast_service.dart';
+import 'app_notification_service.dart';
 import 'web_push_interop_types.dart';
 
 class NotificationService {
@@ -130,7 +130,8 @@ class NotificationService {
 
     if (!_isMerchantApp && merchantTypes.contains(type)) return;
 
-    if (notificationId != null && ToastService.hasBeenSeen(notificationId)) {
+    if (notificationId != null &&
+        AppNotificationService.hasBeenSeen(notificationId)) {
       return;
     }
 
@@ -157,7 +158,7 @@ class NotificationService {
               .trim();
       final imageUrl = data['image_url'] as String?;
       if (campaignId.isNotEmpty) {
-        ToastService.showCampaign(
+        AppNotificationService.showCampaign(
           title: title.isEmpty ? 'Nouvelle offre' : title,
           body: body.isNotEmpty ? body : title,
           campaignId: campaignId,
@@ -171,12 +172,12 @@ class NotificationService {
       }
     }
 
-    ToastService.markSeen(notificationId);
+    AppNotificationService.markSeen(notificationId);
 
     final isWarning = warningTypes.contains(type);
     if ((restaurantName != null && restaurantName.isNotEmpty) ||
         (restaurantLogo != null && restaurantLogo.isNotEmpty)) {
-      ToastService.showEstablishmentNotification(
+      AppNotificationService.showEstablishmentNotification(
         title: title,
         body: body.isNotEmpty ? body : title,
         restaurantName: restaurantName,
@@ -189,9 +190,9 @@ class NotificationService {
 
     final messageText = body.isNotEmpty ? body : title;
     if (isWarning) {
-      ToastService.showWarning(messageText);
+      AppNotificationService.showWarning(messageText);
     } else {
-      ToastService.showSuccess(messageText);
+      AppNotificationService.showSuccess(messageText);
     }
   }
 

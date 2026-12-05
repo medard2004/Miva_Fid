@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -68,11 +69,9 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur lors de la génération : $e'),
-            backgroundColor: AppColors.danger,
-          ),
+        AppNotificationService.showError(
+          'Erreur lors de la génération : $e',
+          context: context,
         );
       }
     } finally {

@@ -2,12 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/client/card_detail/card_export_service.dart';
-import '../../features/client/core/theme/app_colors.dart';
 import '../../features/client/models/loyalty_card.dart';
 import '../api/providers/api_providers.dart';
+import 'app_notification_service.dart';
 
 /// Gère l'ajout d'une carte de fidélité vers Google Wallet (JWT Save URL),
 /// avec repli automatique vers l'enregistrement hors-ligne de l'image de la
@@ -103,16 +104,11 @@ class WalletPassService {
           'Google Wallet indisponible pour le moment. Votre carte sera exportée en image.';
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(snackMessage),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: apiError == 'network'
-            ? AppColors.error
-            : AppColors.inkSolid,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+    if (apiError == 'network') {
+      AppNotificationService.showError(snackMessage, context: context);
+    } else {
+      AppNotificationService.showInfo(snackMessage, context: context);
+    }
 
     // En cas d'erreur réseau, pas d'export auto — l'utilisateur veut juste
     // ajouter à Google Wallet, pas sauvegarder une image.

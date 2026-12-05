@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:miva_fid/core/constants/reward_qr.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
@@ -148,8 +149,9 @@ Future<void> showRewardDetailSheet(
                                 await Clipboard.setData(
                                     ClipboardData(text: reward.redeemToken));
                                 if (sheetContext.mounted) {
-                                  ScaffoldMessenger.of(sheetContext).showSnackBar(
-                                    SnackBar(content: Text(t.cardDetailIdCopied)),
+                                  AppNotificationService.showSuccess(
+                                    t.cardDetailIdCopied,
+                                    context: sheetContext,
                                   );
                                 }
                               },

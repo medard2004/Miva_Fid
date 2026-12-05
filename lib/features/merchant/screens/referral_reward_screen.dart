@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../../client/providers/settings_provider.dart';
@@ -84,11 +84,11 @@ class _ReferralRewardScreenState extends ConsumerState<ReferralRewardScreen> {
           'referral_referred_reward_validity_days': int.tryParse(_referredValidityCtrl.text.trim()),
         'referral_referred_reward_surprise': _referredSurprise,
       });
-      if (mounted) ToastService.showSuccess('Récompenses de parrainage enregistrées !');
+      if (mounted) AppNotificationService.showSuccess('Récompenses de parrainage enregistrées !');
     } catch (e) {
       debugPrint('[referral_reward_screen] Erreur sauvegarde parrainage: $e');
       if (mounted) {
-        ToastService.showError('Impossible d\'enregistrer la configuration de parrainage.');
+        AppNotificationService.showError('Impossible d\'enregistrer la configuration de parrainage.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

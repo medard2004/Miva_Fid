@@ -13,7 +13,7 @@ import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
 
@@ -70,7 +70,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (error is ValidationException) {
         setState(() => _sent = true);
       } else {
-        ToastService.showError(ErrorTranslator.translate(
+        AppNotificationService.showError(ErrorTranslator.translate(
               error,
               context: ErrorContext.merchantForgotPassword,
             ).displayMessage ??

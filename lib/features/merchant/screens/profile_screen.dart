@@ -9,7 +9,7 @@ import '../../../core/api/config/api_constants.dart';
 import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/services/image_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
 import '../models/restaurant_account.dart';
@@ -82,15 +82,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final t = AppLocalizations.of(context)!;
       if (ok) {
         ref.invalidate(merchantNotifierProvider);
-        ToastService.showSuccess(t.merchantProfileLogoSuccess);
+        AppNotificationService.showSuccess(t.merchantProfileLogoSuccess);
       } else {
-        ToastService.showError(t.merchantProfileLogoError);
+        AppNotificationService.showError(t.merchantProfileLogoError);
       }
     } on ImageValidationException catch (e) {
-      if (mounted) ToastService.showError(e.message);
+      if (mounted) AppNotificationService.showError(e.message);
     } catch (_) {
       if (mounted) {
-        ToastService.showError(
+        AppNotificationService.showError(
           AppLocalizations.of(context)!.merchantProfileLogoError,
         );
       }
@@ -125,9 +125,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ok = await ref.read(merchantAuthProvider.notifier).deleteLogo();
     if (!mounted) return;
     if (ok) {
-      ToastService.showSuccess('Logo supprimé');
+      AppNotificationService.showSuccess('Logo supprimé');
     } else {
-      ToastService.showError('Impossible de supprimer le logo.');
+      AppNotificationService.showError('Impossible de supprimer le logo.');
     }
     setState(() => _uploadingLogo = false);
   }
@@ -147,13 +147,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         'address': _addressController.text.trim(),
       });
       if (mounted) {
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
             AppLocalizations.of(context)!.merchantProfileSaveSuccess);
       }
     } catch (e) {
       debugPrint('[profile_screen] Erreur enregistrement profil: $e');
       if (mounted) {
-        ToastService.showError(
+        AppNotificationService.showError(
             AppLocalizations.of(context)!.errProfileSaveFailed);
       }
     } finally {
@@ -226,13 +226,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       } on ValidationException catch (e) {
                         setDialogState(() => submitting = false);
                         if (ctx.mounted) {
-                          ToastService.showError(e.message);
+                          AppNotificationService.showError(e.message);
                         }
                       } catch (e) {
                         debugPrint('[profile_screen] Erreur changement email: $e');
                         setDialogState(() => submitting = false);
                         if (ctx.mounted) {
-                          ToastService.showError(
+                          AppNotificationService.showError(
                               "Impossible de changer l'adresse e-mail.");
                         }
                       }
@@ -251,7 +251,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     if (result?['ok'] == true && mounted) {
-      ToastService.showSuccess('Adresse e-mail mise à jour.');
+      AppNotificationService.showSuccess('Adresse e-mail mise à jour.');
     }
   }
 

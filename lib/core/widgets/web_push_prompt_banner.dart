@@ -7,7 +7,7 @@ import '../../features/client/providers/device_token_provider.dart';
 import '../services/notification_service.dart';
 import '../services/web_push_interop.dart';
 import '../theme/app_colors.dart';
-import '../utils/toast_service.dart';
+import '../services/app_notification_service.dart';
 
 /// Gère l'affichage d'un grand popup modal sur le Web / PWA lorsque
 /// l'autorisation de notifications Push n'a pas encore été accordée.
@@ -130,9 +130,9 @@ class _WebPushPermissionDialogState
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (registered) {
-          ToastService.showSuccess('Notifications activées avec succès !');
+          AppNotificationService.showSuccess('Notifications activées avec succès !');
         } else {
-          ToastService.showInfo('Notifications autorisées !');
+          AppNotificationService.showInfo('Notifications autorisées !');
         }
       });
       return;
@@ -166,7 +166,7 @@ class _WebPushPermissionDialogState
             Navigator.of(context).pop();
           }
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            ToastService.showSuccess('Notifications activées avec succès !');
+            AppNotificationService.showSuccess('Notifications activées avec succès !');
           });
           return;
         }

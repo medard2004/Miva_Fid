@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:toastification/toastification.dart';
 
 import 'core/api/providers/api_providers.dart';
 import 'core/errors/error_messages.dart';
 import 'core/router/merchant_router.dart';
+import 'core/services/app_notification_service.dart';
 import 'core/theme/app_theme.dart';
-import 'core/utils/toast_service.dart';
 import 'core/widgets/pwa_lifecycle_watcher.dart';
 import 'features/client/providers/settings_provider.dart';
 import 'features/merchant/providers/merchant_auth_provider.dart';
@@ -31,32 +32,34 @@ class MivaFidMerchantApp extends ConsumerWidget {
           next > previous &&
           ref.read(merchantAuthProvider).isAuthenticated) {
         ref.read(merchantAuthProvider.notifier).clearSession();
-        ToastService.showError(ErrorMessages.sessionExpired);
+        AppNotificationService.showError(ErrorMessages.sessionExpired);
       }
     });
 
-    return MaterialApp.router(
-      title: 'Miva-Fid Marchand',
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: ToastService.messengerKey,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: themeMode,
-      locale: locale,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      routerConfig: router,
-      builder: (context, child) {
-        ErrorMessages.bind(AppLocalizations.of(context)!);
-        return PwaLifecycleWatcher(
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
+    return ToastificationWrapper(
+      config: AppNotificationService.defaultWrapperConfig,
+      child: MaterialApp.router(
+        title: 'Miva-Fid Marchand',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: themeMode,
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+        builder: (context, child) {
+          ErrorMessages.bind(AppLocalizations.of(context)!);
+          return PwaLifecycleWatcher(
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+      ),
     );
   }
 }

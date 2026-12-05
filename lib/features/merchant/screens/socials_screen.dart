@@ -7,7 +7,7 @@ import 'package:simple_icons/simple_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/social_links_helper.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../../client/providers/settings_provider.dart';
@@ -252,7 +252,7 @@ class _SocialsScreenState extends ConsumerState<SocialsScreen> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? true)) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'Corrigez les liens invalides avant d\'enregistrer.',
       );
       return;
@@ -301,12 +301,12 @@ class _SocialsScreenState extends ConsumerState<SocialsScreen> {
       });
 
       if (mounted) {
-        ToastService.showSuccess('Réseaux sociaux enregistrés avec succès !');
+        AppNotificationService.showSuccess('Réseaux sociaux enregistrés avec succès !');
       }
     } catch (e) {
       debugPrint('[socials_screen] Erreur sauvegarde réseaux sociaux: $e');
       if (mounted) {
-        ToastService.showError("Impossible d'enregistrer les réseaux sociaux.");
+        AppNotificationService.showError("Impossible d'enregistrer les réseaux sociaux.");
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
