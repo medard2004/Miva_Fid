@@ -359,7 +359,7 @@ class _QrRedirectScreenState extends ConsumerState<QrRedirectScreen> {
               ),
               const SizedBox(height: Sp.lg),
               TextButton(
-                onPressed: () => context.push('/auth/merchant/auth'),
+                onPressed: () => context.go('/auth/merchant/auth'),
                 child: Text(
                   'Membre de l\'équipe ? Se connecter',
                   style: AppTextStyles.caption().copyWith(color: AppColors.textSecondary),

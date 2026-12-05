@@ -7,6 +7,7 @@ import 'package:miva_fid/core/api/storage/local_preferences.dart';
 import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
 import 'package:miva_fid/core/services/social_auth_service.dart';
+import 'package:miva_fid/core/utils/loading_overlay_service.dart';
 import 'package:miva_fid/core/widgets/app_download_section.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -32,19 +33,31 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with FormErrorHandler {
     try {
       final result = await runGuarded(
         () async {
+          // Phase 1 : sélection du compte OAuth sans voile bloquant (évite de
+          // piéger l'utilisateur si le sélecteur est fermé sans sélection).
           final idToken = provider == AuthProvider.google
               ? await SocialAuthService.signInWithGoogle()
               : await SocialAuthService.signInWithApple();
           // `null` = l'utilisateur a fermé la feuille du fournisseur.
           if (idToken == null) return null;
-          return ref
+
+          // Phase 2 : échange du jeton avec le backend sous voile de chargement.
+          LoadingOverlayService.show(
+            message: provider == AuthProvider.google
+                ? t.authLoadingGoogle
+                : t.authLoadingApple,
+          );
+          final res = await ref
               .read(authProvider.notifier)
               .socialLogin(provider, idToken, action: 'login');
+          if (!res.success) {
+            LoadingOverlayService.hideImmediate();
+          } else {
+            await LoadingOverlayService.hide();
+          }
+          return res;
         },
-        useOverlay: true,
-        loadingMessage: provider == AuthProvider.google
-            ? t.authLoadingGoogle
-            : t.authLoadingApple,
+        useOverlay: false,
       );
 
       if (!mounted || result == null) return;
@@ -57,6 +70,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with FormErrorHandler {
         return;
       }
 
+      ref.read(localPreferencesProvider).setLastRole('client');
+
       // Google et Apple ne fournissent pas de numéro de téléphone : sans lui,
       // le compte reste incomplet et ne peut pas porter de carte de fidélité.
       if (result.needsProfileCompletion) {
@@ -68,6 +83,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with FormErrorHandler {
         context.go(postClientAuthRoute(ref));
       }
     } catch (e) {
+      LoadingOverlayService.hideImmediate();
       // Une annulation utilisateur est absorbée en silence par handleError.
       if (mounted) handleError(e, context: ErrorContext.socialLogin);
     }

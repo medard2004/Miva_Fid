@@ -19,8 +19,11 @@ class AuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final clientData = response['client'] ?? {};
-    if (clientData is Map<String, dynamic>) {
+    final rawClient = response['client'];
+    final clientData = rawClient is Map
+        ? Map<String, dynamic>.from(rawClient)
+        : <String, dynamic>{};
+    if (clientData.isNotEmpty) {
       await _cache?.saveClientUser(clientData);
     }
     return AppUser.fromJson(clientData);
@@ -32,8 +35,11 @@ class AuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final clientData = response['client'] ?? {};
-    if (clientData is Map<String, dynamic>) {
+    final rawClient = response['client'];
+    final clientData = rawClient is Map
+        ? Map<String, dynamic>.from(rawClient)
+        : <String, dynamic>{};
+    if (clientData.isNotEmpty) {
       await _cache?.saveClientUser(clientData);
     }
     return AppUser.fromJson(clientData);
@@ -44,12 +50,15 @@ class AuthRepository {
     final response =
         await _authService.socialLogin(provider, idToken, action: action);
     final token = response['access_token'];
-    final clientData = response['client'] ?? {};
+    final rawClient = response['client'];
+    final clientData = rawClient is Map
+        ? Map<String, dynamic>.from(rawClient)
+        : <String, dynamic>{};
     final writes = <Future<void>>[];
     if (token != null) {
       writes.add(_tokenStorage.saveToken(token));
     }
-    if (clientData is Map<String, dynamic> && _cache != null) {
+    if (clientData.isNotEmpty && _cache != null) {
       writes.add(_cache.saveClientUser(clientData));
     }
     if (writes.isNotEmpty) {

@@ -1,11 +1,16 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../storage/web_local_storage.dart';
 
 class LocalPreferences {
-  static const _secureStorage = FlutterSecureStorage();
+  static const _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+  );
+  static const _legacyStorage = FlutterSecureStorage();
   static const String _onboardingKey = 'has_seen_onboarding';
   static const String _lastRoleKey = 'last_role';
   static const String _pendingJoinCodeKey = 'pending_join_code';
@@ -25,7 +30,7 @@ class LocalPreferences {
       final stored = webStorageGet(webKey);
       if (stored != null) return stored;
       try {
-        final legacy = await _secureStorage.read(key: key);
+        final legacy = await _legacyStorage.read(key: key);
         if (legacy != null) {
           webStorageSet(webKey, legacy);
           return legacy;
@@ -33,18 +38,34 @@ class LocalPreferences {
       } catch (_) {}
       return null;
     }
-    return _secureStorage.read(key: key);
+    try {
+      final stored = await _secureStorage.read(key: key);
+      if (stored != null) return stored;
+    } on MissingPluginException {
+      return null;
+    } catch (_) {}
+    try {
+      final legacy = await _legacyStorage.read(key: key);
+      if (legacy != null) {
+        await _secureStorage.write(key: key, value: legacy);
+        return legacy;
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<void> _delete(String key) async {
     if (kIsWeb) {
       webStorageRemove('$_webPrefix$key');
       try {
-        await _secureStorage.delete(key: key);
+        await _legacyStorage.delete(key: key);
       } catch (_) {}
       return;
     }
-    await _secureStorage.delete(key: key);
+    await Future.wait([
+      _secureStorage.delete(key: key).catchError((_) {}),
+      _legacyStorage.delete(key: key).catchError((_) {}),
+    ]);
   }
 
   Future<void> setHasSeenOnboarding(bool value) async {

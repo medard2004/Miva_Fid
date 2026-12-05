@@ -42,7 +42,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         // on retourne d'abord sur la page Cartes.
         if (currentIndex != 0) {
           tabSlideDirection = -1;
-          widget.navigationShell.goBranch(0);
+          Router.neglect(context, () => widget.navigationShell.goBranch(0));
           return;
         }
         // Sur la page Cartes : double tap requis dans les 2 secondes pour quitter
@@ -85,10 +85,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                 currentIndex: currentIndex,
                 onTap: (i) {
                   tabSlideDirection = i >= currentIndex ? 1 : -1;
-                  widget.navigationShell.goBranch(
-                    i,
-                    initialLocation: i == currentIndex,
-                  );
+                  Router.neglect(context, () {
+                    widget.navigationShell.goBranch(
+                      i,
+                      initialLocation: i == currentIndex,
+                    );
+                  });
                 },
               ),
             ),

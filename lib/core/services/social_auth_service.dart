@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../errors/error_translator.dart';
 import '../../firebase_options.dart';
+import 'social_auth_focus_stub.dart'
+    if (dart.library.js_interop) 'social_auth_focus_web.dart';
 
 class SocialAuthService {
   static bool _googleInitialized = false;
@@ -98,30 +103,38 @@ class SocialAuthService {
         googleProvider.addScope('profile');
         googleProvider.setCustomParameters({'prompt': 'select_account'});
 
-        final UserCredential userCredential =
-            await FirebaseAuth.instance.signInWithPopup(googleProvider);
+        return await _awaitPopupWithFastCancel(() async {
+          final UserCredential userCredential =
+              await FirebaseAuth.instance.signInWithPopup(googleProvider);
 
-        // `signInWithPopup` vient tout juste de délivrer un jeton frais :
-        // `forceRefresh: false` évite un aller-retour réseau redondant vers
-        // `securetoken.googleapis.com`.
-        final String? firebaseIdToken =
-            await userCredential.user?.getIdToken(false);
+          // `signInWithPopup` vient tout juste de délivrer un jeton frais :
+          // `forceRefresh: false` évite un aller-retour réseau redondant vers
+          // `securetoken.googleapis.com`.
+          final String? firebaseIdToken =
+              await userCredential.user?.getIdToken(false);
 
-        if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
-          throw Exception(
-              'Impossible de récupérer le jeton Firebase après l\'authentification.');
-        }
+          if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+            throw Exception(
+                'Impossible de récupérer le jeton Firebase après l\'authentification.');
+          }
 
-        return firebaseIdToken;
+          return firebaseIdToken;
+        });
       }
 
       await _ensureFirebaseReady();
 
-      // Purge toute session sociale précédente et initialise GoogleSignIn en parallèle.
-      await Future.wait([
-        signOut(),
-        _ensureInitialized(),
-      ]);
+      // Purge la session Google locale pour afficher le sélecteur de compte
+      // sans bloquer inutilement sur FirebaseAuth.signOut().
+      if (FirebaseAuth.instance.currentUser != null) {
+        unawaited(FirebaseAuth.instance.signOut().catchError((Object e) {
+          debugPrint('Erreur Firebase signOut: $e');
+        }));
+      }
+      await _ensureInitialized();
+      await GoogleSignIn.instance.signOut().catchError((Object e) {
+        debugPrint('Erreur GoogleSignIn signOut: $e');
+      });
 
       // Flux interactif systématique : la reconnexion silencieuse reprenait
       // toujours le dernier compte Google utilisé, sans jamais laisser
@@ -225,4 +238,75 @@ class SocialAuthService {
   static bool get _needsAppleWebFlow =>
       defaultTargetPlatform != TargetPlatform.iOS &&
       defaultTargetPlatform != TargetPlatform.macOS;
+
+  /// Sur Web, Firebase `signInWithPopup` peut mettre 8 à 30 s avant de lever
+  /// `popup-closed-by-user` lorsque l'utilisateur ferme la fenêtre sans
+  /// choisir de compte. Dès que la fenêtre principale retrouve le focus, on
+  /// accorde un court délai (1,5 s) pour laisser un vrai login aboutir, puis on
+  /// libère l'appelant en renvoyant `null` (annulation).
+  static Future<String?> _awaitPopupWithFastCancel(
+    Future<String?> Function() popupAction,
+  ) {
+    final completer = Completer<String?>();
+    Timer? cancelTimer;
+    VoidCallback? unwatchFocus;
+    _AppResumeObserver? lifecycleObserver;
+
+    void cleanup() {
+      cancelTimer?.cancel();
+      cancelTimer = null;
+      unwatchFocus?.call();
+      unwatchFocus = null;
+      if (lifecycleObserver != null) {
+        WidgetsBinding.instance.removeObserver(lifecycleObserver!);
+        lifecycleObserver = null;
+      }
+    }
+
+    void scheduleCancelCheck() {
+      if (completer.isCompleted) return;
+      cancelTimer?.cancel();
+      cancelTimer = Timer(const Duration(milliseconds: 1500), () {
+        if (!completer.isCompleted) {
+          cleanup();
+          completer.complete(null);
+        }
+      });
+    }
+
+    unwatchFocus = watchWindowFocus(scheduleCancelCheck);
+    final observer = _AppResumeObserver(scheduleCancelCheck);
+    lifecycleObserver = observer;
+    WidgetsBinding.instance.addObserver(observer);
+
+    popupAction().then((token) {
+      cleanup();
+      if (!completer.isCompleted) {
+        completer.complete(token);
+      }
+    }).catchError((Object e, StackTrace st) {
+      cleanup();
+      if (!completer.isCompleted) {
+        if (ErrorTranslator.isUserCancellation(e)) {
+          completer.complete(null);
+        } else {
+          completer.completeError(e, st);
+        }
+      }
+    });
+
+    return completer.future;
+  }
+}
+
+class _AppResumeObserver with WidgetsBindingObserver {
+  final VoidCallback onResumed;
+  _AppResumeObserver(this.onResumed);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      onResumed();
+    }
+  }
 }

@@ -42,10 +42,12 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
       child: InkWell(
         onTap: () {
           ref.read(merchantTabIndexProvider.notifier).state = index;
-          widget.navigationShell.goBranch(
-            index,
-            initialLocation: index == currentIndex,
-          );
+          Router.neglect(context, () {
+            widget.navigationShell.goBranch(
+              index,
+              initialLocation: index == currentIndex,
+            );
+          });
         },
         borderRadius: BorderRadius.circular(14),
         child: Padding(
@@ -107,7 +109,7 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
         // Si l'utilisateur n'est pas sur l'onglet principal (Valider = index 2), on y retourne d'abord
         if (currentIndex != 2) {
           ref.read(merchantTabIndexProvider.notifier).state = 2;
-          widget.navigationShell.goBranch(2);
+          Router.neglect(context, () => widget.navigationShell.goBranch(2));
           return;
         }
         // Sur l'onglet principal : double tap requis dans les 2 secondes pour quitter

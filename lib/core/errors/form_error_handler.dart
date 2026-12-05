@@ -115,12 +115,20 @@ mixin FormErrorHandler<T extends StatefulWidget> on State<T> {
     if (useOverlay) {
       LoadingOverlayService.show(message: loadingMessage);
     }
-    
+
+    var hadError = false;
     try {
       return await action();
+    } catch (_) {
+      hadError = true;
+      rethrow;
     } finally {
       if (useOverlay) {
-        await LoadingOverlayService.hide();
+        if (hadError) {
+          LoadingOverlayService.hideImmediate();
+        } else {
+          await LoadingOverlayService.hide();
+        }
       }
       if (mounted) setState(() => _busy = false);
     }

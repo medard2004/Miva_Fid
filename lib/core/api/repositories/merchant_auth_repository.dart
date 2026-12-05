@@ -53,8 +53,11 @@ class MerchantAuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final restaurantData = response['restaurant'] ?? {};
-    if (restaurantData is Map<String, dynamic>) {
+    final rawRestaurant = response['restaurant'];
+    final restaurantData = rawRestaurant is Map
+        ? Map<String, dynamic>.from(rawRestaurant)
+        : <String, dynamic>{};
+    if (restaurantData.isNotEmpty) {
       await _cache?.saveMerchantAccount(restaurantData);
     }
     return RestaurantAccount.fromJson(restaurantData);
@@ -66,8 +69,11 @@ class MerchantAuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final restaurantData = response['restaurant'] ?? {};
-    if (restaurantData is Map<String, dynamic>) {
+    final rawRestaurant = response['restaurant'];
+    final restaurantData = rawRestaurant is Map
+        ? Map<String, dynamic>.from(rawRestaurant)
+        : <String, dynamic>{};
+    if (restaurantData.isNotEmpty) {
       await _cache?.saveMerchantAccount(restaurantData);
     }
     return RestaurantAccount.fromJson(restaurantData);
@@ -97,12 +103,15 @@ class MerchantAuthRepository {
       businessInfo: businessInfo,
     );
     final token = response['access_token'];
-    final restaurantData = response['restaurant'] ?? {};
+    final rawRestaurant = response['restaurant'];
+    final restaurantData = rawRestaurant is Map
+        ? Map<String, dynamic>.from(rawRestaurant)
+        : <String, dynamic>{};
     final writes = <Future<void>>[];
     if (token != null) {
       writes.add(_tokenStorage.saveToken(token));
     }
-    if (restaurantData is Map<String, dynamic> && _cache != null) {
+    if (restaurantData.isNotEmpty && _cache != null) {
       writes.add(_cache.saveMerchantAccount(restaurantData));
     }
     if (writes.isNotEmpty) {
@@ -187,8 +196,11 @@ class MerchantAuthRepository {
   Future<RestaurantAccount> getMe() async {
     try {
       final response = await _authService.getMe();
-      final restaurantData = response['restaurant'] ?? {};
-      if (restaurantData is Map<String, dynamic>) {
+      final rawRestaurant = response['restaurant'];
+      final restaurantData = rawRestaurant is Map
+          ? Map<String, dynamic>.from(rawRestaurant)
+          : <String, dynamic>{};
+      if (restaurantData.isNotEmpty) {
         await _cache?.saveMerchantAccount(restaurantData);
       }
       return RestaurantAccount.fromJson(restaurantData);

@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:simple_icons/simple_icons.dart';
 
+import '../../../core/api/storage/local_preferences.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -36,6 +37,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   final _formKey = GlobalKey<FormState>();
   late bool _isLogin = widget.initialIsLogin; // false = Inscription, true = Connexion
   bool _loading = false;
+  String? _socialLoadingProvider;
   bool _acceptedTerms = false;
   bool _showTermsError = false;
 
@@ -75,12 +77,13 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   }
 
   Future<void> _continueWithSocial(String provider) async {
+    if (_loading || _socialLoadingProvider != null) return;
     if (!_isLogin && !_acceptedTerms) {
       setState(() => _showTermsError = true);
       return;
     }
 
-    setState(() => _loading = true);
+    setState(() => _socialLoadingProvider = provider);
 
     try {
       final idToken = provider == 'google'
@@ -119,6 +122,8 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         return;
       }
 
+      ref.read(localPreferencesProvider).setLastRole('merchant');
+
       if (_isLogin) {
         final restaurant = ref.read(merchantAuthProvider).restaurant;
         // Repart du compte réel : évite de rejouer les saisies d'un parcours
@@ -151,7 +156,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
           ).displayMessage ??
           ErrorMessages.socialFailedGoogle);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _socialLoadingProvider = null);
     }
   }
 
@@ -203,6 +208,8 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
           return;
         }
 
+        ref.read(localPreferencesProvider).setLastRole('merchant');
+
         final restaurant = ref.read(merchantAuthProvider).restaurant;
         if (restaurant?.hasBusinessInfo ?? false) {
           context.go('/merchant/validate');
@@ -221,6 +228,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         if (!mounted) return;
 
         if (ok) {
+          ref.read(localPreferencesProvider).setLastRole('merchant');
           final committed = await notifier.commitPreAuthData();
           if (!mounted) return;
           if (committed) {
@@ -494,16 +502,22 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                 _SocialAuthButton(
                   label: 'Continuer avec Google',
                   leading: SvgPicture.asset('assets/icons/google_logo.svg', width: 18, height: 18),
+                  loading: _socialLoadingProvider == 'google',
                   onTap: () {
-                    if (!_loading) _continueWithSocial('google');
+                    if (!_loading && _socialLoadingProvider == null) {
+                      _continueWithSocial('google');
+                    }
                   },
                 ),
                 const SizedBox(height: Sp.sm),
                 _SocialAuthButton(
                   label: 'Continuer avec Apple',
                   leading: Icon(SimpleIcons.apple, size: 18, color: AppColors.textPrimary),
+                  loading: _socialLoadingProvider == 'apple',
                   onTap: () {
-                    if (!_loading) _continueWithSocial('apple');
+                    if (!_loading && _socialLoadingProvider == null) {
+                      _continueWithSocial('apple');
+                    }
                   },
                 ),
 
@@ -606,11 +620,13 @@ class _SocialAuthButton extends StatelessWidget {
     required this.label,
     required this.leading,
     required this.onTap,
+    this.loading = false,
   });
 
   final String label;
   final Widget leading;
   final VoidCallback onTap;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -630,23 +646,29 @@ class _SocialAuthButton extends StatelessWidget {
         ],
       ),
       child: InkWell(
-        onTap: onTap,
+        onTap: loading ? null : onTap,
         borderRadius: BorderRadius.circular(16),
         child: Center(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              leading,
-              const SizedBox(width: Sp.sm),
-              Text(
-                label,
-                style: AppTextStyles.labelBold().copyWith(
-                  color: AppColors.textPrimary,
-                  fontSize: 14,
+          child: loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    leading,
+                    const SizedBox(width: Sp.sm),
+                    Text(
+                      label,
+                      style: AppTextStyles.labelBold().copyWith(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

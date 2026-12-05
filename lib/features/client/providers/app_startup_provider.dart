@@ -118,7 +118,7 @@ final appStartupProvider = FutureProvider<AppStartupState>((ref) async {
         debugPrint('[app_startup_provider] Timeout validation réseau client -> conservation session cache');
       } on UnauthorizedException {
         await cache.clearClientData();
-        await ref.read(authProvider.notifier).signOut();
+        ref.read(authProvider.notifier).clearSession();
       } catch (e) {
         debugPrint('[app_startup_provider] Erreur validation réseau client: $e');
       }
@@ -158,7 +158,7 @@ final appStartupProvider = FutureProvider<AppStartupState>((ref) async {
         debugPrint('[app_startup_provider] Timeout validation réseau merchant -> conservation session cache');
       } on UnauthorizedException {
         await cache.clearMerchantData();
-        await ref.read(merchantAuthProvider.notifier).signOut();
+        ref.read(merchantAuthProvider.notifier).clearSession();
       } catch (e) {
         debugPrint('[app_startup_provider] Erreur validation réseau merchant: $e');
       }

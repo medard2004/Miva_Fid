@@ -37,7 +37,7 @@ class AppNotificationService {
     alignment: Alignment.topCenter,
     itemWidth: 440,
     maxToastLimit: 2,
-    animationDuration: Duration(milliseconds: 350),
+    animationDuration: Duration(milliseconds: 180),
   );
 
   static GlobalKey<NavigatorState> get _activeNavigatorKey {
@@ -192,6 +192,12 @@ class AppNotificationService {
     final trimmed = message.trim();
     if (trimmed.isEmpty) return;
     if (_isDuplicateStandardToast(type, trimmed, title)) return;
+
+    if (type == AppNotificationType.error) {
+      // Priorité immédiate aux erreurs : ferme les notifications non critiques
+      // en cours sans attendre la fin de leur animation.
+      dismissAll(delayForAnimation: false);
+    }
 
     final effectiveDuration = duration ??
         (type == AppNotificationType.error

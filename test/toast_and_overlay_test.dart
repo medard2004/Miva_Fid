@@ -125,4 +125,32 @@ void main() {
     AppNotificationService.dismissAll(delayForAnimation: false);
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+      'AppNotificationService.showError remplace immédiatement un toast info actif',
+      (tester) async {
+    AppNotificationService.navigatorKey = clientNavigatorKey;
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        config: AppNotificationService.defaultWrapperConfig,
+        child: MaterialApp(
+          navigatorKey: clientNavigatorKey,
+          home: const Scaffold(body: Text('Home')),
+        ),
+      ),
+    );
+
+    AppNotificationService.showInfo('Info temporaire');
+    await pumpToast(tester);
+    expect(find.text('Info temporaire'), findsOneWidget);
+
+    AppNotificationService.showError('Erreur critique immédiate');
+    await pumpToast(tester);
+
+    expect(find.text('Info temporaire'), findsNothing);
+    expect(find.text('Erreur critique immédiate'), findsOneWidget);
+
+    AppNotificationService.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
+  });
 }

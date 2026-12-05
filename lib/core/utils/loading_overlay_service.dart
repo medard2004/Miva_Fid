@@ -60,6 +60,17 @@ class LoadingOverlayService {
     _overlayEntry = null;
     _currentState = null;
   }
+
+  /// Masque le voile immédiatement sans attendre l'animation de sortie
+  /// (utile en cas d'erreur pour afficher le toast dans la même frame).
+  static void hideImmediate() {
+    if (_overlayEntry == null) return;
+    try {
+      _overlayEntry?.remove();
+    } catch (_) {}
+    _overlayEntry = null;
+    _currentState = null;
+  }
 }
 
 class _LoadingOverlayWidget extends StatefulWidget {

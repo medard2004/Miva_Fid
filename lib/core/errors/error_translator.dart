@@ -38,9 +38,32 @@ class ErrorTranslator {
       return AppError.general(ErrorMessages.tooManyAttempts);
     }
 
+    // Détection prioritaire des conflits de méthode d'authentification (ex. OAuth
+    // sur un compte déjà inscrit par mot de passe), même en réponse 422.
+    final flatRaw = _normalize(e.message);
+    if (_has(flatRaw, ['utilise un mot de passe'])) {
+      return AppError.general(ErrorMessages.socialEmailUsesPassword);
+    }
+    if (_has(flatRaw, ['connexion google', 'utilise google'])) {
+      return AppError.general(ErrorMessages.accountUsesGoogle);
+    }
+    if (_has(flatRaw, ['connexion apple', 'utilise apple'])) {
+      return AppError.general(ErrorMessages.accountUsesApple);
+    }
+
     final fields = <String, String>{};
     for (final entry in e.fieldErrors.entries) {
       final raw = entry.value.isNotEmpty ? entry.value.first : '';
+      final norm = _normalize(raw);
+      if (_has(norm, ['utilise un mot de passe'])) {
+        return AppError.general(ErrorMessages.socialEmailUsesPassword);
+      }
+      if (_has(norm, ['connexion google', 'utilise google'])) {
+        return AppError.general(ErrorMessages.accountUsesGoogle);
+      }
+      if (_has(norm, ['connexion apple', 'utilise apple'])) {
+        return AppError.general(ErrorMessages.accountUsesApple);
+      }
       final translated = _translateField(entry.key, raw, context);
       if (translated != null) fields[entry.key] = translated;
     }
@@ -374,10 +397,15 @@ class ErrorTranslator {
       'canceled',
       'cancelled',
       'sign_in_canceled',
+      'user_cancelled',
+      'user_canceled',
       'popup-closed-by-user',
       'popup_closed_by_user',
       'annule',
       'aborted',
+      'dismissed',
+      'interrupted',
+      '12501',
     ]);
   }
 

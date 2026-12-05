@@ -8,6 +8,7 @@ import 'package:miva_fid/core/api/storage/local_preferences.dart';
 import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
 import 'package:miva_fid/core/services/social_auth_service.dart';
+import 'package:miva_fid/core/utils/loading_overlay_service.dart';
 import 'package:miva_fid/core/widgets/app_download_section.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -56,20 +57,31 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
     try {
       final result = await runGuarded(
         () async {
+          // Phase 1 : sélection du compte OAuth sans voile bloquant.
           final idToken = provider == AuthProvider.google
               ? await SocialAuthService.signInWithGoogle()
               : await SocialAuthService.signInWithApple();
           if (idToken == null) return null;
+
+          // Phase 2 : échange du jeton avec le backend sous voile de chargement.
+          LoadingOverlayService.show(
+            message: provider == AuthProvider.google
+                ? t.authLoadingGoogle
+                : t.authLoadingApple,
+          );
           // `action: 'signup'` autorise le backend à créer le compte ; en
           // mode 'login' il refuserait un profil social inconnu.
-          return ref
+          final res = await ref
               .read(authProvider.notifier)
               .socialLogin(provider, idToken, action: 'signup');
+          if (!res.success) {
+            LoadingOverlayService.hideImmediate();
+          } else {
+            await LoadingOverlayService.hide();
+          }
+          return res;
         },
-        useOverlay: true,
-        loadingMessage: provider == AuthProvider.google
-            ? t.authLoadingGoogle
-            : t.authLoadingApple,
+        useOverlay: false,
       );
 
       if (!mounted || result == null) return;
@@ -82,6 +94,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
         return;
       }
 
+      ref.read(localPreferencesProvider).setLastRole('client');
+
       ref
           .read(signupFlowProvider.notifier)
           .startSocialSignup(provider: provider);
@@ -90,6 +104,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
           ? '/client/complete-social-profile'
           : postClientAuthRoute(ref));
     } catch (e) {
+      LoadingOverlayService.hideImmediate();
       if (mounted) handleError(e, context: ErrorContext.socialLogin);
     }
   }

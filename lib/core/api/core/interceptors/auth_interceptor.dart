@@ -55,7 +55,20 @@ class AuthInterceptor extends Interceptor {
     // l'app dans un état incohérent : authentifiée en apparence, refusée à
     // chaque appel. On nettoie tout de suite — sauf pendant une déconnexion
     // volontaire, déjà prise en charge par [suppressUnauthorized].
-    if (err.response?.statusCode == 401 && !suppressUnauthorized) {
+    // Un 401 sur un endpoint d'authentification (ex. mauvais mot de passe
+    // lors d'un login, ou tentative propriétaire avant fallback staffLogin) ne
+    // signifie pas qu'une session stockée a expiré : on ne purge pas le token.
+    final path = err.requestOptions.path;
+    final isPublicAuthAttempt = path.endsWith('/login') ||
+        path.endsWith('/register') ||
+        path.endsWith('/social') ||
+        path.endsWith('/forgot-password') ||
+        path.endsWith('/verify-otp') ||
+        path.endsWith('/reset-password');
+
+    if (err.response?.statusCode == 401 &&
+        !suppressUnauthorized &&
+        !isPublicAuthAttempt) {
       await tokenStorage.deleteToken();
       await onUnauthorized?.call();
     }

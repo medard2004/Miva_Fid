@@ -35,7 +35,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     super.initState();
     // Filet de sécurité absolu : si pour une raison quelconque (réseau, timeout)
     // l'amorçage tarde, on ne laisse jamais l'utilisateur bloqué sur le splash.
-    _fallbackTimer = Timer(const Duration(seconds: 4), () {
+    _fallbackTimer = Timer(const Duration(seconds: 8), () {
       if (mounted && !_hasNavigated) {
         _performNavigation(ref.read(appStartupProvider).valueOrNull);
       }
