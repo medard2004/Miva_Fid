@@ -628,11 +628,31 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
   }
 
   Widget _buildCampaignCard(CampaignModel camp) {
-    final isPlanned = !camp.isSent && !camp.isDraft;
+    final isLocal = camp.id.startsWith('local_');
+    final isPlanned = camp.isScheduled;
     final isDraft = camp.isDraft;
-    final status = isDraft 
-        ? 'Brouillon' 
-        : (camp.isScheduled ? 'Planifiée' : 'Envoyée');
+    final isPending = camp.isPendingDelivery;
+    final isFailed = camp.isFailed;
+
+    final String status;
+    final Color statusColor;
+    if (isFailed) {
+      status = 'Échec • Réessayer';
+      statusColor = const Color(0xFFDC2626);
+    } else if (isPending) {
+      status = 'En file';
+      statusColor = const Color(0xFF5B50EC);
+    } else if (isDraft) {
+      status = 'Brouillon';
+      statusColor = AppColors.textSecondary;
+    } else if (isPlanned) {
+      status = 'Planifiée';
+      statusColor = const Color(0xFFD97706);
+    } else {
+      status = 'Envoyée';
+      statusColor = const Color(0xFF16A34A);
+    }
+
     final date = camp.sentAt ?? camp.createdAt;
     final time = isPlanned && camp.scheduledAt != null
         ? 'Prévue ${DateFormatter.short(camp.scheduledAt!)}'
@@ -645,6 +665,12 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 
     return InkWell(
       onTap: () {
+        if (isFailed) {
+          ref.read(campaignDispatchQueueProvider).retry(camp.id);
+          AppNotificationService.showInfo('Nouvelle tentative d\'envoi...');
+          return;
+        }
+        if (isLocal) return;
         if (camp.isDraft) {
           context.push('/merchant/campaigns/new', extra: camp);
         } else {
@@ -690,11 +716,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                       Text(
                         status,
                         style: TextStyle(
-                          color: isDraft
-                              ? AppColors.textSecondary
-                              : (isPlanned
-                                  ? const Color(0xFFD97706)
-                                  : const Color(0xFF16A34A)),
+                          color: statusColor,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),

@@ -93,7 +93,7 @@ class _CampaignSummaryScreenState
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'Ce message sera envoyé à ${draft.selectedClientIds.length} client(s).',
+          'Ce message sera envoyé à ${draft.effectiveRecipientsCount} client(s).',
           style: const TextStyle(fontSize: 14),
         ),
         actions: [
@@ -127,7 +127,7 @@ class _CampaignSummaryScreenState
               ? 'Campagne modifiée !'
               : (draft.scheduledAt != null
                   ? 'Campagne programmée !'
-                  : 'Campagne envoyée avec succès !'),
+                  : 'Notification mise en file d\'attente !'),
         );
       }
     } catch (e) {

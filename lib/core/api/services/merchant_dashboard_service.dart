@@ -252,10 +252,17 @@ class MerchantDashboardService {
             .toList();
       });
 
-  Future<List<Map<String, dynamic>>> campaigns({bool archived = false}) => _guard(() async {
+  Future<List<Map<String, dynamic>>> campaigns({
+    bool archived = false,
+    int limit = 50,
+  }) =>
+      _guard(() async {
         final response = await _apiClient.dio.get(
           '/merchant/campaigns',
-          queryParameters: archived ? {'archived': 1} : null,
+          queryParameters: {
+            if (archived) 'archived': 1,
+            'limit': limit,
+          },
         );
         final data = response.data;
         if (data is! Map || data['campaigns'] is! List) {
@@ -340,17 +347,18 @@ class MerchantDashboardService {
     return MultipartFile.fromBytes(bytes, filename: name);
   }
 
-  Future<void> sendCampaign({
+  Future<Map<String, dynamic>?> sendCampaign({
     required String type,
     String? title,
     String? message,
     String? imageUrl,
     String? localImagePath,
     required String recipientType,
-    required List<int> clientIds,
+    List<int> clientIds = const [],
     DateTime? scheduledAt,
   }) =>
       _guard(() async {
+        final Response<dynamic> response;
         if (localImagePath != null) {
           final Map<String, dynamic> formDataMap = {
             'type': type,
@@ -365,22 +373,27 @@ class MerchantDashboardService {
           for (int i = 0; i < clientIds.length; i++) {
             formDataMap['client_ids[$i]'] = clientIds[i];
           }
-          await _apiClient.dio.post(
+          response = await _apiClient.dio.post(
             '/merchant/campaigns',
             data: FormData.fromMap(formDataMap),
           );
         } else {
-          await _apiClient.dio.post('/merchant/campaigns', data: {
+          response = await _apiClient.dio.post('/merchant/campaigns', data: {
             'type': type,
             if (title != null) 'title': title,
             if (message != null) 'message': message,
             if (imageUrl != null) 'image_url': imageUrl,
             'recipient_type': recipientType,
-            'client_ids': clientIds,
+            if (clientIds.isNotEmpty) 'client_ids': clientIds,
             if (scheduledAt != null)
               'scheduled_at': scheduledAt.toUtc().toIso8601String(),
           });
         }
+        final data = response.data;
+        if (data is Map && data['campaign'] is Map) {
+          return Map<String, dynamic>.from(data['campaign'] as Map);
+        }
+        return null;
       });
 
   /// Sauvegarde une campagne en brouillon — `POST /merchant/campaigns/draft`.

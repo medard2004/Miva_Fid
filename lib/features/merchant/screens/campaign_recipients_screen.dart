@@ -40,6 +40,17 @@ class _CampaignRecipientsScreenState
   final _searchCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(campaignDraftProvider(widget.editingCampaign).notifier)
+          .ensureRecipientsLoaded();
+    });
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();

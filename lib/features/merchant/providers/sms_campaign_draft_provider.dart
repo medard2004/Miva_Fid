@@ -93,6 +93,8 @@ class CampaignDraft {
     this.recipientType = 'all',
     this.visibleRecipients = const [],
     this.selectedClientIds = const {},
+    this.estimatedCount,
+    this.recipientsLoaded = false,
     this.manuallyEdited = false,
     this.search = '',
     this.sort = 'activity',
@@ -109,6 +111,8 @@ class CampaignDraft {
   final String recipientType;
   final List<CampaignRecipientModel> visibleRecipients;
   final Set<int> selectedClientIds;
+  final int? estimatedCount;
+  final bool recipientsLoaded;
 
   /// Vrai dès que la sélection s'écarte d'un segment propre unique.
   final bool manuallyEdited;
@@ -120,6 +124,12 @@ class CampaignDraft {
 
   /// Étiquette réellement envoyée au serveur.
   String get effectiveRecipientType => manuallyEdited ? 'manual' : recipientType;
+
+  /// Nombre de destinataires à afficher (sélection manuelle ou compteur segment).
+  int get effectiveRecipientsCount =>
+      manuallyEdited || recipientsLoaded
+          ? selectedClientIds.length
+          : (estimatedCount ?? selectedClientIds.length);
 
   bool get allVisibleSelected =>
       visibleRecipients.isNotEmpty &&
@@ -134,6 +144,8 @@ class CampaignDraft {
     String? recipientType,
     List<CampaignRecipientModel>? visibleRecipients,
     Set<int>? selectedClientIds,
+    int? Function()? estimatedCount,
+    bool? recipientsLoaded,
     bool? manuallyEdited,
     String? search,
     String? sort,
@@ -150,6 +162,8 @@ class CampaignDraft {
       recipientType: recipientType ?? this.recipientType,
       visibleRecipients: visibleRecipients ?? this.visibleRecipients,
       selectedClientIds: selectedClientIds ?? this.selectedClientIds,
+      estimatedCount: estimatedCount != null ? estimatedCount() : this.estimatedCount,
+      recipientsLoaded: recipientsLoaded ?? this.recipientsLoaded,
       manuallyEdited: manuallyEdited ?? this.manuallyEdited,
       search: search ?? this.search,
       sort: sort ?? this.sort,
@@ -185,7 +199,7 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
     if (editingCampaign == null) {
       unawaited(_restoreDraft(initialRecipientType));
     } else {
-      setSegment(initialRecipientType);
+      unawaited(_refreshCount(initialRecipientType));
     }
   }
 
@@ -193,6 +207,13 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
   final Ref _ref;
   final CampaignModel? editingCampaign;
   Set<int>? _pendingInitialSelection;
+  Timer? _searchDebounce;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
 
   @override
   set state(CampaignDraft value) {
@@ -215,7 +236,7 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
     final json = await FormDraftStorage.loadJson(_draftKey);
     if (!mounted) return;
     if (json == null) {
-      await setSegment(fallbackSegment);
+      await _refreshCount(fallbackSegment);
       return;
     }
     final typeRaw = json['type'] as String?;
@@ -227,18 +248,40 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
       }
     }
     _pendingInitialSelection = ids.isEmpty ? null : ids;
+    final segment = json['recipientType'] as String? ?? fallbackSegment;
     super.state = state.copyWith(
       type: typeRaw != null ? () => CampaignType.fromValue(typeRaw) : null,
       title: json['title'] as String? ?? '',
       message: json['message'] as String? ?? '',
       imageUrl: () => json['imageUrl'] as String?,
-      recipientType: json['recipientType'] as String? ?? fallbackSegment,
+      recipientType: segment,
       selectedClientIds: ids,
       manuallyEdited: json['manuallyEdited'] as bool? ?? false,
       scheduledAt: () => json['scheduledAt'] != null
           ? DateTime.tryParse(json['scheduledAt'].toString())
           : null,
     );
+    await _refreshCount(segment);
+  }
+
+  Future<void> _refreshCount(String segment) async {
+    try {
+      final count = await _ref
+          .read(smsNotifierProvider.notifier)
+          .countRecipients(segment);
+      if (mounted) {
+        state = state.copyWith(estimatedCount: () => count);
+      }
+    } catch (e) {
+      debugPrint('[sms_campaign_draft_provider] Erreur comptage segment: $e');
+    }
+  }
+
+  /// Charge la liste des destinataires uniquement lorsque le marchand ouvre
+  /// l'étape 3 (Destinataires).
+  Future<void> ensureRecipientsLoaded() async {
+    if (state.recipientsLoaded || state.loadingRecipients) return;
+    state = state.copyWith(loadingRecipients: true);
     await _reload();
   }
 
@@ -275,7 +318,10 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
 
   Future<void> setSearch(String q) async {
     state = state.copyWith(search: q, loadingRecipients: true);
-    await _reload();
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) unawaited(_reload());
+    });
   }
 
   Future<void> setSort(String sort) async {
@@ -296,6 +342,8 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
       state = state.copyWith(
         visibleRecipients: list,
         selectedClientIds: selected,
+        recipientsLoaded: true,
+        estimatedCount: () => selected.length,
         loadingRecipients: false,
       );
     } catch (e) {
@@ -353,47 +401,50 @@ class CampaignDraftNotifier extends StateNotifier<CampaignDraft> {
 
   // ── Submit ────────────────────────────────────────────────────────────
   Future<void> submit() async {
+    final campaign = editingCampaign;
+    final type = state.type?.value ?? 'promotion';
+    final title = state.title.trim().isEmpty ? null : state.title.trim();
+    final message = state.message.trim().isEmpty ? null : state.message.trim();
+
+    if (campaign == null) {
+      // Envoi non-bloquant : mise en file d'attente immédiate côté app + backend.
+      _ref.read(campaignDispatchQueueProvider).enqueueSend(
+            type: type,
+            title: title,
+            message: message,
+            imageUrl: state.imageUrl,
+            localImagePath: state.localImagePath,
+            recipientType: state.effectiveRecipientType,
+            clientIds: state.manuallyEdited
+                ? state.selectedClientIds.toList()
+                : const [],
+            estimatedRecipientsCount: state.effectiveRecipientsCount,
+            scheduledAt: state.scheduledAt,
+          );
+      super.state = const CampaignDraft();
+      await FormDraftStorage.clear(_draftKey);
+      return;
+    }
+
     state = state.copyWith(sending: true);
     var succeeded = false;
     try {
-      final campaign = editingCampaign;
-      final type = state.type?.value ?? 'promotion';
-      if (campaign != null) {
-        final scheduledAt = state.scheduledAt;
-        if (scheduledAt == null && campaign.status != 'draft') {
-          throw Exception('Une date de programmation est requise pour modifier cette campagne.');
-        }
-        await _ref.read(smsNotifierProvider.notifier).updateCampaign(
-              campaignId: campaign.id,
-              type: type,
-              title: state.title.trim().isEmpty ? null : state.title.trim(),
-              message: state.message.trim().isEmpty ? null : state.message.trim(),
-              imageUrl: state.imageUrl,
-              localImagePath: state.localImagePath,
-              recipientType: state.effectiveRecipientType,
-              clientIds: state.selectedClientIds.toList(),
-              scheduledAt: scheduledAt,
-            );
-      } else {
-        await _ref.read(smsNotifierProvider.notifier).sendCampaign(
-              type: type,
-              title: state.title.trim().isEmpty ? null : state.title.trim(),
-              message: state.message.trim().isEmpty ? null : state.message.trim(),
-              imageUrl: state.imageUrl,
-              localImagePath: state.localImagePath,
-              recipientType: state.effectiveRecipientType,
-              clientIds: state.selectedClientIds.toList(),
-              scheduledAt: state.scheduledAt,
-            );
+      final scheduledAt = state.scheduledAt;
+      if (scheduledAt == null && campaign.status != 'draft') {
+        throw Exception('Une date de programmation est requise pour modifier cette campagne.');
       }
+      await _ref.read(smsNotifierProvider.notifier).updateCampaign(
+            campaignId: campaign.id,
+            type: type,
+            title: title,
+            message: message,
+            imageUrl: state.imageUrl,
+            localImagePath: state.localImagePath,
+            recipientType: state.effectiveRecipientType,
+            clientIds: state.selectedClientIds.toList(),
+            scheduledAt: scheduledAt,
+          );
       succeeded = true;
-      if (editingCampaign == null) {
-        // Réinitialise l'état en mémoire sans réécrire le brouillon dans
-        // FormDraftStorage, puis purge le stockage local pour éviter qu'une
-        // nouvelle campagne ne restaure l'ancien `scheduledAt`.
-        super.state = const CampaignDraft();
-        await FormDraftStorage.clear(_draftKey);
-      }
     } finally {
       if (mounted && !succeeded) {
         state = state.copyWith(sending: false);

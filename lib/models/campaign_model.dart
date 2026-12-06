@@ -42,8 +42,50 @@ class CampaignModel {
   final int draftStep;
 
   bool get isDraft => status == 'draft';
+  bool get isQueued => status == 'queued';
+  bool get isSending => status == 'sending';
+  bool get isFailed => status == 'failed';
+  bool get isPendingDelivery => isQueued || isSending;
   bool get isSent => status == 'sent';
   bool get isScheduled => status == 'scheduled';
+
+  CampaignModel copyWith({
+    String? id,
+    String? merchantId,
+    String? type,
+    String? title,
+    String? message,
+    String? imageUrl,
+    String? recipientType,
+    List<String>? recipientIds,
+    int? recipientsCount,
+    int? deliveredCount,
+    int? failedCount,
+    String? status,
+    DateTime? scheduledAt,
+    DateTime? sentAt,
+    DateTime? createdAt,
+    int? draftStep,
+  }) {
+    return CampaignModel(
+      id: id ?? this.id,
+      merchantId: merchantId ?? this.merchantId,
+      type: type ?? this.type,
+      title: title ?? this.title,
+      message: message ?? this.message,
+      imageUrl: imageUrl ?? this.imageUrl,
+      recipientType: recipientType ?? this.recipientType,
+      recipientIds: recipientIds ?? this.recipientIds,
+      recipientsCount: recipientsCount ?? this.recipientsCount,
+      deliveredCount: deliveredCount ?? this.deliveredCount,
+      failedCount: failedCount ?? this.failedCount,
+      status: status ?? this.status,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      sentAt: sentAt ?? this.sentAt,
+      createdAt: createdAt ?? this.createdAt,
+      draftStep: draftStep ?? this.draftStep,
+    );
+  }
 
   /// Construit une campagne depuis `GET /merchant/campaigns`. Les dates y
   /// arrivent au format SQL comme ISO selon l'origine (colonne brute ou
@@ -94,6 +136,8 @@ class CampaignModel {
       'recipient_type': recipientType,
       'recipient_ids': recipientIds,
       'recipients_count': recipientsCount,
+      'delivered_count': deliveredCount,
+      'failed_count': failedCount,
       'status': status,
       'scheduled_at': scheduledAt?.toUtc().toIso8601String(),
       'sent_at': sentAt?.toUtc().toIso8601String(),
