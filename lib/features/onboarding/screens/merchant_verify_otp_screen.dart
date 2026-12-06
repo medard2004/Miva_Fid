@@ -93,29 +93,50 @@ class _MerchantVerifyOtpScreenState
   }
 
   Future<void> _verify() async {
+    if (_loading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _loading = true);
 
-    final resetToken = await ref
-        .read(merchantAuthProvider.notifier)
-        .verifyResetOtp(widget.identifier, _otpCtrl.text.trim());
+    try {
+      final resetToken = await ref
+          .read(merchantAuthProvider.notifier)
+          .verifyResetOtp(widget.identifier, _otpCtrl.text.trim());
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+      if (!mounted) return;
 
-    if (resetToken != null) {
-      context.push(
-        '/auth/merchant/reset-password',
-        extra: {'identifier': widget.identifier, 'reset_token': resetToken},
-      );
-    } else {
-      final error = ref.read(merchantAuthProvider).lastError;
-      AppNotificationService.showError(ErrorTranslator.translate(
-            error,
-            context: ErrorContext.verifyOtp,
-          ).displayMessage ??
-          ErrorMessages.otpInvalid);
+      if (resetToken != null) {
+        context.pushReplacement(
+          '/auth/merchant/reset-password',
+          extra: {'identifier': widget.identifier, 'reset_token': resetToken},
+        );
+      } else {
+        final error = ref.read(merchantAuthProvider).lastError;
+        AppNotificationService.showError(ErrorTranslator.translate(
+              error,
+              context: ErrorContext.verifyOtp,
+            ).displayMessage ??
+            ErrorMessages.otpInvalid);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
+  }
+
+  String _maskIdentifier(String raw) {
+    final value = raw.trim();
+    final atIndex = value.indexOf('@');
+    if (atIndex > 0) {
+      final local = value.substring(0, atIndex);
+      final domain = value.substring(atIndex);
+      final prefix = local.length <= 2 ? local[0] : local.substring(0, 2);
+      return '$prefix***$domain';
+    }
+    if (value.length > 4) {
+      return '${value.substring(0, 3)}***${value.substring(value.length - 2)}';
+    }
+    return value;
   }
 
   @override
@@ -158,7 +179,7 @@ class _MerchantVerifyOtpScreenState
                 ),
                 const SizedBox(height: Sp.xs),
                 Text(
-                  'Un code à 6 chiffres a été envoyé à ${widget.identifier}.',
+                  'Un code à 6 chiffres a été envoyé à ${_maskIdentifier(widget.identifier)}.',
                   style: AppTextStyles.bodyMd().copyWith(color: AppColors.textSecondary, height: 1.45),
                 ),
                 const SizedBox(height: Sp.md),

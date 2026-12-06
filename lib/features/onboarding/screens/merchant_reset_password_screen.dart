@@ -59,32 +59,43 @@ class _MerchantResetPasswordScreenState
   }
 
   Future<void> _submit() async {
+    if (_loading) return;
+    if (widget.identifier.trim().isEmpty || widget.resetToken.trim().isEmpty) {
+      AppNotificationService.showError(ErrorMessages.resetSessionExpired);
+      context.go('/auth/forgot-password');
+      return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _loading = true);
 
-    final ok = await ref.read(merchantAuthProvider.notifier).resetPassword(
-          widget.identifier,
-          widget.resetToken,
-          _passwordCtrl.text,
-        );
+    try {
+      final ok = await ref.read(merchantAuthProvider.notifier).resetPassword(
+            widget.identifier,
+            widget.resetToken,
+            _passwordCtrl.text,
+          );
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+      if (!mounted) return;
 
-    if (ok) {
-      AppNotificationService.showSuccess(ErrorMessages.resetSuccess);
-      if (ref.read(merchantAuthProvider).isAuthenticated) {
-        context.go('/merchant');
+      if (ok) {
+        AppNotificationService.showSuccess(ErrorMessages.resetSuccess);
+        if (ref.read(merchantAuthProvider).isAuthenticated) {
+          context.go('/merchant');
+        } else {
+          context.go('/auth/merchant/auth');
+        }
       } else {
-        context.go('/auth/merchant/auth');
+        final error = ref.read(merchantAuthProvider).lastError;
+        AppNotificationService.showError(ErrorTranslator.translate(
+              error,
+              context: ErrorContext.resetPassword,
+            ).displayMessage ??
+            ErrorMessages.resetFailed);
       }
-    } else {
-      final error = ref.read(merchantAuthProvider).lastError;
-      AppNotificationService.showError(ErrorTranslator.translate(
-            error,
-            context: ErrorContext.resetPassword,
-          ).displayMessage ??
-          ErrorMessages.resetFailed);
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
