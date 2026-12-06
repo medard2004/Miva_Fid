@@ -17,7 +17,6 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../../models/campaign_model.dart';
 import '../../client/providers/settings_provider.dart';
 import '../providers/merchant_auth_provider.dart';
-import '../providers/merchant_provider.dart';
 import '../providers/sms_provider.dart';
 import '../widgets/merchant_notification_bell_button.dart';
 import 'merchant_shell.dart';
@@ -51,18 +50,22 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
   bool _showArchived = false;
   int _visibleLimit = 15;
   StreamSubscription? _campaignSub;
+  Timer? _realtimeDebounce;
 
   @override
   void initState() {
     super.initState();
     _campaignSub = RealtimeService.instance.onCampaignUpdated.listen((_) {
-      if (mounted) {
+      if (!mounted) return;
+      _realtimeDebounce?.cancel();
+      _realtimeDebounce = Timer(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
         unawaited(
           ref.read(smsNotifierProvider.notifier).refresh().catchError((Object e) {
             debugPrint('[sms_campaign_screen] Refresh realtime ignoré: $e');
           }),
         );
-      }
+      });
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -74,6 +77,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 
   @override
   void dispose() {
+    _realtimeDebounce?.cancel();
     _campaignSub?.cancel();
     super.dispose();
   }
@@ -86,11 +90,15 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
       }
     });
 
-    final restaurant = ref.watch(merchantAuthProvider).restaurant;
-    final isFcmSuspended = restaurant?.isFcmSuspended ?? false;
-    final fcmSuspensionReason = restaurant?.fcmSuspensionReason;
+    final (isFcmSuspended, fcmSuspensionReason) = ref.watch(
+      merchantAuthProvider.select(
+        (s) => (
+          s.restaurant?.isFcmSuspended ?? false,
+          s.restaurant?.fcmSuspensionReason,
+        ),
+      ),
+    );
 
-    final merchant = ref.watch(merchantNotifierProvider).valueOrNull;
     final smsAsync = _showArchived
         ? ref.watch(archivedCampaignsProvider)
         : ref.watch(smsNotifierProvider);
@@ -239,7 +247,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                       ],
 
                       // ── 3 KPI STAT CARDS ROW ─────────────────────────────────────
-                      _buildKpiRow(smsAsync, merchant?.smsRemaining),
+                      _buildKpiRow(smsAsync),
                 const SizedBox(height: 20),
 
                 // ── SECTION HISTORIQUE ───────────────────────────────────────
@@ -551,12 +559,24 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                   child: _buildCampaignCard(visibleCampaigns[i]),
                                 ),
                         ],
-                        if (campaigns.length > _visibleLimit)
+                        if (campaigns.length > _visibleLimit ||
+                            (!_showArchived &&
+                                ref.read(smsNotifierProvider.notifier).hasMore))
                           Padding(
                             padding: const EdgeInsets.only(top: 14, bottom: 6),
                             child: Center(
                               child: InkWell(
-                                onTap: () => setState(() => _visibleLimit += 15),
+                                onTap: () {
+                                  setState(() => _visibleLimit += 15);
+                                  if (!_showArchived) {
+                                    final notifier =
+                                        ref.read(smsNotifierProvider.notifier);
+                                    if (_visibleLimit >= campaigns.length &&
+                                        notifier.hasMore) {
+                                      unawaited(notifier.loadMore());
+                                    }
+                                  }
+                                },
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -573,7 +593,9 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                           size: 15, color: Color(0xFF5B50EC)),
                                       const SizedBox(width: 6),
                                       Text(
-                                        'Voir plus (${campaigns.length - _visibleLimit} restante${campaigns.length - _visibleLimit > 1 ? 's' : ''})',
+                                        campaigns.length > _visibleLimit
+                                            ? 'Voir plus (${campaigns.length - _visibleLimit} restante${campaigns.length - _visibleLimit > 1 ? 's' : ''})'
+                                            : 'Charger plus',
                                         style: const TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w700,
@@ -601,8 +623,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 );
   }
 
-  Widget _buildKpiRow(
-      AsyncValue<List<CampaignModel>> smsAsync, int? smsRemaining) {
+  Widget _buildKpiRow(AsyncValue<List<CampaignModel>> smsAsync) {
     final campaigns = smsAsync.valueOrNull ?? const <CampaignModel>[];
     final sentCount = campaigns.where((c) => c.isSent).length;
     final reached = campaigns.fold<int>(0, (sum, c) => sum + c.recipientsCount);

@@ -71,6 +71,7 @@ class RealtimeService {
   String? _channelName;
   ApiClient? _apiClient;
   bool _disposed = true;
+  bool _hasConnectedOnce = false;
 
   final _cardUpdatedController = StreamController<Map<String, dynamic>>.broadcast();
   final _rewardUpdatedController = StreamController<Map<String, dynamic>>.broadcast();
@@ -109,6 +110,7 @@ class RealtimeService {
   void connect({required String channelName, required ApiClient apiClient}) {
     disconnect();
     _disposed = false;
+    _hasConnectedOnce = false;
     _channelName = channelName;
     _apiClient = apiClient;
     _open();
@@ -248,7 +250,11 @@ class RealtimeService {
         'event': 'pusher:subscribe',
         'data': {'channel': channelName, 'auth': auth},
       });
-      _reconnectedController.add(null);
+      if (_hasConnectedOnce) {
+        _reconnectedController.add(null);
+      } else {
+        _hasConnectedOnce = true;
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('RealtimeService: auth du canal échouée ($e)');
     }

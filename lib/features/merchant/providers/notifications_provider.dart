@@ -14,9 +14,9 @@ part 'notifications_provider.g.dart';
 
 /// Centre de notifications marchand (`/merchant/notifications`).
 ///
-/// Cache-First + `@riverpod` autoDispose : affiche immédiatement le cache
+/// Cache-First + `@Riverpod(keepAlive: true)` : affiche immédiatement le cache
 /// local et rafraîchit en arrière-plan pour éviter toute attente bloquante.
-@riverpod
+@Riverpod(keepAlive: true)
 class MerchantNotificationsNotifier extends _$MerchantNotificationsNotifier {
   int _generation = 0;
   bool _disposed = false;

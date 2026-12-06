@@ -37,6 +37,11 @@ class OfflineCacheService {
   Future<void> saveMerchantCampaigns(List<dynamic> list) => _db.saveMerchantCampaigns(list);
   Future<List<Map<String, dynamic>>?> getMerchantCampaigns() => _db.getMerchantCampaigns();
 
+  Future<void> saveMerchantArchivedCampaigns(List<dynamic> list) =>
+      _db.saveMerchantArchivedCampaigns(list);
+  Future<List<Map<String, dynamic>>?> getMerchantArchivedCampaigns() =>
+      _db.getMerchantArchivedCampaigns();
+
   Future<void> saveMerchantReviews(Map<String, dynamic> json) => _db.saveMerchantReviews(json);
   Future<Map<String, dynamic>?> getMerchantReviews() => _db.getMerchantReviews();
 

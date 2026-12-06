@@ -7,13 +7,16 @@ part of 'notifications_provider.dart';
 // **************************************************************************
 
 String _$merchantNotificationsNotifierHash() =>
-    r'3cd4d40afce6113397a9dee55cd8716e40da75b1';
+    r'eddc512d2576824c6f51ec55a0c7d55bcfca46c0';
 
 /// Centre de notifications marchand (`/merchant/notifications`).
 ///
+/// Cache-First + `@Riverpod(keepAlive: true)` : affiche immédiatement le cache
+/// local et rafraîchit en arrière-plan pour éviter toute attente bloquante.
+///
 /// Copied from [MerchantNotificationsNotifier].
 @ProviderFor(MerchantNotificationsNotifier)
-final merchantNotificationsNotifierProvider = AutoDisposeAsyncNotifierProvider<
+final merchantNotificationsNotifierProvider = AsyncNotifierProvider<
     MerchantNotificationsNotifier, List<AppNotification>>.internal(
   MerchantNotificationsNotifier.new,
   name: r'merchantNotificationsNotifierProvider',
@@ -24,7 +27,6 @@ final merchantNotificationsNotifierProvider = AutoDisposeAsyncNotifierProvider<
   allTransitiveDependencies: null,
 );
 
-typedef _$MerchantNotificationsNotifier
-    = AutoDisposeAsyncNotifier<List<AppNotification>>;
+typedef _$MerchantNotificationsNotifier = AsyncNotifier<List<AppNotification>>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

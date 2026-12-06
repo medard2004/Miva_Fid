@@ -30,6 +30,7 @@ class OfflineCacheDatabase {
   static const String keyMerchantNotifications = 'merchant_notifications';
   static const String keyMerchantProgramme = 'merchant_programme';
   static const String keyMerchantCampaigns = 'merchant_campaigns';
+  static const String keyMerchantArchivedCampaigns = 'merchant_archived_campaigns';
   static const String keyMerchantReviews = 'merchant_reviews';
 
   static String keyMerchantClientDetail(String cardId) =>
@@ -396,6 +397,21 @@ class OfflineCacheDatabase {
 
   Future<List<Map<String, dynamic>>?> getMerchantCampaigns() async {
     final res = await get(keyMerchantCampaigns);
+    if (res is List) {
+      return res
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    }
+    return null;
+  }
+
+  Future<void> saveMerchantArchivedCampaigns(List<dynamic> list) async {
+    await put(keyMerchantArchivedCampaigns, list);
+  }
+
+  Future<List<Map<String, dynamic>>?> getMerchantArchivedCampaigns() async {
+    final res = await get(keyMerchantArchivedCampaigns);
     if (res is List) {
       return res
           .whereType<Map>()

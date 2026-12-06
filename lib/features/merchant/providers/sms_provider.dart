@@ -15,17 +15,26 @@ part 'sms_provider.g.dart';
 
 /// Campagnes du commerce (`/merchant/campaigns`).
 ///
-/// Cache-First + `@riverpod` autoDispose : affiche immédiatement les données
+/// Cache-First + `@Riverpod(keepAlive: true)` : affiche immédiatement les données
 /// en cache (évite 15-30 s d'attente réseau) et rafraîchit en arrière-plan,
-/// tout en se réinitialisant proprement si l'écran est détruit.
-@riverpod
+/// avec pagination serveur (`loadMore`).
+@Riverpod(keepAlive: true)
 class SmsNotifier extends _$SmsNotifier {
   int _generation = 0;
   bool _disposed = false;
+  int _currentPage = 1;
+  bool _hasMore = false;
+  bool _isLoadingMore = false;
+
+  bool get hasMore => _hasMore;
+  bool get isLoadingMore => _isLoadingMore;
 
   @override
   Future<List<CampaignModel>> build() async {
     _disposed = false;
+    _currentPage = 1;
+    _hasMore = false;
+    _isLoadingMore = false;
     ref.onDispose(() => _disposed = true);
 
     final restaurantId = ref.watch(
@@ -46,9 +55,15 @@ class SmsNotifier extends _$SmsNotifier {
       }
     }
 
-    final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-    await cache.saveMerchantCampaigns(rows);
-    return _mergePendingOptimistic(rows.map(CampaignModel.fromJson).toList());
+    final page1 = await ref
+        .read(merchantDashboardServiceProvider)
+        .campaignsPaginated(page: 1, limit: 20);
+    _currentPage = page1.currentPage;
+    _hasMore = page1.hasMore;
+    await cache.saveMerchantCampaigns(page1.campaigns);
+    return _mergePendingOptimistic(
+      page1.campaigns.map(CampaignModel.fromJson).toList(),
+    );
   }
 
   List<CampaignModel> _mergePendingOptimistic(List<CampaignModel> serverRows) {
@@ -62,11 +77,19 @@ class SmsNotifier extends _$SmsNotifier {
 
   Future<void> _refreshInBackground(int gen) async {
     try {
-      final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+      final page1 = await ref
+          .read(merchantDashboardServiceProvider)
+          .campaignsPaginated(page: 1, limit: 20);
+      await ref
+          .read(offlineCacheServiceProvider)
+          .saveMerchantCampaigns(page1.campaigns);
       if (!_disposed && gen == _generation) {
+        _currentPage = page1.currentPage;
+        _hasMore = page1.hasMore;
         state = AsyncData(
-          _mergePendingOptimistic(rows.map(CampaignModel.fromJson).toList()),
+          _mergePendingOptimistic(
+            page1.campaigns.map(CampaignModel.fromJson).toList(),
+          ),
         );
       }
     } catch (e) {
@@ -81,11 +104,19 @@ class SmsNotifier extends _$SmsNotifier {
       state = const AsyncLoading();
     }
     try {
-      final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+      final page1 = await ref
+          .read(merchantDashboardServiceProvider)
+          .campaignsPaginated(page: 1, limit: 20);
+      await ref
+          .read(offlineCacheServiceProvider)
+          .saveMerchantCampaigns(page1.campaigns);
       if (!_disposed && gen == _generation) {
+        _currentPage = page1.currentPage;
+        _hasMore = page1.hasMore;
         state = AsyncData(
-          _mergePendingOptimistic(rows.map(CampaignModel.fromJson).toList()),
+          _mergePendingOptimistic(
+            page1.campaigns.map(CampaignModel.fromJson).toList(),
+          ),
         );
       }
     } catch (e, st) {
@@ -93,6 +124,37 @@ class SmsNotifier extends _$SmsNotifier {
         state = AsyncError(e, st);
       }
       rethrow;
+    }
+  }
+
+  /// Charge la page suivante depuis le serveur et l'ajoute à la liste existante.
+  Future<bool> loadMore() async {
+    if (_isLoadingMore || !_hasMore) return false;
+    final current = state.valueOrNull;
+    if (current == null) return false;
+    _isLoadingMore = true;
+    final gen = _generation;
+    try {
+      final nextPage = await ref
+          .read(merchantDashboardServiceProvider)
+          .campaignsPaginated(page: _currentPage + 1, limit: 20);
+      if (_disposed || gen != _generation) return false;
+      _currentPage = nextPage.currentPage;
+      _hasMore = nextPage.hasMore;
+      final existingIds = current.map((c) => c.id).toSet();
+      final appended = nextPage.campaigns
+          .map(CampaignModel.fromJson)
+          .where((c) => !existingIds.contains(c.id))
+          .toList();
+      if (appended.isNotEmpty) {
+        state = AsyncData([...current, ...appended]);
+      }
+      return appended.isNotEmpty;
+    } catch (e) {
+      debugPrint('[sms_provider] Erreur loadMore campagnes: $e');
+      return false;
+    } finally {
+      _isLoadingMore = false;
     }
   }
 
@@ -279,13 +341,55 @@ class SmsNotifier extends _$SmsNotifier {
   }
 }
 
-@riverpod
-Future<List<CampaignModel>> archivedCampaigns(ArchivedCampaignsRef ref) async {
-  final restaurantId =
-      ref.watch(merchantAuthProvider.select((s) => s.restaurant?.id));
-  if (restaurantId == null) return [];
-  final rows = await ref.read(merchantDashboardServiceProvider).campaigns(archived: true);
-  return rows.map(CampaignModel.fromJson).toList();
+@Riverpod(keepAlive: true)
+class ArchivedCampaigns extends _$ArchivedCampaigns {
+  int _generation = 0;
+  bool _disposed = false;
+
+  @override
+  Future<List<CampaignModel>> build() async {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+
+    final restaurantId =
+        ref.watch(merchantAuthProvider.select((s) => s.restaurant?.id));
+    if (restaurantId == null) return [];
+
+    final gen = ++_generation;
+    final cache = ref.watch(offlineCacheServiceProvider);
+    final cached = await cache.getMerchantArchivedCampaigns();
+    if (cached != null) {
+      try {
+        final list = cached.map(CampaignModel.fromJson).toList();
+        unawaited(_refreshInBackground(gen));
+        return list;
+      } catch (e) {
+        debugPrint('[sms_provider] Cache archivées invalide, repli réseau: $e');
+      }
+    }
+
+    final rows = await ref
+        .read(merchantDashboardServiceProvider)
+        .campaigns(archived: true, limit: 20);
+    await cache.saveMerchantArchivedCampaigns(rows);
+    return rows.map(CampaignModel.fromJson).toList();
+  }
+
+  Future<void> _refreshInBackground(int gen) async {
+    try {
+      final rows = await ref
+          .read(merchantDashboardServiceProvider)
+          .campaigns(archived: true, limit: 20);
+      await ref
+          .read(offlineCacheServiceProvider)
+          .saveMerchantArchivedCampaigns(rows);
+      if (!_disposed && gen == _generation) {
+        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
+      }
+    } catch (e) {
+      debugPrint('[sms_provider] Refresh background archivées ignoré: $e');
+    }
+  }
 }
 
 /// Charge utile conservée en mémoire pour permettre un renvoi immédiat en cas

@@ -252,15 +252,24 @@ class MerchantDashboardService {
             .toList();
       });
 
-  Future<List<Map<String, dynamic>>> campaigns({
+  Future<
+      ({
+        List<Map<String, dynamic>> campaigns,
+        int currentPage,
+        int lastPage,
+        bool hasMore,
+        int total,
+      })> campaignsPaginated({
     bool archived = false,
-    int limit = 50,
+    int page = 1,
+    int limit = 20,
   }) =>
       _guard(() async {
         final response = await _apiClient.dio.get(
           '/merchant/campaigns',
           queryParameters: {
             if (archived) 'archived': 1,
+            'page': page,
             'limit': limit,
           },
         );
@@ -268,11 +277,39 @@ class MerchantDashboardService {
         if (data is! Map || data['campaigns'] is! List) {
           throw ServerException('Réponse campagnes invalide');
         }
-        return (data['campaigns'] as List)
+        final rows = (data['campaigns'] as List)
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
+        final meta = data['meta'] is Map
+            ? Map<String, dynamic>.from(data['meta'] as Map)
+            : const <String, dynamic>{};
+        final currentPage = (meta['current_page'] as num?)?.toInt() ?? page;
+        final lastPage = (meta['last_page'] as num?)?.toInt() ?? page;
+        final hasMore =
+            meta['has_more'] as bool? ?? (currentPage < lastPage || rows.length >= limit);
+        final total = (meta['total'] as num?)?.toInt() ?? rows.length;
+        return (
+          campaigns: rows,
+          currentPage: currentPage,
+          lastPage: lastPage,
+          hasMore: hasMore,
+          total: total,
+        );
       });
+
+  Future<List<Map<String, dynamic>>> campaigns({
+    bool archived = false,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final res = await campaignsPaginated(
+      archived: archived,
+      page: page,
+      limit: limit,
+    );
+    return res.campaigns;
+  }
 
   /// Masque une campagne de l'historique (réversible côté serveur, pas de
   /// suppression) — `POST /merchant/campaigns/{id}/archive`.
