@@ -16,8 +16,6 @@ import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../widgets/merchant_notification_bell_button.dart';
 
-import 'merchant_shell.dart';
-
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -26,20 +24,10 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  int _animVersion = 0;
-
   @override
   Widget build(BuildContext context) {
     ref.watch(appBrightnessProvider);
     final t = AppLocalizations.of(context)!;
-
-    ref.listen<int>(merchantTabIndexProvider, (previous, next) {
-      if (next == 1 && previous != 1 && mounted) {
-        setState(() {
-          _animVersion++;
-        });
-      }
-    });
 
     final statsAsync = ref.watch(dashboardStatsProvider);
 
@@ -105,7 +93,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       await ref.read(deviceTokenProvider).registerCurrentToken();
                     },
                     child: SingleChildScrollView(
-                      key: ValueKey('stats_body_$_animVersion'),
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: Column(

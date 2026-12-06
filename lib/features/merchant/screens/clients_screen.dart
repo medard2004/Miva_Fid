@@ -128,8 +128,9 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     final clientsAsync = ref.watch(clientsNotifierProvider);
     final notifier = ref.read(clientsNotifierProvider.notifier);
     final currentFilter = notifier.currentFilter;
-    final merchantAsync = ref.watch(merchantNotifierProvider);
-    final stampsRequired = merchantAsync.value?.stampsRequired ?? 10;
+    final stampsRequired = ref.watch(
+      merchantNotifierProvider.select((s) => s.valueOrNull?.stampsRequired ?? 10),
+    );
     final t = AppLocalizations.of(context)!;
     final restaurant = ref.watch(merchantAuthProvider.select((s) => s.restaurant));
     final displayTiers = _getDisplayTiers(restaurant);

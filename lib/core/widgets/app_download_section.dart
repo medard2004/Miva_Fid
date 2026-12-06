@@ -260,7 +260,9 @@ class AppDownloadSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb && PwaInstallService.isInstalled() && !showBoth) {
+    // Sur le Web, aucune Card/bannière/modal d'installation PWA personnalisée :
+    // seul le mécanisme natif du navigateur est utilisé.
+    if (kIsWeb) {
       return const SizedBox.shrink();
     }
 

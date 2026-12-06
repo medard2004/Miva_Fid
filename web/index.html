@@ -45,29 +45,16 @@
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js" crossorigin="anonymous"></script>
   
   <script>
-    // Capture l'invite d'installation PWA pour pouvoir la déclencher depuis l'app Flutter
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      window.deferredPWAInstallPrompt = e;
-      window.dispatchEvent(new CustomEvent('pwa-install-ready'));
-    });
+    // Laisse le navigateur afficher son interface d'installation native
+    // (aucun e.preventDefault() sur beforeinstallprompt ni UI personnalisée).
     window.addEventListener('appinstalled', () => {
-      window.deferredPWAInstallPrompt = null;
       console.log('PWA Miva Fid installée avec succès !');
     });
 
-    window.promptPWAInstall = async function() {
-      if (window.deferredPWAInstallPrompt) {
-        window.deferredPWAInstallPrompt.prompt();
-        const { outcome } = await window.deferredPWAInstallPrompt.userChoice;
-        window.deferredPWAInstallPrompt = null;
-        return outcome === 'accepted';
-      }
-      return false;
-    };
-
     window.isPWAInstalled = function() {
-      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      return window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        window.navigator.standalone === true;
     };
 
     // Enregistrement explicite du Service Worker PWA (FCM Push + Cache Offline complet)
