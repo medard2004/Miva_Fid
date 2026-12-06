@@ -20,8 +20,11 @@ class ApiConstants {
     defaultValue: 'https://distract-buffalo-mockup.ngrok-free.dev/api',
   );
 
-  static const int connectTimeout = 15000; // 15 secondes
-  static const int receiveTimeout = 25000; // 25 secondes
+  // Sur Flutter Web (dio_web_adapter), connectTimeout englobe le preflight CORS
+  // (OPTIONS), la connexion et l'attente des premiers en-têtes serveur (TTFB).
+  // 30 s évite les faux timeouts sur réseau mobile ou réveil à froid Railway.
+  static const int connectTimeout = 30000; // 30 secondes
+  static const int receiveTimeout = 30000; // 30 secondes
 
   /// Origine de l'API sans le suffixe `/api` (ex: `https://example.ngrok-free.dev`).
   static String get apiOrigin {
