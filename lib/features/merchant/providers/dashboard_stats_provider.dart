@@ -120,7 +120,7 @@ class DashboardStatsNotifier extends _$DashboardStatsNotifier {
     final gen = ++_generation;
     final data = await ref.read(merchantDashboardServiceProvider).stats();
     await ref.read(offlineCacheServiceProvider).saveMerchantStats(data);
-    if (gen == _generation) {
+    if (!_disposed && gen == _generation) {
       state = AsyncData(_parse(data));
     }
   }

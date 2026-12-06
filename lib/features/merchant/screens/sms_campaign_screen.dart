@@ -19,6 +19,7 @@ import '../../client/providers/settings_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../providers/sms_provider.dart';
+import 'merchant_shell.dart';
 
 /// Libellé affiché pour un `recipient_type` de campagne — partagé entre la
 /// liste ([SmsCampaignScreen]) et le détail (`SmsCampaignDetailScreen`) pour
@@ -78,6 +79,12 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(merchantTabIndexProvider, (previous, next) {
+      if (next == 3 && previous != 3 && ref.read(smsNotifierProvider).hasError) {
+        ref.invalidate(smsNotifierProvider);
+      }
+    });
+
     final restaurant = ref.watch(merchantAuthProvider).restaurant;
     final isFcmSuspended = restaurant?.isFcmSuspended ?? false;
     final fcmSuspensionReason = restaurant?.fcmSuspensionReason;

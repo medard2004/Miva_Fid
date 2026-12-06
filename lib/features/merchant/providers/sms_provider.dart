@@ -63,10 +63,21 @@ class SmsNotifier extends _$SmsNotifier {
 
   Future<void> refresh() async {
     final gen = ++_generation;
-    final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-    await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
-    if (!_disposed && gen == _generation) {
-      state = AsyncData(rows.map(CampaignModel.fromJson).toList());
+    final hadValue = state.hasValue;
+    if (!hadValue) {
+      state = const AsyncLoading();
+    }
+    try {
+      final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
+      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+      if (!_disposed && gen == _generation) {
+        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
+      }
+    } catch (e, st) {
+      if (!hadValue && !_disposed && gen == _generation) {
+        state = AsyncError(e, st);
+      }
+      rethrow;
     }
   }
 
