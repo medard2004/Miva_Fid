@@ -13,14 +13,23 @@ import 'merchant_auth_provider.dart';
 part 'notifications_provider.g.dart';
 
 /// Centre de notifications marchand (`/merchant/notifications`).
+///
+/// Cache-First + `@riverpod` autoDispose : affiche immédiatement le cache
+/// local et rafraîchit en arrière-plan pour éviter toute attente bloquante.
 @riverpod
 class MerchantNotificationsNotifier extends _$MerchantNotificationsNotifier {
+  int _generation = 0;
+  bool _disposed = false;
+
   @override
   Future<List<AppNotification>> build() async {
-    final restaurant = ref.watch(
-      merchantAuthProvider.select((s) => s.restaurant),
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+
+    final restaurantId = ref.watch(
+      merchantAuthProvider.select((s) => s.restaurant?.id),
     );
-    if (restaurant == null) return [];
+    if (restaurantId == null) return [];
 
     // Recharge la liste dès qu'une notification est créée côté serveur
     // (`NotificationCreated`, canal `merchant.{id}`) — la cloche/l'inbox
@@ -37,33 +46,51 @@ class MerchantNotificationsNotifier extends _$MerchantNotificationsNotifier {
           debugPrint('[MerchantNotificationsNotifier] Erreur insertion optimiste: $e');
         }
       }
-      ref.invalidateSelf();
+      unawaited(_refreshInBackground(++_generation));
     });
     ref.onDispose(sub.cancel);
 
     // Rattrapage des notifications manquées lors d'une reconnexion réseau
     final reconnectSub = RealtimeService.instance.onReconnected.listen((_) {
-      ref.invalidateSelf();
+      unawaited(_refreshInBackground(++_generation));
     });
     ref.onDispose(reconnectSub.cancel);
 
     ref.listen<ConnectivityStatus>(connectivityStatusProvider, (previous, next) {
       if (previous == ConnectivityStatus.offline && next == ConnectivityStatus.online) {
-        ref.invalidateSelf();
+        unawaited(_refreshInBackground(++_generation));
       }
     });
 
+    final gen = ++_generation;
     final cache = ref.watch(offlineCacheServiceProvider);
+    final cached = await cache.getMerchantNotifications();
+    if (cached != null) {
+      try {
+        final list = cached.map(AppNotification.fromApi).toList();
+        unawaited(_refreshInBackground(gen));
+        return list;
+      } catch (e) {
+        debugPrint('[notifications_provider] Cache notifications invalide, repli réseau: $e');
+      }
+    }
+
+    final items = await ref.read(merchantNotificationRepositoryProvider).list();
+    await cache.saveMerchantNotifications(items.map((n) => n.toJson()).toList());
+    return items;
+  }
+
+  Future<void> _refreshInBackground(int gen) async {
     try {
       final items = await ref.read(merchantNotificationRepositoryProvider).list();
-      await cache.saveMerchantNotifications(items.map((n) => n.toJson()).toList());
-      return items;
-    } catch (e) {
-      final cached = await cache.getMerchantNotifications();
-      if (cached != null) {
-        return cached.map(AppNotification.fromApi).toList();
+      await ref
+          .read(offlineCacheServiceProvider)
+          .saveMerchantNotifications(items.map((n) => n.toJson()).toList());
+      if (!_disposed && gen == _generation) {
+        state = AsyncData(items);
       }
-      rethrow;
+    } catch (e) {
+      debugPrint('[notifications_provider] Refresh background ignoré: $e');
     }
   }
 

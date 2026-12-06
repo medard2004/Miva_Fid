@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/providers/api_providers.dart';
@@ -13,35 +14,72 @@ part 'sms_provider.g.dart';
 
 /// Campagnes du commerce (`/merchant/campaigns`).
 ///
-/// Aligné sur `main1` : `@riverpod` autoDispose, réseau d'abord avec repli sur
-/// le cache local en cas d'erreur, afin d'éviter qu'un état `AsyncError` ne
-/// reste figé en mémoire.
+/// Cache-First + `@riverpod` autoDispose : affiche immédiatement les données
+/// en cache (évite 15-30 s d'attente réseau) et rafraîchit en arrière-plan,
+/// tout en se réinitialisant proprement si l'écran est détruit.
 @riverpod
 class SmsNotifier extends _$SmsNotifier {
+  int _generation = 0;
+  bool _disposed = false;
+
   @override
   Future<List<CampaignModel>> build() async {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+
     final restaurantId = ref.watch(
       merchantAuthProvider.select((s) => s.restaurant?.id),
     );
     if (restaurantId == null) return [];
 
+    final gen = ++_generation;
     final cache = ref.watch(offlineCacheServiceProvider);
+    final cached = await cache.getMerchantCampaigns();
+    if (cached != null) {
+      try {
+        final list = cached.map(CampaignModel.fromJson).toList();
+        unawaited(_refreshInBackground(gen));
+        return list;
+      } catch (e) {
+        debugPrint('[sms_provider] Cache campagnes invalide, repli réseau: $e');
+      }
+    }
+
+    final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
+    await cache.saveMerchantCampaigns(rows);
+    return rows.map(CampaignModel.fromJson).toList();
+  }
+
+  Future<void> _refreshInBackground(int gen) async {
     try {
       final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-      await cache.saveMerchantCampaigns(rows);
-      return rows.map(CampaignModel.fromJson).toList();
-    } catch (e) {
-      final cached = await cache.getMerchantCampaigns();
-      if (cached != null) {
-        return cached.map(CampaignModel.fromJson).toList();
+      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+      if (!_disposed && gen == _generation) {
+        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
       }
-      rethrow;
+    } catch (e) {
+      debugPrint('[sms_provider] Refresh background campagnes ignoré: $e');
     }
   }
 
   Future<void> refresh() async {
-    ref.invalidateSelf();
-    await future;
+    final gen = ++_generation;
+    final hadValue = state.hasValue;
+    if (!hadValue) {
+      state = const AsyncLoading();
+    }
+    try {
+      final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
+      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
+      if (!_disposed && gen == _generation) {
+        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
+      }
+    } catch (e, st) {
+      if (!hadValue && !_disposed && gen == _generation) {
+        state = AsyncError(e, st);
+      }
+      rethrow;
+    }
   }
 
 
