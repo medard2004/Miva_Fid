@@ -31,7 +31,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   bool _loading = false;
-  bool _sent = false;
 
   @override
   void initState() {
@@ -61,23 +60,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
       if (!mounted) return;
 
-      if (ok) {
-        setState(() => _sent = true);
-      } else {
-        final error = ref.read(merchantAuthProvider).lastError;
-        // Compte inexistant (422) : on affiche quand même le succès pour ne
-        // pas laisser deviner quels emails ont un compte. Une vraie panne
-        // (réseau, serveur, échec SMTP) doit en revanche être signalée.
-        if (error is ValidationException && error.statusCode != 429) {
-          setState(() => _sent = true);
-        } else {
-          AppNotificationService.showError(ErrorTranslator.translate(
-                error,
-                context: ErrorContext.merchantForgotPassword,
-              ).displayMessage ??
-              ErrorMessages.forgotSendFailed);
-        }
+      final error = ok ? null : ref.read(merchantAuthProvider).lastError;
+      if (ok || (error is ValidationException && error.statusCode != 429)) {
+        AppNotificationService.showSuccess('Code OTP envoyé par e-mail !');
+        context.pushReplacement(
+          '/auth/merchant/verify-otp',
+          extra: {'identifier': _identifier},
+        );
+        return;
       }
+
+      AppNotificationService.showError(ErrorTranslator.translate(
+            error,
+            context: ErrorContext.merchantForgotPassword,
+          ).displayMessage ??
+          ErrorMessages.forgotSendFailed);
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -129,7 +126,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   horizontal: Sp.md,
                   vertical: Sp.sm,
                 ),
-                child: _sent ? _buildSuccess() : _buildForm(),
+                child: _buildForm(),
               ),
             ),
           ],
@@ -200,7 +197,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
           // Send button
           AppButton.merchant(
-            'Envoyer le lien',
+            'Envoyer le code',
             icon: LucideIcons.send,
             loading: _loading,
             onPressed: _sendResetLink,
@@ -243,185 +240,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ).animate(delay: 200.ms).fadeIn(duration: 350.ms),
         ],
       ),
-    );
-  }
-
-  // ── Success View ───────────────────────────────────────────────────────────
-  Widget _buildSuccess() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        const SizedBox(height: Sp.xl),
-
-        // Check icon
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: AppColors.successTint,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            LucideIcons.mailCheck,
-            color: AppColors.success,
-            size: 40,
-          ),
-        )
-            .animate()
-            .scale(begin: const Offset(0.5, 0.5), duration: 500.ms, curve: Curves.elasticOut)
-            .fadeIn(duration: 300.ms),
-
-        const SizedBox(height: Sp.xl),
-
-        Text(
-          'Code envoyé !',
-          style: AppTextStyles.h1().copyWith(
-            fontWeight: FontWeight.w900,
-            fontSize: 26,
-          ),
-          textAlign: TextAlign.center,
-        ).animate(delay: 200.ms).fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0),
-
-        const SizedBox(height: Sp.sm),
-
-        Text(
-          'Un code de réinitialisation a été envoyé à :',
-          style: AppTextStyles.bodyMd().copyWith(
-            color: AppColors.textSecondary,
-          ),
-          textAlign: TextAlign.center,
-        ).animate(delay: 250.ms).fadeIn(duration: 400.ms),
-
-        const SizedBox(height: Sp.xs),
-
-        Text(
-          _identifier,
-          style: AppTextStyles.bodyMd().copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-          textAlign: TextAlign.center,
-        ).animate(delay: 300.ms).fadeIn(duration: 400.ms),
-
-        const SizedBox(height: Sp.xl),
-
-        // Instructions card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(Sp.md),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.textPrimary.withValues(alpha: 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              _buildStep(
-                icon: LucideIcons.mail,
-                title: 'Ouvrez votre boîte mail',
-                subtitle: 'Cherchez un email de Miva-Fid',
-              ),
-              const Divider(height: Sp.lg),
-              _buildStep(
-                icon: LucideIcons.keyRound,
-                title: 'Entrez le code reçu',
-                subtitle: 'Valable 10 minutes',
-              ),
-              const Divider(height: Sp.lg),
-              _buildStep(
-                icon: LucideIcons.lock,
-                title: 'Créez un nouveau mot de passe',
-                subtitle: 'Au moins 8 caractères',
-              ),
-            ],
-          ),
-        ).animate(delay: 350.ms).fadeIn(duration: 400.ms).slideY(begin: 0.08, end: 0),
-
-        const SizedBox(height: Sp.xl),
-
-        AppButton.merchant(
-          'Entrer le code',
-          icon: LucideIcons.arrowRight,
-          onPressed: () => context.push(
-            '/auth/merchant/verify-otp',
-            extra: {'identifier': _identifier},
-          ),
-        ).animate(delay: 400.ms).fadeIn(duration: 400.ms),
-
-        const SizedBox(height: Sp.md),
-
-        TextButton(
-          onPressed: _sendResetLink,
-          child: Text(
-            'Renvoyer le code',
-            style: AppTextStyles.bodyMd().copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ).animate(delay: 450.ms).fadeIn(duration: 400.ms),
-
-        const SizedBox(height: Sp.sm),
-
-        TextButton(
-          onPressed: () => context.go('/auth/merchant/auth'),
-          child: Text(
-            'Retour à la connexion',
-            style: AppTextStyles.bodyMd().copyWith(
-              color: AppColors.merchant,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ).animate(delay: 500.ms).fadeIn(duration: 400.ms),
-      ],
-    );
-  }
-
-  Widget _buildStep({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.merchantTint,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: AppColors.merchant, size: 20),
-        ),
-        const SizedBox(width: Sp.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTextStyles.bodyMd().copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: AppTextStyles.caption().copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

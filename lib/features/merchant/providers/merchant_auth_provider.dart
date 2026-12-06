@@ -279,7 +279,11 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
       String identifier, String resetToken, String password) async {
     state = state.copyWith(clearError: true);
     try {
-      await _authRepository.resetPassword(identifier, resetToken, password);
+      final account = await _authRepository.resetPassword(
+          identifier, resetToken, password);
+      if (account != null) {
+        state = MerchantAuthState(isAuthenticated: true, restaurant: account);
+      }
       return true;
     } catch (e) {
       state = state.copyWith(lastError: e);

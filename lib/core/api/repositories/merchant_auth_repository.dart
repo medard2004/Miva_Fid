@@ -249,10 +249,18 @@ class MerchantAuthRepository {
     return response['reset_token'] as String;
   }
 
-  Future<String> resetPassword(
+  Future<RestaurantAccount?> resetPassword(
       String identifier, String resetToken, String password) async {
     final response =
         await _authService.resetPassword(identifier, resetToken, password);
-    return response['message'] ?? 'Mot de passe réinitialisé';
+    final token = response['token'] as String?;
+    final restaurantRaw = response['restaurant'];
+    if (token != null && token.isNotEmpty && restaurantRaw is Map) {
+      final restaurantData = Map<String, dynamic>.from(restaurantRaw);
+      await _tokenStorage.saveToken(token);
+      await _cache?.saveMerchantAccount(restaurantData);
+      return RestaurantAccount.fromJson(restaurantData);
+    }
+    return null;
   }
 }

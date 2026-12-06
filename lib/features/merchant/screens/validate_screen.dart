@@ -673,16 +673,17 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
                               ],
                             ),
                           ),
-                        PopupMenuItem<String>(
-                          value: 'change-password',
-                          child: Row(
-                            children: [
-                              Icon(LucideIcons.keyRound, size: 16, color: AppColors.textSecondary),
-                              const SizedBox(width: 8),
-                              const Text('Changer mon mot de passe'),
-                            ],
+                        if (!(restaurant?.isOAuthUser ?? false))
+                          PopupMenuItem<String>(
+                            value: 'change-password',
+                            child: Row(
+                              children: [
+                                Icon(LucideIcons.keyRound, size: 16, color: AppColors.textSecondary),
+                                const SizedBox(width: 8),
+                                const Text('Changer mon mot de passe'),
+                              ],
+                            ),
                           ),
-                        ),
                         const PopupMenuItem<String>(
                           value: 'sign-out',
                           child: Row(

@@ -407,11 +407,13 @@ class MoreScreen extends ConsumerWidget {
                   tag: teamAsync.value?.length.toString(),
                   onTap: () => context.push('/merchant/more/team'),
                 ),
-                _buildMenuItem(
-                  icon: LucideIcons.lock,
-                  label: 'Changer le mot de passe',
-                  onTap: () => context.push('/merchant/more/change-password'),
-                ),
+                if (!ref.watch(merchantAuthProvider
+                    .select((s) => s.restaurant?.isOAuthUser ?? false)))
+                  _buildMenuItem(
+                    icon: LucideIcons.lock,
+                    label: 'Changer le mot de passe',
+                    onTap: () => context.push('/merchant/more/change-password'),
+                  ),
               ]),
               const SizedBox(height: 20),
 

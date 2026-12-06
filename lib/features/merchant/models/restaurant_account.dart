@@ -7,6 +7,9 @@ class RestaurantAccount {
   final String? category;
   final String email;
   final String? phone;
+  final String? oauthProvider;
+
+  bool get isOAuthUser => oauthProvider != null && oauthProvider!.isNotEmpty;
   final String? address;
   final String? city;
   final String? country;
@@ -97,6 +100,7 @@ class RestaurantAccount {
     this.category,
     required this.email,
     this.phone,
+    this.oauthProvider,
     this.address,
     this.city,
     this.country,
@@ -152,6 +156,7 @@ class RestaurantAccount {
       category: json['category'] as String?,
       email: json['email']?.toString() ?? '',
       phone: json['phone'] as String?,
+      oauthProvider: json['oauth_provider'] as String?,
       address: json['address'] as String?,
       city: json['city'] as String?,
       country: json['country'] as String?,
@@ -194,6 +199,7 @@ class RestaurantAccount {
         'category': category,
         'email': email,
         'phone': phone,
+        'oauth_provider': oauthProvider,
         'address': address,
         'city': city,
         'country': country,
