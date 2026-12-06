@@ -17,6 +17,7 @@ import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../providers/validate_provider.dart';
 import '../widgets/client_card_sheet.dart';
+import '../widgets/merchant_notification_bell_button.dart';
 import '../widgets/reward_redeem_sheet.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../../core/constants/reward_qr.dart';
@@ -620,41 +621,7 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
                   // 2. Notifications if Admin
                   if (isAdmin) ...[
                     const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () => context.push('/merchant/more/notifications'),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Icon(
-                              LucideIcons.bell,
-                              size: 17,
-                              color: AppColors.textPrimary,
-                            ),
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.warning,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    const MerchantNotificationBellButton(size: 36),
                   ],
 
                   // 3. User menu if Operator

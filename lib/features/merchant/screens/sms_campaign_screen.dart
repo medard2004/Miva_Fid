@@ -19,6 +19,7 @@ import '../../client/providers/settings_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
 import '../providers/sms_provider.dart';
+import '../widgets/merchant_notification_bell_button.dart';
 import 'merchant_shell.dart';
 
 /// Libellé affiché pour un `recipient_type` de campagne — partagé entre la
@@ -56,11 +57,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
     super.initState();
     _campaignSub = RealtimeService.instance.onCampaignUpdated.listen((_) {
       if (mounted) {
-        unawaited(
-          ref.read(smsNotifierProvider.notifier).refresh().catchError((Object e) {
-            debugPrint('[sms_campaign_screen] Refresh realtime ignoré: $e');
-          }),
-        );
+        ref.invalidate(smsNotifierProvider);
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -158,41 +155,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => context.push('/merchant/more/notifications'),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Icon(
-                            LucideIcons.bell,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF59E0B),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const MerchantNotificationBellButton(size: 36),
                 ],
               ),
             ),
@@ -203,7 +166,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   if (_showArchived) {
                     return ref.refresh(archivedCampaignsProvider.future);
                   }
-                  return ref.read(smsNotifierProvider.notifier).refresh();
+                  return ref.refresh(smsNotifierProvider.future);
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),

@@ -196,7 +196,7 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
                             index: 3,
                             icon: Icons.notifications_none_rounded,
                             activeIcon: Icons.notifications_rounded,
-                            label: 'Message',
+                            label: t.merchantNavSms,
                             currentIndex: currentIndex,
                             ref: ref,
                           ),

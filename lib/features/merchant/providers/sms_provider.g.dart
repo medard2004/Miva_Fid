@@ -35,7 +35,7 @@ String _$smsNotifierHash() => r'0580415431012516feeddd2a4b65e12ea47d13e7';
 /// Copied from [SmsNotifier].
 @ProviderFor(SmsNotifier)
 final smsNotifierProvider =
-    AsyncNotifierProvider<SmsNotifier, List<CampaignModel>>.internal(
+    AutoDisposeAsyncNotifierProvider<SmsNotifier, List<CampaignModel>>.internal(
   SmsNotifier.new,
   name: r'smsNotifierProvider',
   debugGetCreateSourceHash:
@@ -44,6 +44,6 @@ final smsNotifierProvider =
   allTransitiveDependencies: null,
 );
 
-typedef _$SmsNotifier = AsyncNotifier<List<CampaignModel>>;
+typedef _$SmsNotifier = AutoDisposeAsyncNotifier<List<CampaignModel>>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

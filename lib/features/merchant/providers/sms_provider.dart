@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/providers/api_providers.dart';
@@ -14,71 +13,35 @@ part 'sms_provider.g.dart';
 
 /// Campagnes du commerce (`/merchant/campaigns`).
 ///
-/// Approche Cache-First + KeepAlive : affiche immédiatement le cache local et
-/// rafraîchit en arrière-plan pour éviter tout spinner lors des retours d'écran.
-@Riverpod(keepAlive: true)
+/// Aligné sur `main1` : `@riverpod` autoDispose, réseau d'abord avec repli sur
+/// le cache local en cas d'erreur, afin d'éviter qu'un état `AsyncError` ne
+/// reste figé en mémoire.
+@riverpod
 class SmsNotifier extends _$SmsNotifier {
-  int _generation = 0;
-  bool _disposed = false;
-
   @override
   Future<List<CampaignModel>> build() async {
-    _disposed = false;
-    ref.onDispose(() => _disposed = true);
-
     final restaurantId = ref.watch(
       merchantAuthProvider.select((s) => s.restaurant?.id),
     );
     if (restaurantId == null) return [];
 
-    final gen = ++_generation;
-    final cache = ref.read(offlineCacheServiceProvider);
-    final cached = await cache.getMerchantCampaigns();
-    if (cached != null) {
-      try {
-        final list = cached.map(CampaignModel.fromJson).toList();
-        unawaited(_refreshInBackground(gen));
-        return list;
-      } catch (e) {
-        debugPrint('[sms_provider] Cache campagnes invalide, repli réseau: $e');
-      }
-    }
-
-    final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-    await cache.saveMerchantCampaigns(rows);
-    return rows.map(CampaignModel.fromJson).toList();
-  }
-
-  Future<void> _refreshInBackground(int gen) async {
+    final cache = ref.watch(offlineCacheServiceProvider);
     try {
       final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
-      if (!_disposed && gen == _generation) {
-        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
-      }
+      await cache.saveMerchantCampaigns(rows);
+      return rows.map(CampaignModel.fromJson).toList();
     } catch (e) {
-      debugPrint('[sms_provider] Refresh background campagnes ignoré: $e');
+      final cached = await cache.getMerchantCampaigns();
+      if (cached != null) {
+        return cached.map(CampaignModel.fromJson).toList();
+      }
+      rethrow;
     }
   }
 
   Future<void> refresh() async {
-    final gen = ++_generation;
-    final hadValue = state.hasValue;
-    if (!hadValue) {
-      state = const AsyncLoading();
-    }
-    try {
-      final rows = await ref.read(merchantDashboardServiceProvider).campaigns();
-      await ref.read(offlineCacheServiceProvider).saveMerchantCampaigns(rows);
-      if (!_disposed && gen == _generation) {
-        state = AsyncData(rows.map(CampaignModel.fromJson).toList());
-      }
-    } catch (e, st) {
-      if (!hadValue && !_disposed && gen == _generation) {
-        state = AsyncError(e, st);
-      }
-      rethrow;
-    }
+    ref.invalidateSelf();
+    await future;
   }
 
 
@@ -127,7 +90,7 @@ class SmsNotifier extends _$SmsNotifier {
     // L'envoi débite le crédit SMS : rafraîchissement en arrière-plan pour ne
     // pas bloquer la redirection vers la liste des campagnes.
     unawaited(ref.read(merchantNotifierProvider.notifier).refresh());
-    unawaited(_refreshInBackground(++_generation));
+    ref.invalidateSelf();
   }
 
   Future<void> saveDraft({
@@ -157,7 +120,7 @@ class SmsNotifier extends _$SmsNotifier {
           scheduledAt: scheduledAt,
           draftStep: draftStep,
         );
-    unawaited(_refreshInBackground(++_generation));
+    ref.invalidateSelf();
   }
 
   /// Édite une campagne encore programmée ou en brouillon (message/destinataires/date).
@@ -183,7 +146,7 @@ class SmsNotifier extends _$SmsNotifier {
           clientIds: clientIds,
           scheduledAt: scheduledAt,
         );
-    unawaited(_refreshInBackground(++_generation));
+    ref.invalidateSelf();
   }
 
   /// Renvoie une notification/campagne ('all' ou 'failed_only').
@@ -195,7 +158,7 @@ class SmsNotifier extends _$SmsNotifier {
         .read(merchantDashboardServiceProvider)
         .resendCampaign(campaignId, mode: mode);
     unawaited(ref.read(merchantNotifierProvider.notifier).refresh());
-    unawaited(_refreshInBackground(++_generation));
+    ref.invalidateSelf();
     return result;
   }
 
@@ -205,7 +168,7 @@ class SmsNotifier extends _$SmsNotifier {
   Future<void> archive(String campaignId) async {
     final previous = state;
     state = AsyncData([
-      for (final c in state.value ?? const [])
+      for (final c in state.valueOrNull ?? const [])
         if (c.id != campaignId) c,
     ]);
     try {
@@ -220,7 +183,7 @@ class SmsNotifier extends _$SmsNotifier {
   Future<void> deleteCampaign(String campaignId) async {
     final previous = state;
     state = AsyncData([
-      for (final c in state.value ?? const [])
+      for (final c in state.valueOrNull ?? const [])
         if (c.id != campaignId) c,
     ]);
     try {
