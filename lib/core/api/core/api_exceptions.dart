@@ -10,7 +10,9 @@ class ApiException implements Exception {
 }
 
 class NetworkException extends ApiException {
-  NetworkException(super.message, {super.code});
+  final bool isTimeout;
+
+  NetworkException(super.message, {super.code, this.isTimeout = false});
 }
 
 class UnauthorizedException extends ApiException {

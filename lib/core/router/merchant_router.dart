@@ -100,6 +100,12 @@ const _merchantPublicRoutes = {
   '/merchant/legal/privacy',
 };
 
+const _merchantPasswordResetRoutes = {
+  '/auth/forgot-password',
+  '/auth/merchant/verify-otp',
+  '/auth/merchant/reset-password',
+};
+
 const _merchantPreAuthSteps = {
   '/auth/merchant/step1',
   '/auth/merchant/step2',
@@ -169,6 +175,11 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // 3. Marchand connecté accédant aux routes d'authentification publique
       if (_merchantPublicRoutes.contains(location)) {
+        // La réinitialisation de mot de passe par OTP est légitime même en
+        // session (ex. depuis Paramètres -> Changer mot de passe -> Oublié).
+        if (_merchantPasswordResetRoutes.contains(location)) {
+          return null;
+        }
         // Laisser MerchantAuthScreen terminer commitPreAuthData() avant de rediriger.
         if (location == '/auth/merchant/auth' &&
             ref.read(onboardingNotifierProvider).isLoading) {

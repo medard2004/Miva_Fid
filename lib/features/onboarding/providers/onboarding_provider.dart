@@ -356,6 +356,15 @@ class OnboardingNotifier extends _$OnboardingNotifier {
 
   @override
   OnboardingState build() {
+    ref.listen<MerchantAuthState>(merchantAuthProvider, (previous, next) {
+      final wasAuth = previous?.isAuthenticated ?? false;
+      final prevId = previous?.restaurant?.id;
+      final nextId = next.restaurant?.id;
+      if ((wasAuth && !next.isAuthenticated) ||
+          (prevId != null && nextId != null && prevId != nextId)) {
+        reset();
+      }
+    });
     unawaited(_restoreDraft());
     return const OnboardingState();
   }
@@ -651,7 +660,7 @@ class OnboardingNotifier extends _$OnboardingNotifier {
       ];
     }
 
-    state = OnboardingState(
+    super.state = OnboardingState(
       phone: text(restaurant.phone),
       commerceName: text(restaurant.name),
       commerceType: text(restaurant.category),

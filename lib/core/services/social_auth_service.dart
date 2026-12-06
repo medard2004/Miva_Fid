@@ -239,11 +239,12 @@ class SocialAuthService {
       defaultTargetPlatform != TargetPlatform.iOS &&
       defaultTargetPlatform != TargetPlatform.macOS;
 
-  /// Sur Web, Firebase `signInWithPopup` peut mettre 8 à 30 s avant de lever
-  /// `popup-closed-by-user` lorsque l'utilisateur ferme la fenêtre sans
+  /// Sur Web / PWA, Firebase `signInWithPopup` peut mettre 8 à 30 s avant de
+  /// lever `popup-closed-by-user` lorsque l'utilisateur ferme la fenêtre sans
   /// choisir de compte. Dès que la fenêtre principale retrouve le focus, on
-  /// accorde un court délai (1,5 s) pour laisser un vrai login aboutir, puis on
-  /// libère l'appelant en renvoyant `null` (annulation).
+  /// accorde un délai suffisant (5 s) pour laisser l'échange `signInWithIdp`
+  /// aboutir sur mobile/PWA, et on vérifie `authStateChanges` / `currentUser`
+  /// avant de conclure à une annulation.
   static Future<String?> _awaitPopupWithFastCancel(
     Future<String?> Function() popupAction,
   ) {
@@ -251,12 +252,15 @@ class SocialAuthService {
     Timer? cancelTimer;
     VoidCallback? unwatchFocus;
     _AppResumeObserver? lifecycleObserver;
+    StreamSubscription<User?>? authSub;
 
     void cleanup() {
       cancelTimer?.cancel();
       cancelTimer = null;
       unwatchFocus?.call();
       unwatchFocus = null;
+      authSub?.cancel();
+      authSub = null;
       if (lifecycleObserver != null) {
         WidgetsBinding.instance.removeObserver(lifecycleObserver!);
         lifecycleObserver = null;
@@ -266,10 +270,40 @@ class SocialAuthService {
     void scheduleCancelCheck() {
       if (completer.isCompleted) return;
       cancelTimer?.cancel();
-      cancelTimer = Timer(const Duration(milliseconds: 1500), () {
+      cancelTimer = Timer(const Duration(seconds: 5), () async {
+        if (completer.isCompleted) return;
+        // Si Firebase a déjà authentifié l'utilisateur entre-temps, on récupère
+        // son jeton au lieu d'annuler faussement la connexion sur PWA.
+        final currentUser =
+            Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
+        if (currentUser != null) {
+          try {
+            final token = await currentUser.getIdToken(false);
+            if (!completer.isCompleted && token != null && token.isNotEmpty) {
+              cleanup();
+              completer.complete(token);
+              return;
+            }
+          } catch (_) {}
+        }
         if (!completer.isCompleted) {
           cleanup();
           completer.complete(null);
+        }
+      });
+    }
+
+    if (Firebase.apps.isNotEmpty) {
+      var initialEmission = true;
+      authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (initialEmission) {
+          initialEmission = false;
+          return;
+        }
+        if (user != null && !completer.isCompleted) {
+          // Un utilisateur vient d'être authentifié : on annule le timer
+          // d'annulation pour laisser `popupAction` finaliser proprement.
+          cancelTimer?.cancel();
         }
       });
     }

@@ -32,7 +32,14 @@ class MerchantAuthService {
       );
     }
 
-    throw NetworkException(e.message ?? 'network error');
+    final isTimeout = e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout;
+
+    throw NetworkException(
+      e.message ?? 'network error',
+      isTimeout: isTimeout,
+    );
   }
 
   String? _backendMessage(dynamic data) {

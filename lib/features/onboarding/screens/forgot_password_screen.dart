@@ -51,33 +51,38 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   String get _identifier => _emailCtrl.text.trim().toLowerCase();
 
   Future<void> _sendResetLink() async {
+    if (_loading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _loading = true);
-    final ok = await ref
-        .read(merchantAuthProvider.notifier)
-        .forgotPassword(_identifier);
+    try {
+      final ok = await ref
+          .read(merchantAuthProvider.notifier)
+          .forgotPassword(_identifier);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (ok) {
-      setState(() => _sent = true);
-    } else {
-      final error = ref.read(merchantAuthProvider).lastError;
-      // Compte inexistant (422) : on affiche quand même le succès pour ne
-      // pas laisser deviner quels emails ont un compte. Une vraie panne
-      // (réseau, serveur) doit en revanche être signalée — sinon l'email
-      // n'est jamais parti et l'utilisateur croit avoir reçu un code.
-      if (error is ValidationException) {
+      if (ok) {
         setState(() => _sent = true);
       } else {
-        AppNotificationService.showError(ErrorTranslator.translate(
-              error,
-              context: ErrorContext.merchantForgotPassword,
-            ).displayMessage ??
-            ErrorMessages.forgotSendFailed);
+        final error = ref.read(merchantAuthProvider).lastError;
+        // Compte inexistant (422) : on affiche quand même le succès pour ne
+        // pas laisser deviner quels emails ont un compte. Une vraie panne
+        // (réseau, serveur, échec SMTP) doit en revanche être signalée.
+        if (error is ValidationException && error.statusCode != 429) {
+          setState(() => _sent = true);
+        } else {
+          AppNotificationService.showError(ErrorTranslator.translate(
+                error,
+                context: ErrorContext.merchantForgotPassword,
+              ).displayMessage ??
+              ErrorMessages.forgotSendFailed);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
       }
     }
-    setState(() => _loading = false);
   }
 
   @override

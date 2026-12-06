@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:miva_fid/core/api/providers/api_providers.dart';
 import 'package:miva_fid/core/services/notification_service.dart';
+import 'package:miva_fid/core/services/web_push_interop_types.dart';
 import 'package:miva_fid/features/merchant/providers/merchant_auth_provider.dart';
 
 import 'app_providers.dart';
@@ -50,6 +51,14 @@ class DeviceTokenNotifier extends WidgetsBindingObserver {
   /// Évite les ré-enregistrements trop fréquents (debounce 60s).
   DateTime? _lastRegistrationAt;
   static const _minRegistrationInterval = Duration(seconds: 60);
+  static const _tokenCacheTtl = Duration(minutes: 10);
+
+  String? _lastClientToken;
+  DateTime? _lastClientTokenAt;
+  String? _lastMerchantToken;
+  DateTime? _lastMerchantTokenAt;
+  Future<bool>? _clientInFlight;
+  Future<bool>? _merchantInFlight;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -137,14 +146,59 @@ class DeviceTokenNotifier extends WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _registerCurrentToken({required bool forMerchant}) async {
-    try {
-      final token = await NotificationService().getToken();
-      if (token != null && token.isNotEmpty) {
-        return await _register(token, forMerchant: forMerchant);
+  Future<bool> _registerCurrentToken({required bool forMerchant}) {
+    if (forMerchant && _merchantInFlight != null) return _merchantInFlight!;
+    if (!forMerchant && _clientInFlight != null) return _clientInFlight!;
+
+    final future = _doRegisterCurrentToken(forMerchant: forMerchant);
+    if (forMerchant) {
+      _merchantInFlight = future;
+    } else {
+      _clientInFlight = future;
+    }
+    return future.whenComplete(() {
+      if (forMerchant) {
+        _merchantInFlight = null;
+      } else {
+        _clientInFlight = null;
       }
-      debugPrint('[device_token_provider] Aucun token FCM obtenu (vapidKey ou permission manquante)');
-      return false;
+    });
+  }
+
+  Future<bool> _doRegisterCurrentToken({required bool forMerchant}) async {
+    try {
+      if (kIsWeb) {
+        final perm = await NotificationService().getWebPermissionState();
+        if (perm != WebPushPermissionState.granted) {
+          return false;
+        }
+      }
+      final token = await NotificationService().getToken();
+      if (token == null || token.isEmpty) {
+        debugPrint('[device_token_provider] Aucun token FCM obtenu (vapidKey ou permission manquante)');
+        return false;
+      }
+
+      final now = DateTime.now();
+      final lastToken = forMerchant ? _lastMerchantToken : _lastClientToken;
+      final lastAt = forMerchant ? _lastMerchantTokenAt : _lastClientTokenAt;
+      if (lastToken == token &&
+          lastAt != null &&
+          now.difference(lastAt) < _tokenCacheTtl) {
+        return true;
+      }
+
+      final ok = await _register(token, forMerchant: forMerchant);
+      if (ok) {
+        if (forMerchant) {
+          _lastMerchantToken = token;
+          _lastMerchantTokenAt = now;
+        } else {
+          _lastClientToken = token;
+          _lastClientTokenAt = now;
+        }
+      }
+      return ok;
     } catch (e) {
       debugPrint('[device_token_provider] Erreur register token: $e');
       return false;

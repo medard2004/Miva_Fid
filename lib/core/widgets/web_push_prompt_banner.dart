@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,8 +44,8 @@ class _WebPushPromptBannerState extends ConsumerState<WebPushPromptBanner> {
     if (!mounted) return;
 
     if (state == WebPushPermissionState.granted) {
-      // S'assurer que le token est bien synchronisé avec le backend.
-      ref.read(deviceTokenProvider).registerCurrentToken();
+      // Synchronisation silencieuse en arrière-plan sans bloquer l'UI.
+      unawaited(ref.read(deviceTokenProvider).registerCurrentToken());
       return;
     }
 
@@ -116,24 +118,21 @@ class _WebPushPermissionDialogState
     if (!mounted) return;
 
     if (granted) {
-      bool registered = false;
-      try {
-        registered =
-            await ref.read(deviceTokenProvider).registerCurrentToken();
-      } catch (e, st) {
-        debugPrint('[web_push_prompt_banner] Erreur registerToken: $e\n$st');
-      }
-      if (!mounted) return;
+      // Fermer immédiatement la fenêtre dès que le navigateur confirme
+      // l'autorisation ; l'obtention du token VAPID et l'envoi au backend
+      // se font en arrière-plan sans bloquer l'utilisateur.
       setState(() => _busy = false);
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
+      unawaited(
+        ref.read(deviceTokenProvider).registerCurrentToken().catchError((Object e, StackTrace st) {
+          debugPrint('[web_push_prompt_banner] Erreur registerToken en arrière-plan: $e\n$st');
+          return false;
+        }),
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (registered) {
-          AppNotificationService.showSuccess('Notifications activées avec succès !');
-        } else {
-          AppNotificationService.showInfo('Notifications autorisées !');
-        }
+        AppNotificationService.showSuccess('Notifications activées avec succès !');
       });
       return;
     }

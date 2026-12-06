@@ -22,6 +22,14 @@ class ErrorTranslator {
       return AppError.general(_unauthorizedMessage(context, error.message));
     }
     if (error is NetworkException) {
+      if (error.isTimeout) {
+        return AppError.general(
+          context == ErrorContext.merchantForgotPassword ||
+                  context == ErrorContext.forgotPassword
+              ? ErrorMessages.forgotSendFailed
+              : ErrorMessages.serverUnreachable,
+        );
+      }
       return AppError.general(ErrorMessages.noInternet);
     }
     if (error is ServerException) {
@@ -304,6 +312,10 @@ class ErrorTranslator {
       return AppError.general(ErrorMessages.passwordCurrentIncorrect);
     }
     if (status >= 500) {
+      if (context == ErrorContext.merchantForgotPassword ||
+          context == ErrorContext.forgotPassword) {
+        return AppError.general(ErrorMessages.forgotSendFailed);
+      }
       return AppError.general(ErrorMessages.serverError);
     }
 

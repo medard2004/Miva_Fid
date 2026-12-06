@@ -72,6 +72,10 @@ class _MerchantResetPasswordScreenState
     setState(() => _loading = false);
 
     if (ok) {
+      if (ref.read(merchantAuthProvider).isAuthenticated) {
+        await ref.read(merchantAuthProvider.notifier).signOut();
+      }
+      if (!mounted) return;
       AppNotificationService.showSuccess(ErrorMessages.resetSuccess);
       context.go('/auth/merchant/auth');
     } else {
