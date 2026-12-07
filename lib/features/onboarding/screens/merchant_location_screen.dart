@@ -47,6 +47,14 @@ class _MerchantLocationScreenState
     _addressCtrl.text = state.address;
     _latitude = state.latitude;
     _longitude = state.longitude;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 350), () {
+        if (!mounted) return;
+        AppNotificationService.promptMerchantAppInstallIfNeeded(
+          context: context,
+        );
+      });
+    });
   }
 
   @override

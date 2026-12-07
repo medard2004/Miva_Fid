@@ -38,7 +38,7 @@ class AppDownloadSection extends StatelessWidget {
     defaultValue: '',
   );
 
-  String _urlFor(AppDownloadTarget target) {
+  static String _urlFor(AppDownloadTarget target) {
     if (target == AppDownloadTarget.client) {
       return _clientStoreUrl.isNotEmpty
           ? _clientStoreUrl
@@ -47,12 +47,18 @@ class AppDownloadSection extends StatelessWidget {
     return _merchantStoreUrl.isNotEmpty ? _merchantStoreUrl : _merchantWebUrl;
   }
 
-  Future<void> _handleDownload(
-    BuildContext context,
-    AppDownloadTarget target,
-  ) async {
+  /// Déclenche le téléchargement ou l'installation de l'application cible
+  /// (invite PWA native si disponible, sinon guide iOS/Android ou QR desktop).
+  ///
+  /// Retourne `true` si l'installation a été lancée ou si le guide/lien
+  /// d'installation a été affiché à l'utilisateur.
+  static Future<bool> triggerInstall(
+    BuildContext context, {
+    required AppDownloadTarget target,
+    AppDownloadTarget? currentAppTarget,
+  }) async {
     final targetUrl = _urlFor(target);
-    final isCurrentApp = target == primaryTarget;
+    final isCurrentApp = currentAppTarget == null || target == currentAppTarget;
 
     // 1. Sur Web : si l'utilisateur clique pour l'app en cours et que la PWA
     //    propose déjà l'invite native, on la déclenche immédiatement.
@@ -60,39 +66,41 @@ class AppDownloadSection extends StatelessWidget {
       final accepted = await PwaInstallService.promptInstall();
       if (accepted) {
         AppNotificationService.showSuccess('Installation de l\'application démarrée !');
-        return;
+        return true;
       }
+      return false;
     }
 
     // 2. Détection de la plateforme pour adapter l'expérience :
     if (kIsWeb) {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
-        if (!context.mounted) return;
+        if (!context.mounted) return false;
         _showIosGuide(context, target, targetUrl, isCurrentApp);
-        return;
+        return true;
       }
 
       if (defaultTargetPlatform == TargetPlatform.android) {
         if (!isCurrentApp || _clientStoreUrl.isNotEmpty || _merchantStoreUrl.isNotEmpty) {
           await _openExternal(targetUrl);
-          return;
+          return true;
         }
-        if (!context.mounted) return;
+        if (!context.mounted) return false;
         _showAndroidGuide(context, target, targetUrl);
-        return;
+        return true;
       }
 
       // Desktop (Windows / macOS / Linux) : afficher QR code scannable + lien
-      if (!context.mounted) return;
+      if (!context.mounted) return false;
       _showDesktopQrModal(context, target, targetUrl);
-      return;
+      return true;
     }
 
     // Sur mobile natif, ouvrir le lien store/web correspondant.
     await _openExternal(targetUrl);
+    return true;
   }
 
-  Future<void> _openExternal(String url) async {
+  static Future<void> _openExternal(String url) async {
     final uri = Uri.tryParse(url);
     if (uri != null && await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -101,7 +109,7 @@ class AppDownloadSection extends StatelessWidget {
     }
   }
 
-  void _showIosGuide(
+  static void _showIosGuide(
     BuildContext context,
     AppDownloadTarget target,
     String url,
@@ -155,7 +163,7 @@ class AppDownloadSection extends StatelessWidget {
     );
   }
 
-  void _showAndroidGuide(
+  static void _showAndroidGuide(
     BuildContext context,
     AppDownloadTarget target,
     String url,
@@ -196,7 +204,7 @@ class AppDownloadSection extends StatelessWidget {
     );
   }
 
-  void _showDesktopQrModal(
+  static void _showDesktopQrModal(
     BuildContext context,
     AppDownloadTarget target,
     String url,
@@ -301,7 +309,11 @@ class AppDownloadSection extends StatelessWidget {
                 : 'Scanner clients, campagnes push & statistiques',
             isDarkBadge: primaryTarget == AppDownloadTarget.client,
             isPrimary: true,
-            onTap: () => _handleDownload(context, primaryTarget),
+            onTap: () => triggerInstall(
+              context,
+              target: primaryTarget,
+              currentAppTarget: primaryTarget,
+            ),
           ),
           if (showBoth) ...[
             const SizedBox(height: 8),
@@ -314,7 +326,11 @@ class AppDownloadSection extends StatelessWidget {
                   : 'Vous êtes commerçant ? Gérez votre boutique',
               isDarkBadge: secondaryTarget == AppDownloadTarget.client,
               isPrimary: false,
-              onTap: () => _handleDownload(context, secondaryTarget),
+              onTap: () => triggerInstall(
+                context,
+                target: secondaryTarget,
+                currentAppTarget: primaryTarget,
+              ),
             ),
           ],
         ],

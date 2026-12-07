@@ -41,6 +41,19 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
   final _identifierCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (!mounted) return;
+        AppNotificationService.promptMerchantAppInstallIfNeeded(
+          context: context,
+        );
+      });
+    });
+  }
+
+  @override
   void dispose() {
     _scanCtrl.dispose();
     _identifierCtrl.dispose();

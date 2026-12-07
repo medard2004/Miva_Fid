@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:toastification/toastification.dart';
@@ -12,6 +13,8 @@ import '../router/app_router.dart';
 import '../router/client_router.dart';
 import '../router/merchant_router.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_download_section.dart';
+import 'pwa_install_service.dart';
 
 /// Types de notifications supportés par [AppNotificationService].
 enum AppNotificationType { success, error, warning, info }
@@ -31,6 +34,10 @@ class AppNotificationService {
   static String? _lastToastKey;
   static DateTime? _lastToastAt;
   static const Duration _standardDedupWindow = Duration(milliseconds: 1500);
+
+  static bool _merchantInstallActionCompleted = false;
+  static DateTime? _lastMerchantInstallPromptAt;
+  static const Duration _installPromptCooldown = Duration(seconds: 2);
 
   /// Configuration globale recommandée pour [ToastificationWrapper].
   static const ToastificationConfig defaultWrapperConfig = ToastificationConfig(
@@ -321,6 +328,68 @@ class AppNotificationService {
             ? () => handleTap(item)
             : () => toastification.dismiss(item),
       ),
+    );
+  }
+
+  /// Affiche une notification toast flottante invitant l'utilisateur à
+  /// télécharger / installer l'application, avec un bouton d'action direct.
+  static void showInstallAppPrompt({
+    required Future<void> Function(BuildContext ctx) onInstall,
+    String title = 'Télécharger Miva Fid Pro',
+    String message = 'Installez l\'application sur votre téléphone pour un accès rapide.',
+    String actionLabel = 'Installer',
+    Duration duration = const Duration(seconds: 5),
+    BuildContext? context,
+  }) {
+    _dispatchCustomToast(
+      context: context,
+      duration: duration,
+      builder: (ctx, item) => _FloatingGlassInstallToastCard(
+        item: item,
+        title: title,
+        message: message,
+        actionLabel: actionLabel,
+        onInstall: () async {
+          toastification.dismiss(item);
+          final navContext = _activeNavigatorKey.currentContext ??
+              (ctx.mounted ? ctx : null);
+          if (navContext == null) return;
+          await onInstall(navContext);
+        },
+      ),
+    );
+  }
+
+  /// Notifie le marchand de télécharger/installer l'application si elle n'est
+  /// pas encore installée et que l'utilisateur n'a pas encore lancé
+  /// l'installation durant cette session.
+  static void promptMerchantAppInstallIfNeeded({
+    BuildContext? context,
+    Duration duration = const Duration(seconds: 5),
+  }) {
+    if (!kIsWeb || PwaInstallService.isInstalled()) return;
+    if (_merchantInstallActionCompleted) return;
+
+    final now = DateTime.now();
+    if (_lastMerchantInstallPromptAt != null &&
+        now.difference(_lastMerchantInstallPromptAt!) < _installPromptCooldown) {
+      return;
+    }
+    _lastMerchantInstallPromptAt = now;
+
+    showInstallAppPrompt(
+      context: context,
+      duration: duration,
+      onInstall: (navContext) async {
+        final startedOrGuided = await AppDownloadSection.triggerInstall(
+          navContext,
+          target: AppDownloadTarget.merchant,
+          currentAppTarget: AppDownloadTarget.merchant,
+        );
+        if (startedOrGuided) {
+          _merchantInstallActionCompleted = true;
+        }
+      },
     );
   }
 
@@ -869,6 +938,201 @@ class _FloatingGlassCampaignCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Widget Floating Glass pour incitation à l'installation de l'application
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _FloatingGlassInstallToastCard extends StatelessWidget {
+  final ToastificationItem item;
+  final String title;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onInstall;
+
+  const _FloatingGlassInstallToastCard({
+    required this.item,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onInstall,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark || AppColors.isDark;
+    const accentColor = AppColors.merchant;
+
+    final baseSurface = isDark
+        ? Color.lerp(const Color(0xFF121622), accentColor, 0.12)!
+            .withValues(alpha: 0.88)
+        : Color.lerp(Colors.white, accentColor, 0.06)!
+            .withValues(alpha: 0.90);
+
+    final borderColor = isDark
+        ? accentColor.withValues(alpha: 0.38)
+        : accentColor.withValues(alpha: 0.28);
+
+    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final messageColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Dismissible(
+          key: ValueKey('floating_glass_install_${item.id}'),
+          direction: DismissDirection.up,
+          onDismissed: (_) =>
+              toastification.dismiss(item, showRemoveAnimation: false),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: accentColor.withValues(alpha: isDark ? 0.24 : 0.15),
+                  blurRadius: 22,
+                  spreadRadius: -2,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.08),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: baseSurface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: borderColor, width: 1.0),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: isDark
+                          ? [
+                              Colors.white.withValues(alpha: 0.08),
+                              Colors.white.withValues(alpha: 0.01),
+                            ]
+                          : [
+                              Colors.white.withValues(alpha: 0.7),
+                              Colors.white.withValues(alpha: 0.3),
+                            ],
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: isDark ? 0.24 : 0.14),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.32),
+                            width: 1,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          LucideIcons.smartphone,
+                          color: accentColor,
+                          size: 19,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: titleColor,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: messageColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: onInstall,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          actionLabel,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      GestureDetector(
+                        onTap: () => toastification.dismiss(item),
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            LucideIcons.x,
+                            size: 16,
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.55)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

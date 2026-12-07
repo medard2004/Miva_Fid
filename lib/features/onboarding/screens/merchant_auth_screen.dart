@@ -52,6 +52,16 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   void initState() {
     super.initState();
     _passwordCtrl.addListener(_onPasswordChanged);
+    if (_isLogin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (!mounted) return;
+          AppNotificationService.promptMerchantAppInstallIfNeeded(
+            context: context,
+          );
+        });
+      });
+    }
   }
 
   @override
@@ -523,26 +533,62 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
                 const SizedBox(height: Sp.xl),
 
-                // 6. Footer Links & CTA Créer sa carte
+                // 6. Footer Links & CTA Inscription établissement
                 if (_isLogin) ...[
-                  SizedBox(
+                  Container(
                     width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        ref.read(onboardingNotifierProvider.notifier).reset();
-                        context.go('/auth/merchant/step1');
-                      },
-                      icon: const Icon(LucideIcons.sparkles, size: 18),
-                      label: const Text('Créer sa carte'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.merchant,
-                        side: const BorderSide(color: AppColors.merchant, width: 1.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        textStyle: AppTextStyles.labelBold().copyWith(fontSize: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Sp.md,
+                      vertical: Sp.sm + 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.merchantTint,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.merchant.withValues(alpha: 0.28),
                       ),
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Text(
+                          'Vous êtes nouveau sur Miva Fid ?',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodyMd().copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            ref.read(onboardingNotifierProvider.notifier).reset();
+                            context.go('/auth/merchant/step1');
+                          },
+                          icon: const Icon(LucideIcons.store, size: 15),
+                          label: const Text('Inscrivez votre établissement'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.merchant,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            textStyle: AppTextStyles.labelBold().copyWith(
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: Sp.md),
