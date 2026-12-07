@@ -142,6 +142,9 @@ class ErrorTranslator {
     if (_has(raw, ['obligatoire', 'required', 'est requis'])) {
       return _requiredMessage(field);
     }
+    if (context == ErrorContext.verifyOtp && _has(raw, ['incorrect'])) {
+      return ErrorMessages.otpInvalid;
+    }
     if (_has(raw, ['expire', 'expired'])) {
       return field == 'otp'
           ? ErrorMessages.otpExpired
@@ -247,7 +250,24 @@ class ErrorTranslator {
 
   static AppError _fromServer(ServerException e, ErrorContext context) {
     final status = e.statusCode ?? 0;
+    final code = e.code;
     final raw = _normalize(e.message);
+
+    if (code == 'otp_invalid') {
+      return AppError.general(ErrorMessages.otpInvalid);
+    }
+    if (code == 'otp_expired') {
+      return AppError.general(ErrorMessages.otpExpired);
+    }
+    if (code == 'otp_too_many_attempts') {
+      return AppError.general(ErrorMessages.tooManyAttempts);
+    }
+    if (code == 'otp_delivery_failed') {
+      return AppError.general(ErrorMessages.forgotSendFailed);
+    }
+    if (code == 'reset_session_expired') {
+      return AppError.general(ErrorMessages.resetSessionExpired);
+    }
 
     if (status == 429 || _has(raw, ['trop de tentatives', 'too many'])) {
       return AppError.general(ErrorMessages.tooManyAttempts);
@@ -297,6 +317,9 @@ class ErrorTranslator {
             ? ErrorMessages.merchantLoginInvalidCredentials
             : ErrorMessages.loginInvalidCredentials,
       );
+    }
+    if (context == ErrorContext.verifyOtp && _has(raw, ['incorrect'])) {
+      return AppError.general(ErrorMessages.otpInvalid);
     }
     if (_has(raw, ['expire', 'expired'])) {
       switch (context) {

@@ -29,6 +29,7 @@ class MerchantAuthService {
       throw ServerException(
         _backendMessage(data) ?? e.message ?? 'server error',
         statusCode: status,
+        code: data is Map ? data['code']?.toString() : null,
       );
     }
 
