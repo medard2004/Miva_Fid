@@ -8,6 +8,7 @@ import '../../../core/widgets/miva_qr_code.dart';
 import '../models/managed_qr_code.dart';
 import '../providers/qr_manager_providers.dart';
 import '../services/qr_pdf_batch_service.dart';
+import '../widgets/qr_export_sheet.dart';
 import 'qr_activation_screen.dart';
 import 'qr_batch_creation_sheet.dart';
 
@@ -116,12 +117,13 @@ class _QrUnusedScreenState extends ConsumerState<QrUnusedScreen> {
                               const Spacer(),
                               if (filtered.isNotEmpty)
                                 IconButton(
-                                  tooltip: 'Imprimer en A5',
+                                  tooltip: 'Exporter en A5 (PDF / Image)',
                                   onPressed: () {
-                                    QrPdfBatchService.printOrShare(
+                                    QrExportSheet.show(
+                                      context,
                                       qrCodes: filtered,
                                       layout: QrPrintLayout.standDisplayA5,
-                                      batchTitle: 'Affiches_A5_MivaFid',
+                                      fileBaseName: 'Affiches_A5_MivaFid',
                                     );
                                   },
                                   icon: Icon(
@@ -288,7 +290,7 @@ class _QrUnusedScreenState extends ConsumerState<QrUnusedScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // En-tête minimal : badge Vierge + icône lien
+              // En-tête minimal : badge Vierge + bouton retélécharger A5
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -310,10 +312,22 @@ class _QrUnusedScreenState extends ConsumerState<QrUnusedScreen> {
                       ),
                     ),
                   ),
-                  Icon(
-                    LucideIcons.link,
-                    size: 14,
-                    color: AppColors.textSecondary,
+                  InkWell(
+                    onTap: () => QrExportSheet.show(
+                      context,
+                      qrCodes: [qr],
+                      layout: QrPrintLayout.standDisplayA5,
+                      fileBaseName: 'MivaFid_${qr.code}',
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        LucideIcons.download,
+                        size: 15,
+                        color: const Color(0xFF7C3AED),
+                      ),
+                    ),
                   ),
                 ],
               ),

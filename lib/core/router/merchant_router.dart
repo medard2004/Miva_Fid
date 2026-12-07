@@ -82,7 +82,8 @@ class _MerchantAuthRefreshNotifier extends ChangeNotifier {
     ref.listen<QrAdminAuthState>(
       qrAdminAuthProvider,
       (previous, next) {
-        if (previous?.isAuthenticated != next.isAuthenticated) {
+        if (previous?.isAuthenticated != next.isAuthenticated ||
+            previous?.isInitialized != next.isInitialized) {
           notifyListeners();
         }
       },
@@ -132,11 +133,12 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // Espace indépendant de gestion des QR codes
       if (location.startsWith('/qr-admin')) {
-        final isQrAdmin = ref.read(qrAdminAuthProvider).isAuthenticated;
-        if (!isQrAdmin && location != '/qr-admin/login') {
+        final qrAuth = ref.read(qrAdminAuthProvider);
+        if (!qrAuth.isInitialized) return null;
+        if (!qrAuth.isAuthenticated && location != '/qr-admin/login') {
           return '/qr-admin/login';
         }
-        if (isQrAdmin && location == '/qr-admin/login') {
+        if (qrAuth.isAuthenticated && location == '/qr-admin/login') {
           return '/qr-admin';
         }
         return null;

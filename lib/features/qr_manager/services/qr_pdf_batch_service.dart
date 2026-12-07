@@ -30,10 +30,29 @@ enum QrPrintLayout {
 
 /// Service pour générer et imprimer des séries de QR codes physiques MivaFid en PDF.
 class QrPdfBatchService {
+  static Uint8List? _cachedLogoBytes;
+  static pw.ThemeData? _cachedTheme;
+
   static Future<Uint8List?> _loadBrandLogo() async {
+    if (_cachedLogoBytes != null) return _cachedLogoBytes;
     try {
       final data = await rootBundle.load('assets/images/logo_mivaFid_icon.png');
-      return data.buffer.asUint8List();
+      _cachedLogoBytes = data.buffer.asUint8List();
+      return _cachedLogoBytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<pw.ThemeData?> _loadTheme() async {
+    if (_cachedTheme != null) return _cachedTheme;
+    try {
+      final fonts = await Future.wait([
+        PdfGoogleFonts.plusJakartaSansRegular(),
+        PdfGoogleFonts.plusJakartaSansBold(),
+      ]).timeout(const Duration(milliseconds: 1500));
+      _cachedTheme = pw.ThemeData.withFont(base: fonts[0], bold: fonts[1]);
+      return _cachedTheme;
     } catch (_) {
       return null;
     }
@@ -45,29 +64,29 @@ class QrPdfBatchService {
     QrPrintLayout layout = QrPrintLayout.standDisplayA5,
     String? batchTitle,
   }) async {
-    pw.ThemeData? theme;
-    try {
-      final regular = await PdfGoogleFonts.plusJakartaSansRegular();
-      final bold = await PdfGoogleFonts.plusJakartaSansBold();
-      theme = pw.ThemeData.withFont(base: regular, bold: bold);
-    } catch (_) {}
+    final themeFuture = _loadTheme();
+    final logoFuture = _loadBrandLogo();
+    final qrDimension = layout == QrPrintLayout.standDisplayA5 ? 1024.0 : 560.0;
 
+    // Rendu haute définition en parallèle de tous les QR codes en PNG
+    final renderedList = await Future.wait(
+      qrCodes.map((item) async {
+        final bytes = await QrImageRenderer.renderQrToPngBytes(
+          data: item.buildRedirectUrl(),
+          outputDimension: qrDimension,
+        );
+        return MapEntry(item.code, bytes);
+      }),
+    );
+
+    final qrImages = <String, Uint8List>{
+      for (final entry in renderedList)
+        if (entry.value != null) entry.key: entry.value!,
+    };
+
+    final theme = await themeFuture;
+    final logoBytes = await logoFuture;
     final pdf = pw.Document(theme: theme);
-    final logoBytes = await _loadBrandLogo();
-    final qrDimension = layout == QrPrintLayout.standDisplayA5 ? 1600.0 : 600.0;
-
-    // Rendu haute définition préalable de tous les QR codes en PNG
-    final qrImages = <String, Uint8List>{};
-    for (final item in qrCodes) {
-      final redirectUrl = item.buildRedirectUrl();
-      final bytes = await QrImageRenderer.renderQrToPngBytes(
-        data: redirectUrl,
-        outputDimension: qrDimension,
-      );
-      if (bytes != null) {
-        qrImages[item.code] = bytes;
-      }
-    }
 
     switch (layout) {
       case QrPrintLayout.standDisplayA5:
@@ -362,21 +381,19 @@ class QrPdfBatchService {
                     crossAxisAlignment: pw.CrossAxisAlignment.center,
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
-                      // 1. Logo + Wordmark Mivafid
+                      // 1. Logo noir + Wordmark Mivafid
                       pw.Column(
                         children: [
                           if (logoImg != null)
                             pw.Container(
-                              width: 52,
-                              height: 52,
+                              width: 56,
+                              height: 56,
+                              padding: const pw.EdgeInsets.all(8),
                               decoration: pw.BoxDecoration(
+                                color: const PdfColor.fromInt(0xFF0F1117),
                                 borderRadius: pw.BorderRadius.circular(14),
                               ),
-                              child: pw.ClipRRect(
-                                horizontalRadius: 14,
-                                verticalRadius: 14,
-                                child: pw.Image(logoImg, fit: pw.BoxFit.cover),
-                              ),
+                              child: pw.Image(logoImg, fit: pw.BoxFit.contain),
                             ),
                           pw.SizedBox(height: 6),
                           pw.RichText(
@@ -632,6 +649,18 @@ class QrPdfBatchService {
         ],
       ),
     );
+  }
+
+  /// Convertit chaque page d'un PDF généré en image PNG haute définition.
+  static Future<List<Uint8List>> rasterizeToPngPages(
+    Uint8List pdfBytes, {
+    double dpi = 220,
+  }) async {
+    final pages = <Uint8List>[];
+    await for (final page in Printing.raster(pdfBytes, dpi: dpi)) {
+      pages.add(await page.toPng());
+    }
+    return pages;
   }
 
   /// Déclenche directement le dialogue d'impression ou de partage système.

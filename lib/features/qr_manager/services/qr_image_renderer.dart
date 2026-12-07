@@ -32,6 +32,7 @@ class QrImageRenderer {
     double outputDimension = 800,
     Color qrColor = const Color(0xFF000000),
     Color backgroundColor = const Color(0xFFFFFFFF),
+    Color badgeBackgroundColor = const Color(0xFF0F1117),
     bool includeCentralLogo = true,
   }) async {
     try {
@@ -93,13 +94,13 @@ class QrImageRenderer {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
         canvas.drawRRect(badgeRRect.shift(const Offset(0, 3)), shadowPaint);
 
-        // Fond blanc de la pastille centrale
-        final badgePaint = Paint()..color = Colors.white;
+        // Fond noir de la pastille centrale (contraste optimal pour le logo)
+        final badgePaint = Paint()..color = badgeBackgroundColor;
         canvas.drawRRect(badgeRRect, badgePaint);
 
         // Bordure subtile de la pastille
         final borderPaint = Paint()
-          ..color = Colors.black.withValues(alpha: 0.10)
+          ..color = Colors.white.withValues(alpha: 0.14)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0;
         canvas.drawRRect(badgeRRect, borderPaint);

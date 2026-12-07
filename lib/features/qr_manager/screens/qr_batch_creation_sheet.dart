@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/services/app_notification_service.dart';
@@ -7,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../providers/qr_manager_providers.dart';
 import '../services/qr_pdf_batch_service.dart';
+import '../widgets/qr_export_sheet.dart';
 
 /// Modal pour configurer et générer une nouvelle série de QR codes physiques avec export PDF.
 class QrBatchCreationSheet extends ConsumerStatefulWidget {
@@ -18,7 +20,8 @@ class QrBatchCreationSheet extends ConsumerStatefulWidget {
 }
 
 class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
-  int _selectedCount = 12;
+  int _selectedCount = 5;
+  late TextEditingController _quantityController;
   late TextEditingController _batchIdController;
   late TextEditingController _notesController;
   QrPrintLayout _selectedLayout = QrPrintLayout.standDisplayA5;
@@ -30,27 +33,46 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
     final now = DateTime.now();
     final defaultBatch =
         'LOT-${now.year}${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    _quantityController = TextEditingController(text: '$_selectedCount');
     _batchIdController = TextEditingController(text: defaultBatch);
-    _notesController = TextEditingController(text: 'Stickers comptoir MivaFid');
+    _notesController = TextEditingController(text: 'Affiches A5 MivaFid');
   }
 
   @override
   void dispose() {
+    _quantityController.dispose();
     _batchIdController.dispose();
     _notesController.dispose();
     super.dispose();
   }
 
+  void _setQuantity(int qty) {
+    final clamped = qty.clamp(1, 100);
+    setState(() {
+      _selectedCount = clamped;
+      if (_quantityController.text != '$clamped') {
+        _quantityController.text = '$clamped';
+      }
+    });
+  }
+
   Future<void> _generateAndPrint() async {
     final batchId = _batchIdController.text.trim();
+    final parsedQty = int.tryParse(_quantityController.text.trim()) ?? _selectedCount;
+    final count = parsedQty.clamp(1, 100);
     if (batchId.isEmpty) return;
 
-    setState(() => _isGenerating = true);
+    setState(() {
+      _selectedCount = count;
+      _isGenerating = true;
+    });
+
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
 
     try {
       final notifier = ref.read(qrCodesProvider.notifier);
       final newCodes = await notifier.generateBatch(
-        count: _selectedCount,
+        count: count,
         batchId: batchId,
         defaultNotes: _notesController.text.trim().isNotEmpty
             ? _notesController.text.trim()
@@ -59,12 +81,11 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-
-        // Ouvre directement l'impression / export PDF de la planche
-        await QrPdfBatchService.printOrShare(
+        await QrExportSheet.show(
+          rootNavigator.context,
           qrCodes: newCodes,
           layout: _selectedLayout,
-          batchTitle: batchId,
+          fileBaseName: batchId,
         );
       }
     } catch (e) {
@@ -151,7 +172,7 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
             ),
             const SizedBox(height: Sp.lg),
 
-            // Sélection de la quantité
+            // Sélection libre de la quantité (1, 2, 5, 10... ou saisie directe)
             Text(
               'Quantité de QR Codes à générer :',
               style: AppTextStyles.caption().copyWith(
@@ -160,30 +181,47 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [12, 24, 36, 48].map((qty) {
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [1, 2, 5, 10, 24].map((qty) {
                 final isSelected = _selectedCount == qty;
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ChoiceChip(
-                      label: Text(
-                        '$qty',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
-                        ),
-                      ),
-                      selected: isSelected,
-                      selectedColor: const Color(0xFF7C3AED),
-                      backgroundColor: AppColors.background,
-                      onSelected: (selected) {
-                        if (selected) setState(() => _selectedCount = qty);
-                      },
+                return ChoiceChip(
+                  label: Text(
+                    '$qty',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.white : AppColors.textPrimary,
                     ),
                   ),
+                  selected: isSelected,
+                  selectedColor: const Color(0xFF7C3AED),
+                  backgroundColor: AppColors.background,
+                  onSelected: (selected) {
+                    if (selected) _setQuantity(qty);
+                  },
                 );
               }).toList(),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _quantityController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: 'Ou saisissez la quantité exacte (1 à 100)',
+                prefixIcon: const Icon(LucideIcons.layers, size: 18),
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (val) {
+                final parsed = int.tryParse(val.trim());
+                if (parsed != null && parsed >= 1 && parsed <= 100) {
+                  setState(() => _selectedCount = parsed);
+                }
+              },
             ),
             const SizedBox(height: Sp.md),
 

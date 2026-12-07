@@ -4,12 +4,14 @@ import '../data/qr_admin_api_service.dart';
 
 class QrAdminAuthState {
   final bool isAuthenticated;
+  final bool isInitialized;
   final String? email;
   final String? errorMessage;
   final bool isLoading;
 
   const QrAdminAuthState({
     this.isAuthenticated = false,
+    this.isInitialized = false,
     this.email,
     this.errorMessage,
     this.isLoading = false,
@@ -17,6 +19,7 @@ class QrAdminAuthState {
 
   QrAdminAuthState copyWith({
     bool? isAuthenticated,
+    bool? isInitialized,
     String? email,
     String? errorMessage,
     bool? isLoading,
@@ -24,6 +27,7 @@ class QrAdminAuthState {
   }) {
     return QrAdminAuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      isInitialized: isInitialized ?? this.isInitialized,
       email: email ?? this.email,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isLoading: isLoading ?? this.isLoading,
@@ -38,6 +42,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
 
   final OfflineCacheDatabase _cacheDb;
   final QrAdminApiService _apiService;
+  late final Future<void> _restoreFuture;
 
   QrAdminAuthNotifier({
     OfflineCacheDatabase? cacheDb,
@@ -45,8 +50,10 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
   })  : _cacheDb = cacheDb ?? OfflineCacheDatabase.instance,
         _apiService = apiService ?? QrAdminApiService(),
         super(const QrAdminAuthState()) {
-    _restoreSession();
+    _restoreFuture = _restoreSession();
   }
+
+  Future<void> ensureRestored() => _restoreFuture;
 
   Future<void> _restoreSession() async {
     try {
@@ -54,6 +61,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
       if (token != null && token.isNotEmpty) {
         state = const QrAdminAuthState(
           isAuthenticated: true,
+          isInitialized: true,
           email: _expectedEmail,
         );
         return;
@@ -63,10 +71,13 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
       if (saved is Map<String, dynamic> && saved['authenticated'] == true) {
         state = QrAdminAuthState(
           isAuthenticated: true,
+          isInitialized: true,
           email: saved['email'] as String? ?? _expectedEmail,
         );
+        return;
       }
     } catch (_) {}
+    state = state.copyWith(isInitialized: true);
   }
 
   Future<bool> login(String email, String password) async {
@@ -89,6 +100,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
 
         state = QrAdminAuthState(
           isAuthenticated: true,
+          isInitialized: true,
           email: cleanEmail,
           isLoading: false,
         );
@@ -107,6 +119,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
 
         state = QrAdminAuthState(
           isAuthenticated: true,
+          isInitialized: true,
           email: cleanEmail,
           isLoading: false,
         );
@@ -126,7 +139,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
       await _apiService.tokenStorage.deleteToken();
       await _cacheDb.delete(_storageKey);
     } catch (_) {}
-    state = const QrAdminAuthState();
+    state = const QrAdminAuthState(isInitialized: true);
   }
 }
 
