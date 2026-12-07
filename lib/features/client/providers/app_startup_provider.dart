@@ -8,6 +8,7 @@ import '../../../core/api/storage/local_preferences.dart';
 import '../../../core/cache/offline_cache_service.dart';
 import '../../merchant/models/restaurant_account.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
+import '../../qr_manager/providers/qr_admin_auth_provider.dart';
 import '../models/user.dart';
 import 'app_providers.dart';
 import 'device_token_provider.dart';
@@ -61,6 +62,11 @@ final appStartupProvider = FutureProvider<AppStartupState>((ref) async {
     _safeRead<String?>(prefs.getPendingJoinCode(), null, 'pendingJoinCode'),
     _safeRead(authRepository.isLoggedIn(), false, 'clientIsLoggedIn'),
     _safeRead(merchantAuthRepository.isLoggedIn(), false, 'merchantIsLoggedIn'),
+    _safeRead(
+      ref.read(qrAdminAuthProvider.notifier).ensureRestored(),
+      null,
+      'qrAdminRestore',
+    ),
   ]);
 
   final hasSeenOnboarding = results[0] as bool;

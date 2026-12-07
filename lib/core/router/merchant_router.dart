@@ -158,7 +158,12 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // 1. Accès racine
       if (location == '/') {
-        if (!isAuthenticated) return '/auth/merchant/auth';
+        if (!isAuthenticated) {
+          final qrAuth = ref.read(qrAdminAuthProvider);
+          if (!qrAuth.isInitialized) return null;
+          if (qrAuth.isAuthenticated) return '/qr-admin';
+          return '/auth/merchant/auth';
+        }
         final restaurant = merchantAuth.restaurant;
         if (!(restaurant?.hasBusinessInfo ?? false)) return '/auth/merchant/step1';
         if (!(restaurant?.hasLocation ?? false)) return '/auth/merchant/location';
@@ -168,6 +173,12 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // 2. Gestion des non-authentifiés
       if (!isAuthenticated) {
+        final qrAuth = ref.read(qrAdminAuthProvider);
+        if (qrAuth.isInitialized &&
+            qrAuth.isAuthenticated &&
+            location == '/merchant') {
+          return '/qr-admin';
+        }
         if (_merchantPublicRoutes.contains(location) ||
             _merchantPreAuthSteps.contains(location)) {
           return null;

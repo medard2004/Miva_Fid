@@ -13,6 +13,7 @@ import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'package:miva_fid/features/client/widgets/shared/loading_dots.dart';
 import 'package:miva_fid/features/merchant/providers/merchant_auth_provider.dart';
 import 'package:miva_fid/features/onboarding/providers/onboarding_provider.dart';
+import 'package:miva_fid/features/qr_manager/providers/qr_admin_auth_provider.dart';
 import 'package:miva_fid/l10n/gen/app_localizations.dart';
 
 /// Écran d'amorçage : attend la restauration de session avant de router.
@@ -74,6 +75,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       return;
     }
 
+    // 3a bis. Session Gestionnaire QR Codes active -> /qr-admin directement
+    if (ref.read(qrAdminAuthProvider).isAuthenticated) {
+      context.go('/qr-admin');
+      return;
+    }
+
     // 2. Session client restaurée
     final pendingJoinCode = ref.read(pendingJoinCodeProvider);
     if (isClientAuth) {
@@ -95,6 +102,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         (false, false, true) => '/auth/merchant/location',
         _ => '/auth/merchant/step1',
       });
+      return;
+    }
+
+    // 3a bis. Session Gestionnaire QR Codes active -> /qr-admin directement
+    if (ref.read(qrAdminAuthProvider).isAuthenticated) {
+      context.go('/qr-admin');
       return;
     }
 

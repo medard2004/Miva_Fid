@@ -57,22 +57,31 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
 
   Future<void> _restoreSession() async {
     try {
-      final token = await _apiService.tokenStorage.getToken();
-      if (token != null && token.isNotEmpty) {
-        state = const QrAdminAuthState(
+      final results = await Future.wait<String?>([
+        _apiService.tokenStorage.getToken(),
+        _apiService.tokenStorage.getSessionEmail(),
+      ]);
+      final token = results[0];
+      final savedEmail = results[1];
+
+      if ((token != null && token.isNotEmpty) ||
+          (savedEmail != null && savedEmail.isNotEmpty)) {
+        state = QrAdminAuthState(
           isAuthenticated: true,
           isInitialized: true,
-          email: _expectedEmail,
+          email: savedEmail ?? _expectedEmail,
         );
         return;
       }
 
       final saved = await _cacheDb.get(_storageKey);
       if (saved is Map<String, dynamic> && saved['authenticated'] == true) {
+        final email = saved['email'] as String? ?? _expectedEmail;
+        await _apiService.tokenStorage.saveSessionEmail(email);
         state = QrAdminAuthState(
           isAuthenticated: true,
           isInitialized: true,
-          email: saved['email'] as String? ?? _expectedEmail,
+          email: email,
         );
         return;
       }
@@ -90,6 +99,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
     try {
       final res = await _apiService.login(cleanEmail, cleanPassword);
       if (res['access_token'] != null) {
+        await _apiService.tokenStorage.saveSessionEmail(cleanEmail);
         try {
           await _cacheDb.put(_storageKey, {
             'authenticated': true,
@@ -109,6 +119,7 @@ class QrAdminAuthNotifier extends StateNotifier<QrAdminAuthState> {
     } catch (_) {
       // Si le backend est temporairement indisponible (ex: offline), validation de secours
       if (cleanEmail == _expectedEmail && cleanPassword == _expectedPassword) {
+        await _apiService.tokenStorage.saveSessionEmail(cleanEmail);
         try {
           await _cacheDb.put(_storageKey, {
             'authenticated': true,
