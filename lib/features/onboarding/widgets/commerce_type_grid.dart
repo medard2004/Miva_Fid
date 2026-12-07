@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../utils/commerce_icons.dart';
 
 class CommerceTypeGrid extends StatefulWidget {
   const CommerceTypeGrid({
@@ -20,15 +20,6 @@ class CommerceTypeGrid extends StatefulWidget {
 }
 
 class _CommerceTypeGridState extends State<CommerceTypeGrid> {
-  static const _types = [
-    ('Restaurant', LucideIcons.utensils),
-    ('Hôtel', LucideIcons.bedDouble),
-    ('Salon', LucideIcons.scissors),
-    ('Boutique', LucideIcons.shoppingBag),
-    ('Café', LucideIcons.coffee),
-    ('Autre', LucideIcons.layoutGrid),
-  ];
-
   String? _selected;
 
   @override
@@ -57,12 +48,12 @@ class _CommerceTypeGridState extends State<CommerceTypeGrid> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: Sp.sm,
           crossAxisSpacing: Sp.sm,
-          children: _types.map((type) {
-            final isSelected = _selected == type.$1;
+          children: kBusinessSectors.map((sector) {
+            final isSelected = _selected == sector;
             return GestureDetector(
               onTap: () {
-                setState(() => _selected = type.$1);
-                widget.onSelected(type.$1);
+                setState(() => _selected = sector);
+                widget.onSelected(sector);
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -80,22 +71,28 @@ class _CommerceTypeGridState extends State<CommerceTypeGrid> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      type.$2,
+                      iconForCommerceType(sector),
                       size: 20,
                       color: isSelected
                           ? AppColors.primary
                           : AppColors.textSecondary,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      type.$1,
-                      style: AppTextStyles.caption().copyWith(
-                        fontSize: 11,
-                        color: isSelected
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w400,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        sector,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption().copyWith(
+                          fontSize: 10.5,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w400,
+                        ),
                       ),
                     ),
                   ],

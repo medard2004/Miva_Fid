@@ -23,7 +23,27 @@ class RewardsNotifier extends StateNotifier<List<Reward>> {
     // place (titre/QR/expiration manquants côté déblocage) — recharger la
     // liste est ce qui garde l'écran "Mes récompenses" fiable sans
     // pull-to-refresh, comme le wallet le fait déjà pour la progression.
-    _realtimeSub = RealtimeService.instance.onRewardUpdated.listen((_) {
+    _realtimeSub = RealtimeService.instance.onRewardUpdated.listen((payload) {
+      final id = payload['id']?.toString();
+      final statusStr = payload['status']?.toString();
+      if (id != null &&
+          statusStr != null &&
+          (statusStr == 'used' || statusStr == 'canceled' || statusStr == 'cancelled') &&
+          state.any((r) => r.id == id)) {
+        final newStatus =
+            statusStr == 'used' ? RewardStatus.used : RewardStatus.canceled;
+        state = [
+          for (final r in state)
+            if (r.id == id)
+              r.copyWith(
+                status: newStatus,
+                usedAt: newStatus == RewardStatus.used ? DateTime.now() : r.usedAt,
+              )
+            else
+              r,
+        ];
+        return;
+      }
       _loadMineWithRetry();
     });
     // Rattrapage : si le socket a été coupé (app en arrière-plan) pendant

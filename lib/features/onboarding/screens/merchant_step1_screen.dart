@@ -16,7 +16,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
 import '../providers/onboarding_provider.dart';
-import '../utils/commerce_icons.dart';
+import '../widgets/business_sector_picker_field.dart';
 import '../widgets/onboarding_progress_bar.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
@@ -70,30 +70,16 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
   final _formKey = GlobalKey<FormState>();
   late final _nameCtrl = TextEditingController();
   late final _phoneCtrl = TextEditingController();
-  late final _customCategoryCtrl = TextEditingController();
   late final _whatsappCtrl = TextEditingController();
   late final _instagramCtrl = TextEditingController();
   late final _facebookCtrl = TextEditingController();
   late final _tiktokCtrl = TextEditingController();
   late final _xCtrl = TextEditingController();
   late final _websiteCtrl = TextEditingController();
-  bool _isCustomCategory = false;
   bool _socialsExpanded = false;
 
   // Country code picker state — Togo by default
   _CountryCode _selectedCountry = _countryList.first;
-
-  static const List<String> _categories = [
-    'Supérette',
-    'Salon de coiffure',
-    'Salon de beauté',
-    'Pâtisserie',
-    'Pharmacie',
-    'Hôtel',
-    'Restaurant',
-    'Boutique',
-    'Autre',
-  ];
 
   @override
   void initState() {
@@ -138,7 +124,6 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
-    _customCategoryCtrl.dispose();
     _whatsappCtrl.dispose();
     _instagramCtrl.dispose();
     _facebookCtrl.dispose();
@@ -168,10 +153,6 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
     notifier.setX(SocialLinksHelper.normalize('x', _xCtrl.text));
     notifier.setWebsite(
         SocialLinksHelper.normalize('website', _websiteCtrl.text));
-    // If the user typed a custom category, use it instead of "Autre"
-    if (_isCustomCategory && _customCategoryCtrl.text.trim().isNotEmpty) {
-      notifier.setCommerceType(_customCategoryCtrl.text.trim());
-    }
 
     final isAuthenticated = ref.read(merchantAuthProvider).isAuthenticated;
 
@@ -461,126 +442,16 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
                             : null,
                       ),
 
-                       // 2. Catégorie *
-                      _buildFieldLabel('Catégorie'),
-                      DropdownButtonFormField<String>(
-                        initialValue: _isCustomCategory
-                            ? 'Autre'
-                            : (state.commerceType.isEmpty ? null : state.commerceType),
-                        items: _categories
-                            .map((c) => DropdownMenuItem(
-                                  value: c,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        c,
-                                        style: AppTextStyles.bodyMd()
-                                            .copyWith(color: AppColors.textPrimary),
-                                      ),
-                                      Icon(
-                                        iconForCommerceType(c),
-                                        size: 18,
-                                        color: AppColors.merchant,
-                                      ),
-                                    ],
-                                  ),
-                                ))
-                            .toList(),
-                        selectedItemBuilder: (context) => _categories
-                            .map((c) => Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      c,
-                                      style: AppTextStyles.bodyMd()
-                                          .copyWith(color: AppColors.textPrimary),
-                                    ),
-                                    Icon(
-                                      iconForCommerceType(c),
-                                      size: 16,
-                                      color: AppColors.merchant,
-                                    ),
-                                  ],
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            setState(() {
-                              _isCustomCategory = v == 'Autre';
-                              if (!_isCustomCategory) {
-                                _customCategoryCtrl.clear();
-                              }
-                            });
-                            ref
-                                .read(onboardingNotifierProvider.notifier)
-                                .setCommerceType(v);
-                          }
-                        },
-                        hint: Text(
-                          'Sélectionnez une catégorie',
-                          style: AppTextStyles.bodyMd().copyWith(
-                            color: AppColors.textSecondary.withValues(alpha: 0.6),
-                          ),
-                        ),
-                        icon: Icon(
-                          LucideIcons.chevronDown,
-                          color: AppColors.textSecondary,
-                        ),
-                        validator: (v) => v == null
-                            ? 'Veuillez sélectionner une catégorie'
+                      // 2. Secteur d'activité *
+                      _buildFieldLabel('Secteur d\'activité'),
+                      BusinessSectorPickerField(
+                        value: state.commerceType,
+                        onChanged: (v) => ref
+                            .read(onboardingNotifierProvider.notifier)
+                            .setCommerceType(v),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Veuillez sélectionner un secteur d\'activité'
                             : null,
-                        style: AppTextStyles.bodyMd().copyWith(color: AppColors.textPrimary),
-                        decoration: inputDecorationTheme,
-                        dropdownColor: AppColors.surface,
-                        borderRadius: Rd.card,
-                      ),
-
-                      // 2b. Custom category field (shown only when "Autre" is selected)
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOutCubic,
-                        child: _isCustomCategory
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: Sp.sm),
-                                  TextFormField(
-                                    controller: _customCategoryCtrl,
-                                    autofocus: true,
-                                    textInputAction: TextInputAction.next,
-                                    style: AppTextStyles.bodyMd().copyWith(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    decoration: inputDecorationTheme.copyWith(
-                                      hintText: 'Ex : Bijouterie, Librairie…',
-                                      hintStyle: AppTextStyles.bodyMd().copyWith(
-                                        color: AppColors.textSecondary.withValues(alpha: 0.6),
-                                      ),
-                                      prefixIcon: const Icon(
-                                        LucideIcons.pencil,
-                                        size: 18,
-                                        color: AppColors.merchant,
-                                      ),
-                                      enabledBorder: const OutlineInputBorder(
-                                        borderRadius: Rd.input,
-                                        borderSide: BorderSide(
-                                          color: AppColors.merchant,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                    ),
-                                    validator: (v) {
-                                      if (_isCustomCategory &&
-                                          (v == null || v.trim().isEmpty)) {
-                                        return 'Veuillez préciser le type de commerce';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                ],
-                              )
-                            : const SizedBox.shrink(),
                       ),
 
                       // 3. Téléphone

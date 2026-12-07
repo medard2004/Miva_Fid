@@ -21,6 +21,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../providers/merchant_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../../client/providers/settings_provider.dart';
+import '../../onboarding/widgets/business_sector_picker_field.dart';
 
 class VitrineScreen extends ConsumerStatefulWidget {
   const VitrineScreen({super.key});
@@ -301,7 +302,14 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
                     _buildTextField(_nameCtrl, 'Restaurant La Saveur'),
                     const SizedBox(height: 12),
                     _buildInputLabel(t.merchantProfileCategoryLabel),
-                    _buildTextField(_catCtrl, 'Restaurant'),
+                    BusinessSectorPickerField(
+                      value: _catCtrl.text,
+                      onChanged: (v) {
+                        setState(() {
+                          _catCtrl.text = v;
+                        });
+                      },
+                    ),
                     const SizedBox(height: 12),
                     _buildInputLabel(t.merchantProfileDescriptionLabel),
                     _buildTextField(_descCtrl, t.merchantVitrineDescriptionHint, maxLines: 3),

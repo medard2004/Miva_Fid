@@ -1,6 +1,8 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:flutter/foundation.dart';
+
 Future<bool> promptPwaInstallImpl() async {
   try {
     final fn = globalContext.getProperty('promptPWAInstall'.toJS);
@@ -41,4 +43,50 @@ void removeWebSplashImpl() {
       (fn as JSFunction).callAsFunction(globalContext);
     }
   } catch (_) {}
+}
+
+VoidCallback listenPwaEventsImpl({
+  VoidCallback? onPromptReady,
+  VoidCallback? onInstalled,
+}) {
+  JSFunction? promptHandler;
+  JSFunction? installedHandler;
+
+  try {
+    if (onPromptReady != null) {
+      promptHandler = ((JSAny? _) => onPromptReady()).toJS;
+      globalContext.callMethod(
+        'addEventListener'.toJS,
+        'mivafid-pwa-prompt-ready'.toJS,
+        promptHandler,
+      );
+    }
+    if (onInstalled != null) {
+      installedHandler = ((JSAny? _) => onInstalled()).toJS;
+      globalContext.callMethod(
+        'addEventListener'.toJS,
+        'mivafid-pwa-installed'.toJS,
+        installedHandler,
+      );
+    }
+  } catch (_) {}
+
+  return () {
+    try {
+      if (promptHandler != null) {
+        globalContext.callMethod(
+          'removeEventListener'.toJS,
+          'mivafid-pwa-prompt-ready'.toJS,
+          promptHandler,
+        );
+      }
+      if (installedHandler != null) {
+        globalContext.callMethod(
+          'removeEventListener'.toJS,
+          'mivafid-pwa-installed'.toJS,
+          installedHandler,
+        );
+      }
+    } catch (_) {}
+  };
 }

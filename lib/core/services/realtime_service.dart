@@ -72,6 +72,14 @@ class RealtimeService {
   ApiClient? _apiClient;
   bool _disposed = true;
   bool _hasConnectedOnce = false;
+  int _reconnectAttempts = 0;
+
+  static const _reconnectDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+  ];
 
   final _cardUpdatedController = StreamController<Map<String, dynamic>>.broadcast();
   final _rewardUpdatedController = StreamController<Map<String, dynamic>>.broadcast();
@@ -118,12 +126,22 @@ class RealtimeService {
 
   void disconnect() {
     _disposed = true;
+    _reconnectAttempts = 0;
     _pingTimer?.cancel();
     _reconnectTimer?.cancel();
     _subscription?.cancel();
     _channel?.sink.close();
     _channel = null;
     _socketId = null;
+  }
+
+  /// Force une reconnexion immédiate si le socket est tombé (ex. retour réseau).
+  void reconnectIfNeeded() {
+    if (_disposed || _channelName == null || _apiClient == null) return;
+    if (_socketId != null && _channel != null) return;
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    _open();
   }
 
   void dispose() {
@@ -163,9 +181,13 @@ class RealtimeService {
 
   void _scheduleReconnect() {
     if (_disposed) return;
+    _socketId = null;
     _pingTimer?.cancel();
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 10), _open);
+    final idx = _reconnectAttempts.clamp(0, _reconnectDelays.length - 1);
+    final delay = _reconnectDelays[idx];
+    _reconnectAttempts++;
+    _reconnectTimer = Timer(delay, _open);
   }
 
   void _send(Map<String, dynamic> payload) {
@@ -186,6 +208,7 @@ class RealtimeService {
       case 'pusher:connection_established':
         final data = _decodeData(message['data']);
         _socketId = data?['socket_id'] as String?;
+        _reconnectAttempts = 0;
         _pingTimer?.cancel();
         _pingTimer = Timer.periodic(
           const Duration(seconds: 30),

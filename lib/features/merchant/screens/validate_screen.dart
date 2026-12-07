@@ -35,6 +35,7 @@ class ValidateScreen extends ConsumerStatefulWidget {
 class _ValidateScreenState extends ConsumerState<ValidateScreen> {
   final MobileScannerController _scanCtrl = MobileScannerController();
   bool _processing = false;
+  bool _validating = false;
   bool _isCameraActive = false;
   int _selectedTab = 0; // 0: Scanner, 1: Identifiant
   final _identifierCtrl = TextEditingController();
@@ -343,6 +344,16 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
   }
 
   Future<void> _validateStamp(LoyaltyCardModel card, [double? amount]) async {
+    if (_validating) return;
+    _validating = true;
+    try {
+      await _validateStampInternal(card, amount);
+    } finally {
+      _validating = false;
+    }
+  }
+
+  Future<void> _validateStampInternal(LoyaltyCardModel card, [double? amount]) async {
     final sheetNavigator = Navigator.of(context);
     final cardGoal = _goalForCard(card);
 
@@ -430,6 +441,24 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
   }
 
   Future<void> _redeemCashback(
+    LoyaltyCardModel card, {
+    required double purchaseAmount,
+    required double redeemAmount,
+  }) async {
+    if (_validating) return;
+    _validating = true;
+    try {
+      await _redeemCashbackInternal(
+        card,
+        purchaseAmount: purchaseAmount,
+        redeemAmount: redeemAmount,
+      );
+    } finally {
+      _validating = false;
+    }
+  }
+
+  Future<void> _redeemCashbackInternal(
     LoyaltyCardModel card, {
     required double purchaseAmount,
     required double redeemAmount,

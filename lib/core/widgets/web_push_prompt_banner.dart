@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../features/client/providers/device_token_provider.dart';
 import '../services/notification_service.dart';
+import '../services/pwa_install_service.dart';
 import '../services/web_push_interop.dart';
 import '../theme/app_colors.dart';
 import '../services/app_notification_service.dart';
@@ -25,46 +26,102 @@ class WebPushPromptBanner extends ConsumerStatefulWidget {
 }
 
 class _WebPushPromptBannerState extends ConsumerState<WebPushPromptBanner> {
-  static bool _sessionDismissedForUnsupported = false;
   bool _dialogOpen = false;
+  bool _notifCheckedThisSession = false;
+  bool _pwaPromptedThisSession = false;
+  VoidCallback? _disposePwaEvents;
 
   @override
   void initState() {
     super.initState();
-    if (kIsWeb && !_sessionDismissedForUnsupported) {
+    if (kIsWeb) {
+      _disposePwaEvents = PwaInstallService.listenEvents(
+        onPromptReady: () {
+          if (mounted && _notifCheckedThisSession && !_dialogOpen) {
+            _maybePromptPwaInstall();
+          }
+        },
+        onInstalled: () {
+          _pwaPromptedThisSession = true;
+        },
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _checkAndPrompt();
+        _runSequentialPrompts();
       });
     }
   }
 
-  Future<void> _checkAndPrompt() async {
-    if (!mounted || _dialogOpen || _sessionDismissedForUnsupported) return;
-    final state = await NotificationService().getWebPermissionState();
-    if (!mounted) return;
+  @override
+  void dispose() {
+    _disposePwaEvents?.call();
+    super.dispose();
+  }
 
-    if (state == WebPushPermissionState.granted) {
-      // Synchronisation silencieuse en arrière-plan sans bloquer l'UI.
-      unawaited(ref.read(deviceTokenProvider).registerCurrentToken());
+  Future<void> _runSequentialPrompts() async {
+    if (!mounted || _dialogOpen) return;
+
+    // 1. Vérifier et demander l'autorisation de notifications en priorité
+    if (!_notifCheckedThisSession) {
+      _notifCheckedThisSession = true;
+      final state = await NotificationService().getWebPermissionState();
+      if (!mounted) return;
+
+      if (state == WebPushPermissionState.granted) {
+        // Synchronisation silencieuse en arrière-plan sans bloquer l'UI.
+        unawaited(ref.read(deviceTokenProvider).registerCurrentToken());
+      } else if (state == WebPushPermissionState.promptable ||
+          state == WebPushPermissionState.denied) {
+        _dialogOpen = true;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          barrierColor: Colors.black.withValues(alpha: 0.72),
+          builder: (_) => _WebPushPermissionDialog(
+            initialState: state,
+            onCompleted: () {},
+          ),
+        );
+        _dialogOpen = false;
+      }
+    }
+
+    // 2. Ensuite seulement (jamais simultanément), proposer l'installation PWA
+    if (!mounted || _dialogOpen) return;
+    await _maybePromptPwaInstall();
+  }
+
+  Future<void> _maybePromptPwaInstall() async {
+    if (!mounted || !kIsWeb || _dialogOpen || _pwaPromptedThisSession) return;
+    if (PwaInstallService.isInstalled()) {
+      _pwaPromptedThisSession = true;
       return;
     }
 
-    if (state == WebPushPermissionState.unsupported) {
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+    if (!isIos && !PwaInstallService.canPromptInstall()) {
       return;
     }
 
+    _pwaPromptedThisSession = true;
     _dialogOpen = true;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.72),
-      builder: (_) => _WebPushPermissionDialog(
-        initialState: state,
-        onCompleted: () {
-          _sessionDismissedForUnsupported = true;
-        },
-      ),
-    );
+    if (isIos) {
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: AppColors.surface,
+        constraints: const BoxConstraints(maxWidth: 500),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => const _IosPwaInstallSheet(),
+      );
+    } else {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierColor: Colors.black.withValues(alpha: 0.65),
+        builder: (_) => const _PwaInstallDialog(),
+      );
+    }
     _dialogOpen = false;
   }
 
@@ -194,7 +251,7 @@ class _WebPushPermissionDialogState
     final isIosPwa = _state == WebPushPermissionState.iosInstallRequired;
 
     return PopScope(
-      canPop: false,
+      canPop: true,
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
         backgroundColor: AppColors.surface,
@@ -405,26 +462,26 @@ class _WebPushPermissionDialogState
                   ),
                 ),
 
-                // Fallback discret uniquement si le navigateur bloque ou iOS non-PWA
-                if (isBlocked || isIosPwa) ...[
-                  const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            widget.onCompleted();
-                            Navigator.of(context, rootNavigator: true).pop();
-                          },
-                    child: Text(
-                      'Continuer sans notifications',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
+                // Bouton discret toujours disponible pour ne jamais bloquer l'accès
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          widget.onCompleted();
+                          Navigator.of(context, rootNavigator: true).pop();
+                        },
+                  child: Text(
+                    (isBlocked || isIosPwa)
+                        ? 'Continuer sans notifications'
+                        : 'Plus tard',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -536,6 +593,277 @@ class _WebPushPermissionDialogState
           ],
         ],
       ),
+    );
+  }
+}
+
+class _PwaInstallDialog extends StatefulWidget {
+  const _PwaInstallDialog();
+
+  @override
+  State<_PwaInstallDialog> createState() => _PwaInstallDialogState();
+}
+
+class _PwaInstallDialogState extends State<_PwaInstallDialog> {
+  bool _busy = false;
+
+  Future<void> _install() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final accepted = await PwaInstallService.promptInstall();
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      if (accepted) {
+        AppNotificationService.showSuccess('Installation de Miva Fid démarrée !');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(
+          color: AppColors.primary.withValues(alpha: 0.2),
+          width: 1.2,
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.primary, Color(0xFF7C3AED)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  LucideIcons.download,
+                  color: Colors.white,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                "Installer l'application Miva Fid",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "Ajoutez Miva Fid sur votre écran d'accueil pour un accès instantané, un mode hors-ligne fiable et des notifications en temps réel.",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _busy ? null : _install,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(LucideIcons.download, size: 18),
+                  label: Text(
+                    _busy ? 'Installation...' : "Installer l'application",
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context, rootNavigator: true).pop(),
+                child: Text(
+                  'Plus tard',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IosPwaInstallSheet extends StatelessWidget {
+  const _IosPwaInstallSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                  ),
+                  child: const Icon(
+                    LucideIcons.smartphone,
+                    color: AppColors.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Installer Miva Fid sur iPhone',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Pour recevoir les notifications et accéder hors-ligne',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _iosStep(1, 'Appuyez sur le bouton Partager en bas de Safari.'),
+            const SizedBox(height: 10),
+            _iosStep(2, 'Sélectionnez « Sur l’écran d’accueil » puis Ajouter.'),
+            const SizedBox(height: 10),
+            _iosStep(3, 'Ouvrez Miva Fid depuis votre écran d’accueil.'),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('Plus tard'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _iosStep(int num, String text) {
+    return Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '$num',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

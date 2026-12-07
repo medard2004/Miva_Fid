@@ -9,6 +9,7 @@ import 'package:miva_fid/core/services/app_notification_service.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:miva_fid/core/api/providers/api_providers.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
@@ -27,9 +28,43 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   int _rating = 0;
   final TextEditingController _commentController = TextEditingController();
 
+  bool _isLoadingExisting = true;
+  bool _isEditing = false;
   bool _isSubmitting = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _loadExistingReview();
+  }
+
+  Future<void> _loadExistingReview() async {
+    try {
+      final client = ref.read(apiClientProvider);
+      final res = await client.dio.get(
+        '/reviews/mine',
+        queryParameters: {'card_id': widget.cardId},
+      );
+      final data = res.data;
+      final review = data is Map ? data['review'] as Map<String, dynamic>? : null;
+      if (review != null && mounted) {
+        setState(() {
+          _rating = (review['rating'] as num?)?.toInt() ?? 0;
+          _commentController.text = review['comment'] as String? ?? '';
+          _isEditing = _rating > 0;
+        });
+      }
+    } catch (_) {
+      // Silencieux : si hors-ligne ou pas d'avis existant, on laisse le formulaire prêt.
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingExisting = false);
+      }
+    }
+  }
+
   Future<void> _submitReview() async {
+    if (_isSubmitting) return;
     if (_rating == 0) {
       AppNotificationService.showWarning("Veuillez sélectionner au moins une étoile.");
       return;
@@ -44,11 +79,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       await client.dio.post('/reviews', data: {
         'card_id': widget.cardId,
         'rating': _rating,
-        'comment': _commentController.text,
+        'comment': _commentController.text.trim(),
       });
-      AppNotificationService.showSuccess("Merci pour votre avis !");
-      if (mounted) {
-        Navigator.of(context).pop();
+      AppNotificationService.showSuccess(
+        _isEditing
+            ? 'Votre avis a bien été modifié !'
+            : 'Merci pour votre avis !',
+      );
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go('/client');
       }
     } on DioException {
       AppNotificationService.showError("Erreur lors de l'envoi de l'avis.");
@@ -71,9 +113,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: const AppDetailBar(title: 'Noter cet établissement'),
+      appBar: AppDetailBar(
+        title: _isEditing ? 'Modifier mon avis' : 'Noter cet établissement',
+      ),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: _isLoadingExisting
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -183,7 +229,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               
               // ── Submit Button ─────────────────────────────────────────────
               AppButton(
-                label: 'Envoyer mon avis',
+                label: _isEditing
+                    ? 'Enregistrer la modification'
+                    : 'Envoyer mon avis',
                 onTap: _submitReview,
                 variant: AppButtonVariant.primary,
                 icon: _isSubmitting ? null : LucideIcons.send,

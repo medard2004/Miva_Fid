@@ -43,7 +43,8 @@ IconData categoryIcon(String category) {
       c.contains('boulang')) {
     return LucideIcons.coffee;
   }
-  if (c.contains('bistrot') ||
+  if (c.contains('restauration') ||
+      c.contains('bistrot') ||
       c.contains('cuisine') ||
       c.contains('restaurant') ||
       c.contains('food')) {
@@ -52,10 +53,29 @@ IconData categoryIcon(String category) {
   if (c.contains('parfum') || c.contains('cosmét')) {
     return LucideIcons.sparkles;
   }
-  if (c.contains('boutique') ||
-      c.contains('mode') ||
+  if (c.contains('mode') ||
+      c.contains('habillement') ||
+      c.contains('boutique') ||
       c.contains('prêt-à-porter')) {
-    return LucideIcons.shoppingBag;
+    return LucideIcons.shirt;
+  }
+  if (c.contains('commerce') ||
+      c.contains('distribution') ||
+      c.contains('supérette') ||
+      c.contains('superette')) {
+    return LucideIcons.shoppingCart;
+  }
+  if (c.contains('loisir') || c.contains('divertissement')) {
+    return LucideIcons.ticket;
+  }
+  if (c.contains('sport') || c.contains('fitness')) {
+    return LucideIcons.dumbbell;
+  }
+  if (c.contains('service') || c.contains('prestation')) {
+    return LucideIcons.briefcase;
+  }
+  if (c.contains('autre')) {
+    return LucideIcons.layoutGrid;
   }
   if (c.contains('pharmacie') || c.contains('santé')) {
     return LucideIcons.pill;

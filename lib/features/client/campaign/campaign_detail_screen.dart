@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:miva_fid/core/api/config/api_constants.dart';
+import 'package:miva_fid/core/api/providers/api_providers.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_radius.dart';
 import 'package:miva_fid/features/client/core/theme/app_shadows.dart';
@@ -11,7 +13,7 @@ import 'package:miva_fid/features/client/widgets/shared/app_detail_bar.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:go_router/go_router.dart';
 
-class CampaignDetailScreen extends StatefulWidget {
+class CampaignDetailScreen extends ConsumerStatefulWidget {
   const CampaignDetailScreen({
     super.key,
     required this.campaignId,
@@ -32,10 +34,33 @@ class CampaignDetailScreen extends StatefulWidget {
   final String? cardId;
 
   @override
-  State<CampaignDetailScreen> createState() => _CampaignDetailScreenState();
+  ConsumerState<CampaignDetailScreen> createState() =>
+      _CampaignDetailScreenState();
 }
 
-class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
+class _CampaignDetailScreenState extends ConsumerState<CampaignDetailScreen> {
+  bool _hasReviewed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.campaignType == 'review' && widget.cardId != null) {
+      _checkExistingReview();
+    }
+  }
+
+  Future<void> _checkExistingReview() async {
+    try {
+      final res = await ref.read(apiClientProvider).dio.get(
+        '/reviews/mine',
+        queryParameters: {'card_id': widget.cardId},
+      );
+      final review = res.data is Map ? res.data['review'] : null;
+      if (review != null && mounted) {
+        setState(() => _hasReviewed = true);
+      }
+    } catch (_) {}
+  }
   @override
   Widget build(BuildContext context) {
     final hasImage = widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
@@ -209,9 +234,14 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
               ],
               if (widget.campaignType == 'review' && widget.cardId != null) ...[
                 AppButton(
-                  label: "Laisser un avis",
-                  onTap: () {
-                    context.push('/client/review/${widget.cardId}');
+                  label: _hasReviewed ? 'Modifier mon avis' : 'Laisser un avis',
+                  onTap: () async {
+                    final saved = await context.push<bool>(
+                      '/client/review/${widget.cardId}',
+                    );
+                    if (saved == true && mounted) {
+                      setState(() => _hasReviewed = true);
+                    }
                   },
                   icon: LucideIcons.star,
                   variant: AppButtonVariant.primary,

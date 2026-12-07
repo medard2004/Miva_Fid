@@ -9,7 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../notifications/notification_destination.dart';
 import '../router/app_router.dart';
 import 'app_notification_service.dart';
-import 'web_push_interop_types.dart';
+import 'web_push_interop.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._();
@@ -268,7 +268,14 @@ class NotificationService {
   }
 
   Future<WebPushPermissionState> getWebPermissionState() async {
-    if (!kIsWeb || Firebase.apps.isEmpty) return WebPushPermissionState.unsupported;
+    if (!kIsWeb) return WebPushPermissionState.unsupported;
+    // Lire directement le statut réel du navigateur (synchrone via JS interop)
+    // sans attendre le chargement complet de Firebase SDK.
+    final jsState = await getWebPushState();
+    if (jsState != WebPushPermissionState.unsupported) {
+      return jsState;
+    }
+    if (Firebase.apps.isEmpty) return WebPushPermissionState.unsupported;
     try {
       final settings = await _messaging.getNotificationSettings();
       return switch (settings.authorizationStatus) {
@@ -290,6 +297,16 @@ class NotificationService {
   }
 
   Future<bool> requestPermissionFromUserGesture() async {
+    if (kIsWeb) {
+      final res = await requestWebPushPermission();
+      if (res != 'unsupported') {
+        if (res == 'granted') {
+          unawaited(ensureMessagingServiceWorkerReady());
+          return true;
+        }
+        return false;
+      }
+    }
     if (Firebase.apps.isEmpty) return false;
     try {
       final settings = await _messaging.requestPermission(

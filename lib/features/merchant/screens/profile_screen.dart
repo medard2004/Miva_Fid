@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/services/app_notification_service.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
+import '../../onboarding/widgets/business_sector_picker_field.dart';
 import '../models/restaurant_account.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
@@ -541,10 +542,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   : null,
                             ),
                             const SizedBox(height: 14),
-                            _buildModernField(
-                              label: t.merchantProfileCategoryLabel,
-                              controller: _categoryController,
-                              icon: LucideIcons.tag,
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                t.merchantProfileCategoryLabel,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            BusinessSectorPickerField(
+                              value: _categoryController.text,
+                              fillColor: AppColors.background,
+                              onChanged: (v) {
+                                setState(() {
+                                  _categoryController.text = v;
+                                });
+                              },
                               validator: (v) => (v == null || v.trim().isEmpty)
                                   ? 'La catégorie est obligatoire.'
                                   : null,

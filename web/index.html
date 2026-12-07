@@ -47,9 +47,14 @@
   <script>
     window.deferredPWAInstallPrompt = null;
     window.isPWAInstalled = function() {
-      return window.matchMedia('(display-mode: standalone)').matches ||
+      var standalone = window.matchMedia('(display-mode: standalone)').matches ||
         window.matchMedia('(display-mode: minimal-ui)').matches ||
         window.navigator.standalone === true;
+      if (standalone) return true;
+      try {
+        if (localStorage.getItem('mivafid_pwa_installed') === '1') return true;
+      } catch (_) {}
+      return false;
     };
 
     window.promptPWAInstall = async function() {
@@ -58,7 +63,48 @@
       promptEvent.prompt();
       var choice = await promptEvent.userChoice;
       window.deferredPWAInstallPrompt = null;
-      return !!(choice && choice.outcome === 'accepted');
+      if (choice && choice.outcome === 'accepted') {
+        try { localStorage.setItem('mivafid_pwa_installed', '1'); } catch (_) {}
+        return true;
+      }
+      return false;
+    };
+
+    // Pont synchrone pour vérifier / demander l'autorisation Web Push sans attendre Firebase SDK.
+    window.__mivaWebPush = {
+      getState: function() {
+        var ua = navigator.userAgent || '';
+        var isIos = /iphone|ipad|ipod/i.test(ua);
+        var standalone = window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: minimal-ui)').matches ||
+          window.navigator.standalone === true;
+        if (isIos && !standalone) {
+          return 'ios_install_required';
+        }
+        if (!('Notification' in window)) {
+          return 'unsupported';
+        }
+        return Notification.permission || 'default';
+      },
+      ensureServiceWorker: async function() {
+        if (!('serviceWorker' in navigator)) return false;
+        try {
+          await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+          await navigator.serviceWorker.ready;
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+      requestPermission: async function() {
+        if (!('Notification' in window)) return 'unsupported';
+        try {
+          var res = await Notification.requestPermission();
+          return res || 'default';
+        } catch (_) {
+          return 'denied';
+        }
+      }
     };
 
     (function setupLandingInstallBanner() {
@@ -96,13 +142,18 @@
 
       window.addEventListener('beforeinstallprompt', function(e) {
         e.preventDefault();
+        // Si le navigateur propose à nouveau l'installation, la PWA n'est pas/plus installée.
+        try { localStorage.removeItem('mivafid_pwa_installed'); } catch (_) {}
         window.deferredPWAInstallPrompt = e;
+        window.dispatchEvent(new CustomEvent('mivafid-pwa-prompt-ready'));
         showBanner(false);
       });
 
       window.addEventListener('appinstalled', function() {
         window.deferredPWAInstallPrompt = null;
+        try { localStorage.setItem('mivafid_pwa_installed', '1'); } catch (_) {}
         removeBanner();
+        window.dispatchEvent(new CustomEvent('mivafid-pwa-installed'));
         console.log('PWA Miva Fid installée avec succès !');
       });
 

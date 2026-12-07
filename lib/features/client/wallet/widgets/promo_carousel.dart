@@ -22,6 +22,9 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
   final PageController _pageController = PageController(viewportFraction: 1.0);
   Timer? _timer;
   int _currentPage = 0;
+  int _bannerCount = 0;
+
+  static const Duration _autoScrollInterval = Duration(seconds: 8);
 
   static final List<List<Color>> _colorPalettes = [
     const [Color(0xFF3B1F83), Color(0xFF1E0F45)],
@@ -36,18 +39,37 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
   @override
   void initState() {
     super.initState();
+  }
+
+  void _syncAutoScroll(int count) {
+    if (_bannerCount == count) {
+      if (count >= 2 && (_timer == null || !_timer!.isActive)) {
+        _startTimer();
+      }
+      return;
+    }
+    _bannerCount = count;
+    if (count < 2 || isDismissedForSession) {
+      _timer?.cancel();
+      _timer = null;
+      if (_currentPage != 0 && _pageController.hasClients) {
+        _currentPage = 0;
+        _pageController.jumpToPage(0);
+      }
+      return;
+    }
     _startTimer();
   }
 
   void _startTimer() {
     _timer?.cancel();
-    if (!isDismissedForSession) {
-      _timer = Timer.periodic(const Duration(seconds: 5), (Timer timer) {
-        if (_pageController.hasClients) {
+    if (!isDismissedForSession && _bannerCount >= 2) {
+      _timer = Timer.periodic(_autoScrollInterval, (Timer timer) {
+        if (_pageController.hasClients && _bannerCount >= 2) {
           _currentPage++;
           _pageController.animateToPage(
             _currentPage,
-            duration: const Duration(milliseconds: 500),
+            duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOut,
           );
         }
@@ -154,8 +176,14 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
     );
 
     if (banners.isEmpty) {
+      _syncAutoScroll(0);
       return const SizedBox.shrink();
     }
+
+    final canLoop = banners.length >= 2;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncAutoScroll(banners.length);
+    });
 
     return SizedBox(
       height: 110,
@@ -163,6 +191,10 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
         children: [
           PageView.builder(
             controller: _pageController,
+            physics: canLoop
+                ? const PageScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
+            itemCount: canLoop ? null : 1,
             onPageChanged: (index) {
               _currentPage = index;
             },
