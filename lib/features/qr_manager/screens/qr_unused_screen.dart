@@ -11,7 +11,7 @@ import '../services/qr_pdf_batch_service.dart';
 import 'qr_activation_screen.dart';
 import 'qr_batch_creation_sheet.dart';
 
-/// Page 2 : Générer de nouveaux QR codes vides et voir la liste des QR codes vides disponibles.
+/// Page 2 : Créer un lot et attribuer un lien aux QR codes vides (grille 2 colonnes).
 class QrUnusedScreen extends ConsumerStatefulWidget {
   const QrUnusedScreen({super.key});
 
@@ -60,294 +60,303 @@ class _QrUnusedScreenState extends ConsumerState<QrUnusedScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => ref.read(qrCodesProvider.notifier).loadAll(),
-          child: ListView(
-            padding: const EdgeInsets.all(Sp.md),
-            children: [
-              // 1. Carte d'action : Générer de nouveaux QR codes vides
-              Container(
-                padding: const EdgeInsets.all(Sp.md),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF7C3AED), Color(0xFF6D28D9)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF7C3AED).withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: RefreshIndicator(
+              onRefresh: () => ref.read(qrCodesProvider.notifier).loadAll(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  qrCodesAsync.when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.all(48),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(LucideIcons.printer,
-                              color: Colors.white, size: 22),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Générer & Imprimer des QR Vides',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
+                    error: (err, _) => Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Erreur: $err'),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Créez une nouvelle série de stickers vierges au design officiel MivaFid prêts à emporter sur le terrain.',
-                      style: TextStyle(color: Colors.white70, fontSize: 12.5),
-                    ),
-                    const SizedBox(height: Sp.md),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _openBatchCreation,
-                        icon: const Icon(LucideIcons.plus, size: 18),
-                        label: const Text('Créer un lot de QR codes vides'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF7C3AED),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: Sp.lg),
+                    data: (allList) {
+                      final unassignedList = allList
+                          .where((qr) => qr.status == QrCodeStatus.unassigned)
+                          .toList();
 
-              // 2. Titre de section & Recherche
-              qrCodesAsync.when(
-                loading: () => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: CircularProgressIndicator(),
-                  ),
-                ),
-                error: (err, _) => Text('Erreur: $err'),
-                data: (allList) {
-                  // Filtre uniquement les QR codes non assignés / vides
-                  final unassignedList = allList
-                      .where((qr) => qr.status == QrCodeStatus.unassigned)
-                      .toList();
+                      final filtered = unassignedList.where((qr) {
+                        if (_searchQuery.isEmpty) return true;
+                        return qr.code.toLowerCase().contains(_searchQuery) ||
+                            qr.batchId.toLowerCase().contains(_searchQuery);
+                      }).toList();
 
-                  final filtered = unassignedList.where((qr) {
-                    if (_searchQuery.isEmpty) return true;
-                    return qr.code.toLowerCase().contains(_searchQuery) ||
-                        qr.batchId.toLowerCase().contains(_searchQuery);
-                  }).toList();
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // Barre d'actions légère (stock + Nouveau lot + Imprimer)
                           Row(
                             children: [
-                              Text(
-                                'QR Codes Vides Disponibles',
-                                style: AppTextStyles.labelBold().copyWith(fontSize: 15),
-                              ),
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
+                                  color: const Color(0xFF7C3AED)
+                                      .withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  '${unassignedList.length} en stock',
+                                  '${unassignedList.length} disponible${unassignedList.length > 1 ? 's' : ''}',
                                   style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFFD97706),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF7C3AED),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              if (filtered.isNotEmpty)
+                                IconButton(
+                                  tooltip: 'Imprimer en A5',
+                                  onPressed: () {
+                                    QrPdfBatchService.printOrShare(
+                                      qrCodes: filtered,
+                                      layout: QrPrintLayout.standDisplayA5,
+                                      batchTitle: 'Affiches_A5_MivaFid',
+                                    );
+                                  },
+                                  icon: Icon(
+                                    LucideIcons.printer,
+                                    size: 19,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              const SizedBox(width: 4),
+                              FilledButton.icon(
+                                onPressed: _openBatchCreation,
+                                icon: const Icon(LucideIcons.plus, size: 16),
+                                label: const Text('Nouveau lot'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF7C3AED),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          if (filtered.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () {
-                                QrPdfBatchService.printOrShare(
-                                  qrCodes: filtered,
-                                  layout: QrPrintLayout.stickersGrid12,
-                                  batchTitle: 'Planche_Vides',
+                          const SizedBox(height: 12),
+
+                          // Champ de recherche compact
+                          TextField(
+                            controller: _searchController,
+                            onChanged: (val) => setState(
+                              () => _searchQuery = val.trim().toLowerCase(),
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Rechercher un code ou un lot…',
+                              prefixIcon: const Icon(LucideIcons.search, size: 18),
+                              isDense: true,
+                              filled: true,
+                              fillColor: AppColors.surface,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: AppColors.border),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: AppColors.border.withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+
+                          if (filtered.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Sp.lg,
+                                vertical: Sp.xl,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: AppColors.border.withValues(alpha: 0.6),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    LucideIcons.qrCode,
+                                    size: 40,
+                                    color: AppColors.textSecondary
+                                        .withValues(alpha: 0.4),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    unassignedList.isEmpty
+                                        ? 'Aucun QR code vide'
+                                        : 'Aucun résultat',
+                                    style: AppTextStyles.labelBold(),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    unassignedList.isEmpty
+                                        ? 'Appuyez sur « Nouveau lot » pour générer vos affiches A5.'
+                                        : 'Essayez avec un autre code ou lot.',
+                                    textAlign: TextAlign.center,
+                                    style: AppTextStyles.caption().copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final cols = constraints.maxWidth >= 680
+                                    ? 3
+                                    : 2;
+                                return GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: filtered.length,
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: cols,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.80,
+                                  ),
+                                  itemBuilder: (_, index) =>
+                                      _buildUnusedGridCard(filtered[index]),
                                 );
                               },
-                              icon: const Icon(LucideIcons.printer, size: 14),
-                              label: const Text('Tout imprimer',
-                                  style: TextStyle(fontSize: 12)),
                             ),
                         ],
-                      ),
-                      const SizedBox(height: Sp.sm),
-
-                      // Champ de recherche
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (val) =>
-                            setState(() => _searchQuery = val.trim().toLowerCase()),
-                        decoration: InputDecoration(
-                          hintText: 'Filtrer par code (ex: MVF-...) ou lot...',
-                          prefixIcon: const Icon(LucideIcons.search, size: 18),
-                          filled: true,
-                          fillColor: AppColors.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: Sp.md),
-
-                      if (filtered.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(Sp.xl),
-                          alignment: Alignment.center,
-                          child: Column(
-                            children: [
-                              Icon(LucideIcons.box,
-                                  size: 48,
-                                  color: AppColors.textSecondary.withValues(alpha: 0.4)),
-                              const SizedBox(height: Sp.sm),
-                              Text(
-                                unassignedList.isEmpty
-                                    ? 'Aucun QR code vide en stock'
-                                    : 'Aucun résultat trouvé pour votre recherche',
-                                style: AppTextStyles.labelBold(),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                unassignedList.isEmpty
-                                    ? 'Générez un nouveau lot pour obtenir des QR codes prêts à être imprimés et assignés.'
-                                    : 'Essayez avec un autre code ou lot.',
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.caption().copyWith(
-                                    color: AppColors.textSecondary),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        ...filtered.map((qr) => _buildUnusedCard(qr)),
-                    ],
-                  );
-                },
+                      );
+                    },
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildUnusedCard(ManagedQrCode qr) {
+  Widget _buildUnusedGridCard(ManagedQrCode qr) {
     final redirectUrl = qr.buildRedirectUrl();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: Sp.sm),
-      padding: const EdgeInsets.all(Sp.sm + 4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-      ),
-      child: Row(
-        children: [
-          // QR officiel miniature
-          MivaQrCode(
-            data: redirectUrl,
-            size: 54,
-            showLogo: true,
-            padding: const EdgeInsets.all(3),
-            borderRadius: BorderRadius.circular(8),
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: () => _openAssign(qr),
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: AppColors.border.withValues(alpha: 0.65),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-
-          // Code et lot
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      qr.code,
-                      style: AppTextStyles.labelBold().copyWith(
-                        fontSize: 16,
-                        letterSpacing: 1.1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // En-tête minimal : badge Vierge + icône lien
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'Vierge',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF7C3AED),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'Vierge',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFD97706),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Lot : ${qr.batchId}',
-                  style: AppTextStyles.caption().copyWith(
+                  ),
+                  Icon(
+                    LucideIcons.link,
+                    size: 14,
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                  ),
+                ],
+              ),
+
+              // QR Code centré
+              Expanded(
+                child: Center(
+                  child: MivaQrCode(
+                    data: redirectUrl,
+                    size: 96,
+                    showLogo: true,
+                    padding: const EdgeInsets.all(4),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-              ],
-            ),
-          ),
-
-          // Bouton d'action "Mettre un lien"
-          ElevatedButton.icon(
-            onPressed: () => _openAssign(qr),
-            icon: const Icon(LucideIcons.link, size: 14),
-            label: const Text('Mettre un lien'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF7C3AED),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
               ),
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
+
+              const SizedBox(height: 6),
+
+              // ID du QR dans l'app + action discrète
+              Text(
+                qr.code,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelBold().copyWith(
+                  fontSize: 13.5,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Attribuer un lien',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF7C3AED).withValues(alpha: 0.85),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

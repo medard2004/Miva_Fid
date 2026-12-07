@@ -21,7 +21,7 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
   int _selectedCount = 12;
   late TextEditingController _batchIdController;
   late TextEditingController _notesController;
-  QrPrintLayout _selectedLayout = QrPrintLayout.stickersGrid12;
+  QrPrintLayout _selectedLayout = QrPrintLayout.standDisplayA5;
   bool _isGenerating = false;
 
   @override
@@ -138,7 +138,7 @@ class _QrBatchCreationSheetState extends ConsumerState<QrBatchCreationSheet> {
                         style: AppTextStyles.labelBold().copyWith(fontSize: 16),
                       ),
                       Text(
-                        'Générez une planche de stickers prêts à être collés sur le terrain',
+                        'Générez vos affiches A5 HD prêtes à imprimer',
                         style: AppTextStyles.caption().copyWith(
                           fontSize: 12,
                           color: AppColors.textSecondary,

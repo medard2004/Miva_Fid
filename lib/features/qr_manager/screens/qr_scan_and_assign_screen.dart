@@ -13,17 +13,24 @@ import '../providers/qr_manager_providers.dart';
 
 /// Page 1 : Scanner un QR code vide et y associer directement un lien.
 class QrScanAndAssignScreen extends ConsumerStatefulWidget {
-  const QrScanAndAssignScreen({super.key});
+  const QrScanAndAssignScreen({
+    super.key,
+    this.isActive = true,
+  });
+
+  final bool isActive;
 
   @override
   ConsumerState<QrScanAndAssignScreen> createState() =>
       _QrScanAndAssignScreenState();
 }
 
-class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
-  late final MobileScannerController _scannerController;
+class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen>
+    with WidgetsBindingObserver {
+  MobileScannerController? _scannerController;
   final TextEditingController _manualCodeController = TextEditingController();
 
+  bool _isCameraActive = false;
   bool _isProcessing = false;
   String? _scannedCode;
   ManagedQrCode? _detectedQr;
@@ -37,16 +44,57 @@ class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didUpdateWidget(covariant QrScanAndAssignScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive && !widget.isActive) {
+      _stopCamera();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _stopCamera();
+    }
+  }
+
+  void _startCamera() {
+    if (_isCameraActive) return;
+    _scannerController?.dispose();
     _scannerController = MobileScannerController(
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
       torchEnabled: false,
+      autoStart: true,
     );
+    setState(() => _isCameraActive = true);
+  }
+
+  void _stopCamera() {
+    final ctrl = _scannerController;
+    _scannerController = null;
+    if (ctrl != null) {
+      ctrl.stop();
+      ctrl.dispose();
+    }
+    if (mounted && _isCameraActive) {
+      setState(() => _isCameraActive = false);
+    } else {
+      _isCameraActive = false;
+    }
   }
 
   @override
   void dispose() {
-    _scannerController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _scannerController?.dispose();
+    _scannerController = null;
     _manualCodeController.dispose();
     _urlController.dispose();
     _merchantNameController.dispose();
@@ -59,6 +107,7 @@ class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
     final raw = capture.barcodes.first.rawValue;
     if (raw == null || raw.trim().isEmpty) return;
 
+    _stopCamera();
     _handleCode(raw);
   }
 
@@ -370,137 +419,197 @@ class _QrScanAndAssignScreenState extends ConsumerState<QrScanAndAssignScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            // Zone d'instructions
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.2),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                children: [
+                  // Zone Scanner Caméra (activation manuelle, fermeture auto)
+                  Expanded(
+                    child: _isCameraActive && _scannerController != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                MobileScanner(
+                                  controller: _scannerController!,
+                                  onDetect: _onBarcodeDetected,
+                                ),
+                                Container(
+                                  width: 210,
+                                  height: 210,
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: const Color(0xFF7C3AED),
+                                      width: 3,
+                                    ),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 12,
+                                  right: 12,
+                                  child: Row(
+                                    children: [
+                                      IconButton.filled(
+                                        tooltip: 'Flash',
+                                        icon: const Icon(LucideIcons.zap, size: 18),
+                                        style: IconButton.styleFrom(
+                                          backgroundColor:
+                                              Colors.black.withValues(alpha: 0.55),
+                                        ),
+                                        onPressed: () =>
+                                            _scannerController?.toggleTorch(),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      IconButton.filled(
+                                        tooltip: 'Fermer la caméra',
+                                        icon: const Icon(LucideIcons.x, size: 18),
+                                        style: IconButton.styleFrom(
+                                          backgroundColor:
+                                              Colors.black.withValues(alpha: 0.55),
+                                        ),
+                                        onPressed: _stopCamera,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: AppColors.border.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 68,
+                                  height: 68,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF7C3AED)
+                                        .withValues(alpha: 0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.camera,
+                                    color: Color(0xFF7C3AED),
+                                    size: 30,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Scanner un QR code',
+                                  style: AppTextStyles.labelBold()
+                                      .copyWith(fontSize: 16),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Activez la caméra pour lire un QR code et y associer un lien.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.caption().copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                FilledButton.icon(
+                                  onPressed: _startCamera,
+                                  icon: const Icon(LucideIcons.camera, size: 18),
+                                  label: const Text('Activer la caméra'),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF7C3AED),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                      vertical: 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(LucideIcons.camera,
-                        color: Color(0xFF7C3AED), size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Pointez la caméra sur un QR code pré-imprimé pour y placer directement son lien.',
-                        style: AppTextStyles.caption().copyWith(
-                          color: const Color(0xFF7C3AED),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
 
-            // Zone Scanner Caméra
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Stack(
-                    alignment: Alignment.center,
+                  const SizedBox(height: 12),
+
+                  // Saisie Manuelle en bas (compacte)
+                  Row(
                     children: [
-                      MobileScanner(
-                        controller: _scannerController,
-                        onDetect: _onBarcodeDetected,
-                      ),
-
-                      // Cadre viseur
-                      Container(
-                        width: 220,
-                        height: 220,
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: const Color(0xFF7C3AED),
-                            width: 3,
+                      Expanded(
+                        child: TextField(
+                          controller: _manualCodeController,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: InputDecoration(
+                            hintText: 'Code manuel (ex: MVF-8K9P)',
+                            prefixIcon: const Icon(LucideIcons.hash, size: 18),
+                            filled: true,
+                            fillColor: AppColors.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: AppColors.border.withValues(alpha: 0.7),
+                              ),
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(20),
+                          onSubmitted: (val) {
+                            if (val.trim().isNotEmpty) {
+                              _handleCode(val);
+                            }
+                          },
                         ),
                       ),
-
-                      // Contrôle Flash
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: IconButton.filled(
-                          icon: const Icon(LucideIcons.zap, size: 18),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.black.withValues(alpha: 0.5),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          final val = _manualCodeController.text.trim();
+                          if (val.isNotEmpty) {
+                            _handleCode(val);
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF7C3AED),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          onPressed: () => _scannerController.toggleTorch(),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
                         ),
+                        child: const Text('OK'),
                       ),
                     ],
-                  ),
-                ),
-              ),
-            ),
-
-            // Saisie Manuelle en bas (alternative si caméra non disponible)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _manualCodeController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: InputDecoration(
-                        hintText: 'Ou saisissez le code (ex: MVF-8K9P)',
-                        prefixIcon: const Icon(LucideIcons.hash, size: 18),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.border),
-                        ),
-                      ),
-                      onSubmitted: (val) {
-                        if (val.trim().isNotEmpty) {
-                          _handleCode(val);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () {
-                      final val = _manualCodeController.text.trim();
-                      if (val.isNotEmpty) {
-                        _handleCode(val);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF7C3AED),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                    ),
-                    child: const Text('Valider'),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

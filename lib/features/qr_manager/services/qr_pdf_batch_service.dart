@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -7,44 +7,62 @@ import 'qr_image_renderer.dart';
 
 /// Style d'impression de lot de QR codes.
 enum QrPrintLayout {
-  /// Planche de 12 stickers par page A4 (3 colonnes x 4 lignes) - Idéal autocollants comptoir / tables.
+  /// Affiche / Présentoir individuel A5 HD (1 QR par page, sans ID imprimé).
+  standDisplayA5,
+
+  /// Planche de 12 stickers par page A4 (3 colonnes x 4 lignes).
   stickersGrid12,
 
-  /// Planche de 24 stickers par page A4 (4 colonnes x 6 lignes) - Petit format adhésif.
-  stickersGrid24,
-
-  /// Chevalet / Présentoir de comptoir individuel A5 (2 par page).
-  standDisplayA5;
+  /// Planche de 24 stickers par page A4 (4 colonnes x 6 lignes).
+  stickersGrid24;
 
   String get label {
     switch (this) {
+      case QrPrintLayout.standDisplayA5:
+        return 'Affiche A5 HD — 1 QR par page (Recommandé)';
       case QrPrintLayout.stickersGrid12:
         return 'Planche A4 — 12 Stickers (65 x 65 mm)';
       case QrPrintLayout.stickersGrid24:
         return 'Planche A4 — 24 Stickers (45 x 45 mm)';
-      case QrPrintLayout.standDisplayA5:
-        return 'Présentoirs de comptoir — Format A5';
     }
   }
 }
 
 /// Service pour générer et imprimer des séries de QR codes physiques MivaFid en PDF.
 class QrPdfBatchService {
+  static Future<Uint8List?> _loadBrandLogo() async {
+    try {
+      final data = await rootBundle.load('assets/images/logo_mivaFid_icon.png');
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Génère le document PDF complet pour une liste de [ManagedQrCode].
   static Future<Uint8List> generateBatchPdf({
     required List<ManagedQrCode> qrCodes,
-    QrPrintLayout layout = QrPrintLayout.stickersGrid12,
+    QrPrintLayout layout = QrPrintLayout.standDisplayA5,
     String? batchTitle,
   }) async {
-    final pdf = pw.Document();
+    pw.ThemeData? theme;
+    try {
+      final regular = await PdfGoogleFonts.plusJakartaSansRegular();
+      final bold = await PdfGoogleFonts.plusJakartaSansBold();
+      theme = pw.ThemeData.withFont(base: regular, bold: bold);
+    } catch (_) {}
 
-    // Rendu haute fidélité préalable de tous les QR codes en PNG
+    final pdf = pw.Document(theme: theme);
+    final logoBytes = await _loadBrandLogo();
+    final qrDimension = layout == QrPrintLayout.standDisplayA5 ? 1600.0 : 600.0;
+
+    // Rendu haute définition préalable de tous les QR codes en PNG
     final qrImages = <String, Uint8List>{};
     for (final item in qrCodes) {
       final redirectUrl = item.buildRedirectUrl();
       final bytes = await QrImageRenderer.renderQrToPngBytes(
         data: redirectUrl,
-        outputDimension: 500,
+        outputDimension: qrDimension,
       );
       if (bytes != null) {
         qrImages[item.code] = bytes;
@@ -52,6 +70,15 @@ class QrPdfBatchService {
     }
 
     switch (layout) {
+      case QrPrintLayout.standDisplayA5:
+        _buildStandDisplays(
+          pdf: pdf,
+          qrCodes: qrCodes,
+          qrImages: qrImages,
+          logoBytes: logoBytes,
+        );
+        break;
+
       case QrPrintLayout.stickersGrid12:
         _buildStickersGrid(
           pdf: pdf,
@@ -73,21 +100,12 @@ class QrPdfBatchService {
           batchTitle: batchTitle,
         );
         break;
-
-      case QrPrintLayout.standDisplayA5:
-        _buildStandDisplays(
-          pdf: pdf,
-          qrCodes: qrCodes,
-          qrImages: qrImages,
-          batchTitle: batchTitle,
-        );
-        break;
     }
 
     return pdf.save();
   }
 
-  /// Construit les pages de planches de stickers sous forme de grille.
+  /// Construit les planches de stickers (sans ID imprimé).
   static void _buildStickersGrid({
     required pw.Document pdf,
     required List<ManagedQrCode> qrCodes,
@@ -114,12 +132,11 @@ class QrPdfBatchService {
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                // En-tête discret de la planche
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text(
-                      'MivaFid — Planche de QR Codes Pré-imprimés',
+                      'MivaFid — Planche de QR Codes',
                       style: pw.TextStyle(
                         fontSize: 9,
                         color: PdfColors.grey600,
@@ -133,8 +150,6 @@ class QrPdfBatchService {
                   ],
                 ),
                 pw.SizedBox(height: 10),
-
-                // Grille de stickers
                 pw.Expanded(
                   child: pw.GridView(
                     crossAxisCount: columns,
@@ -159,7 +174,7 @@ class QrPdfBatchService {
     }
   }
 
-  /// Sticker individuel avec design officiel, cadre arrondi et code court.
+  /// Sticker individuel sans ID imprimé.
   static pw.Widget _buildSingleSticker({
     required ManagedQrCode qr,
     required Uint8List? imageBytes,
@@ -176,21 +191,19 @@ class QrPdfBatchService {
         mainAxisAlignment: pw.MainAxisAlignment.center,
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          // Marque MivaFid
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
-              pw.Container(
-                width: 6,
-                height: 6,
-                decoration: pw.BoxDecoration(
-                  color: mivaPurple,
-                  shape: pw.BoxShape.circle,
+              pw.Text(
+                'Miva',
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: const PdfColor.fromInt(0xFF111827),
                 ),
               ),
-              pw.SizedBox(width: 4),
               pw.Text(
-                'MivaFid',
+                'fid',
                 style: pw.TextStyle(
                   fontSize: 10,
                   fontWeight: pw.FontWeight.bold,
@@ -200,8 +213,6 @@ class QrPdfBatchService {
             ],
           ),
           pw.SizedBox(height: 6),
-
-          // QR Code haute fidélité
           if (imageBytes != null)
             pw.Expanded(
               child: pw.Center(
@@ -222,31 +233,17 @@ class QrPdfBatchService {
                 ),
               ),
             ),
-
-          pw.SizedBox(height: 4),
-
-          // Code court lisible imprimé
-          pw.Text(
-            qr.code,
-            style: pw.TextStyle(
-              fontSize: 11,
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.black,
-              letterSpacing: 1.0,
-            ),
-          ),
-          pw.SizedBox(height: 2),
-
-          // Légende
+          pw.SizedBox(height: 6),
           pw.Text(
             qr.merchantName?.isNotEmpty == true
                 ? qr.merchantName!
-                : 'Scannez pour rejoindre',
+                : 'Carte de fidélité',
             maxLines: 1,
             overflow: pw.TextOverflow.clip,
-            style: const pw.TextStyle(
-              fontSize: 7.5,
-              color: PdfColors.grey700,
+            style: pw.TextStyle(
+              fontSize: 8.5,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.grey800,
             ),
           ),
         ],
@@ -254,108 +251,291 @@ class QrPdfBatchService {
     );
   }
 
-  /// Construit les présentoirs de comptoir format A5.
+  /// Construit 1 affiche A5 HD par QR code, inspirée du visuel officiel Mivafid
+  /// (logo, QR encadré, appel à l'action et process en 3 étapes, sans ID imprimé).
   static void _buildStandDisplays({
     required pw.Document pdf,
     required List<ManagedQrCode> qrCodes,
     required Map<String, Uint8List> qrImages,
-    String? batchTitle,
+    Uint8List? logoBytes,
   }) {
     const mivaPurple = PdfColor.fromInt(0xFF7C3AED);
+    const mivaSoftPurple = PdfColor.fromInt(0xFFEDE9FE);
+    const mivaDark = PdfColor.fromInt(0xFF111827);
+    const mivaMuted = PdfColor.fromInt(0xFF374151);
+
+    final logoImg = logoBytes != null ? pw.MemoryImage(logoBytes) : null;
 
     for (final qr in qrCodes) {
       final img = qrImages[qr.code];
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a5,
-          margin: const pw.EdgeInsets.all(32),
+          margin: pw.EdgeInsets.zero,
           build: (ctx) {
-            return pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            final pageW = PdfPageFormat.a5.width;
+            final pageH = PdfPageFormat.a5.height;
+
+            return pw.Stack(
               children: [
-                // Haut : Titre & Logo
-                pw.Column(
-                  children: [
-                    pw.Text(
-                      'MivaFid',
-                      style: pw.TextStyle(
-                        fontSize: 24,
-                        fontWeight: pw.FontWeight.bold,
-                        color: mivaPurple,
-                      ),
-                    ),
-                    pw.SizedBox(height: 12),
-                    pw.Text(
-                      qr.merchantName?.isNotEmpty == true
-                          ? qr.merchantName!
-                          : 'Votre Fidélité Récompensée',
-                      textAlign: pw.TextAlign.center,
-                      style: pw.TextStyle(
-                        fontSize: 20,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                      ),
-                    ),
-                    pw.SizedBox(height: 6),
-                    pw.Text(
-                      'Scannez ce QR code avec votre appareil photo pour profiter de votre programme',
-                      textAlign: pw.TextAlign.center,
-                      style: const pw.TextStyle(
-                        fontSize: 11,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                  ],
-                ),
+                // Fond blanc + rubans décoratifs haut-gauche et bas-droite
+                pw.Positioned.fill(
+                  child: pw.CustomPaint(
+                    size: PdfPoint(pageW, pageH),
+                    painter: (PdfGraphics canvas, PdfPoint size) {
+                      canvas
+                        ..setFillColor(PdfColors.white)
+                        ..drawRect(0, 0, size.x, size.y)
+                        ..fillPath();
 
-                // Milieu : Grand QR Code HD
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(14),
-                  decoration: pw.BoxDecoration(
-                    color: PdfColors.white,
-                    borderRadius: pw.BorderRadius.circular(20),
-                    border: pw.Border.all(color: PdfColors.grey300, width: 1.5),
+                      // Ruban doux haut-gauche
+                      canvas
+                        ..setFillColor(mivaSoftPurple)
+                        ..moveTo(0, size.y)
+                        ..lineTo(size.x * 0.42, size.y)
+                        ..curveTo(
+                          size.x * 0.28,
+                          size.y * 0.90,
+                          size.x * 0.12,
+                          size.y * 0.84,
+                          0,
+                          size.y * 0.81,
+                        )
+                        ..closePath()
+                        ..fillPath();
+
+                      // Ruban violet haut-gauche
+                      canvas
+                        ..setFillColor(mivaPurple)
+                        ..moveTo(0, size.y)
+                        ..lineTo(size.x * 0.27, size.y)
+                        ..curveTo(
+                          size.x * 0.17,
+                          size.y * 0.93,
+                          size.x * 0.08,
+                          size.y * 0.89,
+                          0,
+                          size.y * 0.87,
+                        )
+                        ..closePath()
+                        ..fillPath();
+
+                      // Ruban doux bas-droite
+                      canvas
+                        ..setFillColor(mivaSoftPurple)
+                        ..moveTo(size.x, 0)
+                        ..lineTo(size.x * 0.48, 0)
+                        ..curveTo(
+                          size.x * 0.66,
+                          size.y * 0.06,
+                          size.x * 0.84,
+                          size.y * 0.11,
+                          size.x,
+                          size.y * 0.15,
+                        )
+                        ..closePath()
+                        ..fillPath();
+
+                      // Ruban violet bas-droite
+                      canvas
+                        ..setFillColor(mivaPurple)
+                        ..moveTo(size.x, 0)
+                        ..lineTo(size.x * 0.60, 0)
+                        ..curveTo(
+                          size.x * 0.76,
+                          size.y * 0.04,
+                          size.x * 0.89,
+                          size.y * 0.07,
+                          size.x,
+                          size.y * 0.10,
+                        )
+                        ..closePath()
+                        ..fillPath();
+                    },
                   ),
-                  child: img != null
-                      ? pw.Image(pw.MemoryImage(img), width: 190, height: 190)
-                      : pw.BarcodeWidget(
-                          barcode: pw.Barcode.qrCode(),
-                          data: qr.buildRedirectUrl(),
-                          width: 170,
-                          height: 170,
-                        ),
                 ),
 
-                // Bas : Code court & instructions
-                pw.Column(
-                  children: [
-                    pw.Text(
-                      qr.code,
-                      style: pw.TextStyle(
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                        letterSpacing: 1.5,
+                // Contenu principal centré et aéré
+                pw.Padding(
+                  padding: const pw.EdgeInsets.fromLTRB(28, 30, 28, 34),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      // 1. Logo + Wordmark Mivafid
+                      pw.Column(
+                        children: [
+                          if (logoImg != null)
+                            pw.Container(
+                              width: 52,
+                              height: 52,
+                              decoration: pw.BoxDecoration(
+                                borderRadius: pw.BorderRadius.circular(14),
+                              ),
+                              child: pw.ClipRRect(
+                                horizontalRadius: 14,
+                                verticalRadius: 14,
+                                child: pw.Image(logoImg, fit: pw.BoxFit.cover),
+                              ),
+                            ),
+                          pw.SizedBox(height: 6),
+                          pw.RichText(
+                            text: pw.TextSpan(
+                              children: [
+                                pw.TextSpan(
+                                  text: 'Miva',
+                                  style: pw.TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: pw.FontWeight.bold,
+                                    color: mivaDark,
+                                  ),
+                                ),
+                                pw.TextSpan(
+                                  text: 'fid',
+                                  style: pw.TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: pw.FontWeight.bold,
+                                    color: mivaPurple,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (qr.locationLabel?.isNotEmpty == true) ...[
-                      pw.SizedBox(height: 4),
-                      pw.Text(
-                        qr.locationLabel!,
-                        style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
+
+                      // 2. QR Code HD encadré par 4 coins violets
+                      pw.SizedBox(
+                        width: 224,
+                        height: 224,
+                        child: pw.Stack(
+                          alignment: pw.Alignment.center,
+                          children: [
+                            pw.CustomPaint(
+                              size: const PdfPoint(224, 224),
+                              painter: (PdfGraphics canvas, PdfPoint size) {
+                                const cLen = 30.0;
+                                const pad = 4.0;
+                                canvas
+                                  ..setStrokeColor(mivaPurple)
+                                  ..setLineWidth(4.5);
+
+                                // Haut-gauche
+                                canvas
+                                  ..moveTo(pad, size.y - pad - cLen)
+                                  ..lineTo(pad, size.y - pad)
+                                  ..lineTo(pad + cLen, size.y - pad)
+                                  ..strokePath();
+                                // Haut-droite
+                                canvas
+                                  ..moveTo(size.x - pad - cLen, size.y - pad)
+                                  ..lineTo(size.x - pad, size.y - pad)
+                                  ..lineTo(size.x - pad, size.y - pad - cLen)
+                                  ..strokePath();
+                                // Bas-gauche
+                                canvas
+                                  ..moveTo(pad, pad + cLen)
+                                  ..lineTo(pad, pad)
+                                  ..lineTo(pad + cLen, pad)
+                                  ..strokePath();
+                                // Bas-droite
+                                canvas
+                                  ..moveTo(size.x - pad - cLen, pad)
+                                  ..lineTo(size.x - pad, pad)
+                                  ..lineTo(size.x - pad, pad + cLen)
+                                  ..strokePath();
+                              },
+                            ),
+                            if (img != null)
+                              pw.Image(
+                                pw.MemoryImage(img),
+                                width: 196,
+                                height: 196,
+                              )
+                            else
+                              pw.BarcodeWidget(
+                                barcode: pw.Barcode.qrCode(),
+                                data: qr.buildRedirectUrl(),
+                                width: 184,
+                                height: 184,
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      // 3. Appel à l'action
+                      pw.Column(
+                        children: [
+                          pw.Text(
+                            'SCANNEZ LE QR CODE',
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(
+                              fontSize: 16,
+                              fontWeight: pw.FontWeight.bold,
+                              color: mivaDark,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          pw.SizedBox(height: 4),
+                          pw.RichText(
+                            textAlign: pw.TextAlign.center,
+                            text: pw.TextSpan(
+                              style: pw.TextStyle(
+                                fontSize: 11,
+                                fontWeight: pw.FontWeight.bold,
+                                color: mivaDark,
+                              ),
+                              children: const [
+                                pw.TextSpan(
+                                  text: 'POUR ACCÉDER À VOTRE ',
+                                ),
+                                pw.TextSpan(
+                                  text: 'CARTE DE FIDÉLITÉ',
+                                  style: pw.TextStyle(color: mivaPurple),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // 4. Process en 3 étapes simples
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildProcessStep(
+                            label: 'Cumulez\ndes points',
+                            iconType: _A5StepIcon.gift,
+                            purple: mivaPurple,
+                            textColor: mivaMuted,
+                          ),
+                          pw.Container(
+                            width: 1,
+                            height: 44,
+                            color: mivaPurple.shade(0.35),
+                          ),
+                          _buildProcessStep(
+                            label: 'Profitez\nd\'avantages',
+                            iconType: _A5StepIcon.star,
+                            purple: mivaPurple,
+                            textColor: mivaMuted,
+                          ),
+                          pw.Container(
+                            width: 1,
+                            height: 44,
+                            color: mivaPurple.shade(0.35),
+                          ),
+                          _buildProcessStep(
+                            label: 'Soyez\nrécompensé',
+                            iconType: _A5StepIcon.crown,
+                            purple: mivaPurple,
+                            textColor: mivaMuted,
+                          ),
+                        ],
                       ),
                     ],
-                    pw.SizedBox(height: 8),
-                    pw.Text(
-                      'Sans téléchargement obligatoire • Prêt en 5 secondes',
-                      style: pw.TextStyle(
-                        fontSize: 9,
-                        color: mivaPurple,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             );
@@ -365,10 +545,99 @@ class QrPdfBatchService {
     }
   }
 
+  static pw.Widget _buildProcessStep({
+    required String label,
+    required _A5StepIcon iconType,
+    required PdfColor purple,
+    required PdfColor textColor,
+  }) {
+    return pw.SizedBox(
+      width: 96,
+      child: pw.Column(
+        children: [
+          pw.CustomPaint(
+            size: const PdfPoint(24, 24),
+            painter: (PdfGraphics canvas, PdfPoint size) {
+              canvas
+                ..setFillColor(purple)
+                ..setStrokeColor(purple)
+                ..setLineWidth(1.5);
+
+              switch (iconType) {
+                case _A5StepIcon.gift:
+                  // Boîte cadeau simple
+                  canvas
+                    ..drawRect(4, 2, 16, 10)
+                    ..fillPath()
+                    ..drawRect(2.5, 12.5, 19, 4)
+                    ..fillPath()
+                    ..setStrokeColor(PdfColors.white)
+                    ..setLineWidth(1.8)
+                    ..moveTo(12, 2)
+                    ..lineTo(12, 16.5)
+                    ..strokePath()
+                    ..setStrokeColor(purple)
+                    ..setLineWidth(1.8)
+                    ..drawEllipse(9.2, 18.5, 2.6, 2)
+                    ..strokePath()
+                    ..drawEllipse(14.8, 18.5, 2.6, 2)
+                    ..strokePath();
+                  break;
+
+                case _A5StepIcon.star:
+                  // Étoile 5 branches
+                  canvas
+                    ..moveTo(12, 23)
+                    ..lineTo(15.1, 15.8)
+                    ..lineTo(23, 15.0)
+                    ..lineTo(17.0, 9.8)
+                    ..lineTo(18.8, 2.0)
+                    ..lineTo(12, 6.1)
+                    ..lineTo(5.2, 2.0)
+                    ..lineTo(7.0, 9.8)
+                    ..lineTo(1.0, 15.0)
+                    ..lineTo(8.9, 15.8)
+                    ..closePath()
+                    ..fillPath();
+                  break;
+
+                case _A5StepIcon.crown:
+                  // Couronne simple
+                  canvas
+                    ..moveTo(3, 5)
+                    ..lineTo(21, 5)
+                    ..lineTo(22.5, 17)
+                    ..lineTo(16.5, 11.5)
+                    ..lineTo(12, 19.5)
+                    ..lineTo(7.5, 11.5)
+                    ..lineTo(1.5, 17)
+                    ..closePath()
+                    ..fillPath()
+                    ..drawRect(3, 2, 18, 2.2)
+                    ..fillPath();
+                  break;
+              }
+            },
+          ),
+          pw.SizedBox(height: 6),
+          pw.Text(
+            label,
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(
+              fontSize: 9.5,
+              fontWeight: pw.FontWeight.bold,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Déclenche directement le dialogue d'impression ou de partage système.
   static Future<void> printOrShare({
     required List<ManagedQrCode> qrCodes,
-    QrPrintLayout layout = QrPrintLayout.stickersGrid12,
+    QrPrintLayout layout = QrPrintLayout.standDisplayA5,
     String? batchTitle,
   }) async {
     final pdfBytes = await generateBatchPdf(
@@ -378,7 +647,9 @@ class QrPdfBatchService {
     );
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdfBytes,
-      name: '${batchTitle ?? "Planche_QR_MivaFid"}.pdf',
+      name: '${batchTitle ?? "Affiches_A5_MivaFid"}.pdf',
     );
   }
 }
+
+enum _A5StepIcon { gift, star, crown }

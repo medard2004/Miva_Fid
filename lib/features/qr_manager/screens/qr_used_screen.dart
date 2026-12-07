@@ -65,11 +65,14 @@ class _QrUsedScreenState extends ConsumerState<QrUsedScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => ref.read(qrCodesProvider.notifier).loadAll(),
-          child: ListView(
-            padding: const EdgeInsets.all(Sp.md),
-            children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: RefreshIndicator(
+              onRefresh: () => ref.read(qrCodesProvider.notifier).loadAll(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
               qrCodesAsync.when(
                 loading: () => const Center(
                   child: Padding(
@@ -188,7 +191,9 @@ class _QrUsedScreenState extends ConsumerState<QrUsedScreen> {
                   );
                 },
               ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

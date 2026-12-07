@@ -19,15 +19,9 @@ class QrAdminShellScreen extends ConsumerStatefulWidget {
 class _QrAdminShellScreenState extends ConsumerState<QrAdminShellScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _pages = const [
-    QrScanAndAssignScreen(), // Onglet 1 : Scanner & Lier
-    QrUnusedScreen(),        // Onglet 2 : QR Vides & Générateur
-    QrUsedScreen(),          // Onglet 3 : QR Utilisés & Liens
-  ];
-
   final List<String> _titles = const [
     'Scanner & Lier',
-    'QR Codes Vides & Lots',
+    'QR Codes Vides',
     'QR Codes Utilisés',
   ];
 
@@ -86,7 +80,11 @@ class _QrAdminShellScreenState extends ConsumerState<QrAdminShellScreen> {
       ),
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: [
+          QrScanAndAssignScreen(isActive: _currentIndex == 0),
+          const QrUnusedScreen(),
+          const QrUsedScreen(),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
