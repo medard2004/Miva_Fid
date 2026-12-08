@@ -535,60 +535,48 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
                 // 6. Footer Links & CTA Inscription établissement
                 if (_isLogin) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Sp.md,
-                      vertical: Sp.sm + 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.merchantTint,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: AppColors.merchant.withValues(alpha: 0.28),
-                      ),
-                    ),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        Text(
-                          'Vous êtes nouveau sur Miva Fid ?',
+                  Material(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      onTap: () {
+                        ref.read(onboardingNotifierProvider.notifier).reset();
+                        context.go('/auth/merchant/step1');
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Sp.md,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.border.withValues(alpha: 0.9),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            style: AppTextStyles.bodyMd().copyWith(
+                              color: AppColors.textPrimary,
+                              fontSize: 13.5,
+                            ),
+                            children: const [
+                              TextSpan(text: 'Nouveau sur Miva Fid ? '),
+                              TextSpan(
+                                text: 'Inscrivez votre établissement',
+                                style: TextStyle(
+                                  color: AppColors.merchant,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                           textAlign: TextAlign.center,
-                          style: AppTextStyles.bodyMd().copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13.5,
-                          ),
                         ),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            ref.read(onboardingNotifierProvider.notifier).reset();
-                            context.go('/auth/merchant/step1');
-                          },
-                          icon: const Icon(LucideIcons.store, size: 15),
-                          label: const Text('Inscrivez votre établissement'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.merchant,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            textStyle: AppTextStyles.labelBold().copyWith(
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: Sp.md),
