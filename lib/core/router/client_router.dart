@@ -33,6 +33,7 @@ import '../../features/client/profile/profile_screen.dart';
 import '../../features/client/profile/edit_profile_screen.dart';
 import '../../features/client/profile/edit_field_screen.dart';
 import '../../features/client/profile/edit_birthdate_screen.dart';
+import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/client/profile/verify_current_password_screen.dart';
 import '../../features/client/profile/set_new_password_screen.dart';
 import '../../features/client/settings/settings_screen.dart' as client_settings;
@@ -158,6 +159,10 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: _ClientAuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      if (location.startsWith('/q/')) {
+        return null;
+      }
 
       // Attendre la fin de l'hydratation au démarrage (F5 / Reload) pour
       // préserver l'URL exacte sans renvoyer vers /client/auth par erreur.
@@ -409,6 +414,14 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) {
           return _slide(ReviewScreen(
             cardId: state.pathParameters['cardId'] ?? '',
+          ));
+        },
+      ),
+      GoRoute(
+        path: '/q/:code',
+        pageBuilder: (_, state) {
+          return _slide(QrRedirectScreen(
+            code: state.pathParameters['code'] ?? '',
           ));
         },
       ),
