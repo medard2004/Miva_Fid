@@ -535,47 +535,30 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
 
                 // 6. Footer Links & CTA Inscription établissement
                 if (_isLogin) ...[
-                  Material(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: () {
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
                         ref.read(onboardingNotifierProvider.notifier).reset();
                         context.go('/auth/merchant/step1');
                       },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Sp.md,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: AppColors.border.withValues(alpha: 0.9),
-                            width: 1.2,
+                      child: Text.rich(
+                        TextSpan(
+                          style: AppTextStyles.bodyMd().copyWith(
+                            color: AppColors.textPrimary,
+                            fontSize: 13.5,
                           ),
-                        ),
-                        child: Text.rich(
-                          TextSpan(
-                            style: AppTextStyles.bodyMd().copyWith(
-                              color: AppColors.textPrimary,
-                              fontSize: 13.5,
-                            ),
-                            children: const [
-                              TextSpan(text: 'Nouveau sur Miva Fid ? '),
-                              TextSpan(
-                                text: 'Inscrivez votre établissement',
-                                style: TextStyle(
-                                  color: AppColors.merchant,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                          children: const [
+                            TextSpan(text: 'Nouveau sur Miva Fid ? '),
+                            TextSpan(
+                              text: 'Inscrivez votre établissement',
+                              style: TextStyle(
+                                color: AppColors.merchant,
+                                fontWeight: FontWeight.w700,
                               ),
-                            ],
-                          ),
-                          textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ),
