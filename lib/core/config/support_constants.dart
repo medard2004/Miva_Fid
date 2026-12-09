@@ -6,15 +6,15 @@ class SupportConstants {
   SupportConstants._();
 
   static const String email = 'digitalvisiontg@gmail.com';
-  static const String whatsappPrimaryDigits = '22872801075';
-  static const String whatsappSecondaryDigits = '22872957562';
-  static const String whatsappPrimaryDisplay = '+228 72 80 10 75';
-  static const String whatsappSecondaryDisplay = '+228 72 95 75 62';
+  static const String whatsappMivaFidDigits = '22872957562';
+  static const String whatsappDigitalVisionDigits = '22872801075';
+  static const String whatsappMivaFidDisplay = '+228 72 95 75 62';
+  static const String whatsappDigitalVisionDisplay = '+228 72 80 10 75';
   static const String phone = '+22872957562';
 
   static Future<bool> openWhatsApp({
     required String message,
-    String digits = whatsappPrimaryDigits,
+    String digits = whatsappMivaFidDigits,
   }) async {
     final uri = Uri.parse(
       'https://wa.me/$digits?text=${Uri.encodeComponent(message)}',

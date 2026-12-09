@@ -17,7 +17,7 @@ class ContactScreen extends ConsumerWidget {
   const ContactScreen({super.key});
 
   Future<void> _launchWhatsApp({
-    String digits = SupportConstants.whatsappPrimaryDigits,
+    String digits = SupportConstants.whatsappMivaFidDigits,
   }) async {
     final ok = await SupportConstants.openWhatsApp(
       digits: digits,
@@ -38,7 +38,7 @@ class ContactScreen extends ConsumerWidget {
   }
 
   Future<void> _launchPhone({
-    String phoneNumber = '+${SupportConstants.whatsappPrimaryDigits}',
+    String phoneNumber = '+${SupportConstants.whatsappMivaFidDigits}',
   }) async {
     final ok = await SupportConstants.openPhone(phoneNumber: phoneNumber);
     if (!ok) {
@@ -123,8 +123,8 @@ class ContactScreen extends ConsumerWidget {
                       icon: LucideIcons.messageCircle,
                       iconColor: const Color(0xFF25D366),
                       iconBgColor: const Color(0xFF25D366).withValues(alpha: 0.12),
-                      title: t.contactWhatsApp,
-                      subtitle: SupportConstants.whatsappPrimaryDisplay,
+                      title: 'WhatsApp MivaFid',
+                      subtitle: SupportConstants.whatsappMivaFidDisplay,
                       onTap: () => _launchWhatsApp(),
                     ),
                     Divider(height: 1, color: AppColors.border),
@@ -132,10 +132,10 @@ class ContactScreen extends ConsumerWidget {
                       icon: LucideIcons.messageCircle,
                       iconColor: const Color(0xFF25D366),
                       iconBgColor: const Color(0xFF25D366).withValues(alpha: 0.12),
-                      title: '${t.contactWhatsApp} (2)',
-                      subtitle: SupportConstants.whatsappSecondaryDisplay,
+                      title: 'WhatsApp DigitalVision',
+                      subtitle: SupportConstants.whatsappDigitalVisionDisplay,
                       onTap: () => _launchWhatsApp(
-                        digits: SupportConstants.whatsappSecondaryDigits,
+                        digits: SupportConstants.whatsappDigitalVisionDigits,
                       ),
                     ),
                     Divider(height: 1, color: AppColors.border),
@@ -152,10 +152,10 @@ class ContactScreen extends ConsumerWidget {
                       icon: LucideIcons.phoneCall,
                       iconColor: const Color(0xFF0284C7),
                       iconBgColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      title: t.contactPhone,
-                      subtitle: SupportConstants.whatsappPrimaryDisplay,
+                      title: 'Appel MivaFid',
+                      subtitle: SupportConstants.whatsappMivaFidDisplay,
                       onTap: () => _launchPhone(
-                        phoneNumber: '+${SupportConstants.whatsappPrimaryDigits}',
+                        phoneNumber: '+${SupportConstants.whatsappMivaFidDigits}',
                       ),
                     ),
                     Divider(height: 1, color: AppColors.border),
@@ -163,10 +163,10 @@ class ContactScreen extends ConsumerWidget {
                       icon: LucideIcons.phoneCall,
                       iconColor: const Color(0xFF0284C7),
                       iconBgColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      title: '${t.contactPhone} (2)',
-                      subtitle: SupportConstants.whatsappSecondaryDisplay,
+                      title: 'Appel DigitalVision',
+                      subtitle: SupportConstants.whatsappDigitalVisionDisplay,
                       onTap: () => _launchPhone(
-                        phoneNumber: '+${SupportConstants.whatsappSecondaryDigits}',
+                        phoneNumber: '+${SupportConstants.whatsappDigitalVisionDigits}',
                       ),
                     ),
                   ],
