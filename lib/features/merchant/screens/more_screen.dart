@@ -367,13 +367,6 @@ class MoreScreen extends ConsumerWidget {
                   onTap: () => context.push('/merchant/more/profile'),
                 ),
                 _buildMenuItem(
-                  icon: LucideIcons.clock,
-                  label: t.merchantMoreHours,
-                  tag: completion.hoursDone ? 'Configuré' : null,
-                  tagDone: completion.hoursDone,
-                  onTap: () => context.push('/merchant/more/hours'),
-                ),
-                _buildMenuItem(
                   icon: LucideIcons.link,
                   label: t.merchantMoreSocials,
                   tag: completion.socialsDone ? 'Configuré' : t.merchantMoreToComplete,
@@ -586,7 +579,6 @@ class MoreScreen extends ConsumerWidget {
     BuildContext context,
     RestaurantAccount? account,
   ) {
-    final hoursDone = account?.hasOpeningHours ?? false;
     final socialsDone = account?.hasSocials ?? false;
 
     final tasks = [
@@ -601,11 +593,6 @@ class MoreScreen extends ConsumerWidget {
         onTap: () => context.push('/merchant/more/profile'),
       ),
       _CompletionTask(
-        label: "Horaires d'ouverture",
-        done: hoursDone,
-        onTap: () => context.push('/merchant/more/hours'),
-      ),
-      _CompletionTask(
         label: 'Réseaux sociaux',
         done: socialsDone,
         onTap: () => context.push('/merchant/more/socials'),
@@ -615,7 +602,6 @@ class MoreScreen extends ConsumerWidget {
     return _ProfileCompletion(
       tasks: tasks,
       total: tasks.length,
-      hoursDone: hoursDone,
       socialsDone: socialsDone,
     );
   }
@@ -772,13 +758,11 @@ class _ProfileCompletion {
   const _ProfileCompletion({
     required this.tasks,
     required this.total,
-    required this.hoursDone,
     required this.socialsDone,
   });
 
   final List<_CompletionTask> tasks;
   final int total;
-  final bool hoursDone;
   final bool socialsDone;
 
   int get done => tasks.where((t) => t.done).length;

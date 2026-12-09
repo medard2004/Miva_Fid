@@ -108,11 +108,6 @@ class ProfileHubScreen extends ConsumerWidget {
                   onTap: () => context.push('/merchant/more/profile'),
                 ),
                 _buildMenuItem(
-                  icon: LucideIcons.clock,
-                  label: t.merchantMoreHours,
-                  onTap: () => context.push('/merchant/more/hours'),
-                ),
-                _buildMenuItem(
                   icon: LucideIcons.link,
                   label: t.merchantMoreSocials,
                   tag: t.merchantMoreToComplete,

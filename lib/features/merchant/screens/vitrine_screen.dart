@@ -323,20 +323,6 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
                     const SizedBox(height: 12),
                     _buildIconLabel(LucideIcons.mapPin, t.merchantProfileSectionAddress),
                     _buildTextField(_addrCtrl, 'Rue des Cocotiers, Lomé'),
-                    const SizedBox(height: Sp.lg),
-
-                    // Section Horaires
-                    _SectionTitle(t.merchantVitrineHoursSection).animate().fadeIn(duration: 300.ms, delay: 460.ms),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(Sp.md),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: _buildHoursSection(account?.openingHours ?? const {}),
-                    ).animate().fadeIn(duration: 400.ms, delay: 500.ms).slideY(begin: 0.05, end: 0),
                     const SizedBox(height: Sp.xl),
                   ],
                 ),
@@ -381,52 +367,6 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
             ).animate().fadeIn(duration: 400.ms, delay: 550.ms).slideY(begin: 0.15, end: 0),
           ],
         ),
-    );
-  }
-
-  static const _dayLabels = [
-    ('mon', 'Lundi'),
-    ('tue', 'Mardi'),
-    ('wed', 'Mercredi'),
-    ('thu', 'Jeudi'),
-    ('fri', 'Vendredi'),
-    ('sat', 'Samedi'),
-    ('sun', 'Dimanche'),
-  ];
-
-  Widget _buildHoursSection(Map<String, dynamic> hours) {
-    if (hours.isEmpty) {
-      return Column(
-        children: [
-          Text(
-            "Aucun horaire renseigné pour le moment.",
-            style:
-                AppTextStyles.caption().copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 6),
-          InkWell(
-            onTap: () => context.push('/merchant/more/hours'),
-            child: Text(
-              "Définir mes horaires",
-              style: AppTextStyles.labelBold()
-                  .copyWith(color: AppColors.merchant),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      children: _dayLabels.map((entry) {
-        final (key, label) = entry;
-        final day = hours[key];
-        final isOpen = day is Map && day['open'] == true;
-        return _HourRow(
-          day: label,
-          hours: isOpen ? "${day['from']} - ${day['to']}" : 'Fermé',
-          isClosed: !isOpen,
-        );
-      }).toList(),
     );
   }
 
@@ -597,39 +537,6 @@ class _SectionTitle extends StatelessWidget {
       style: AppTextStyles.labelBold().copyWith(
         fontSize: 14,
         color: AppColors.textPrimary,
-      ),
-    );
-  }
-}
-
-class _HourRow extends StatelessWidget {
-  const _HourRow({required this.day, required this.hours, this.isClosed = false});
-  final String day;
-  final String hours;
-  final bool isClosed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
-      child: Row(
-        children: [
-          Text(
-            day,
-            style: AppTextStyles.bodyMd().copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            hours,
-            style: AppTextStyles.bodyMd().copyWith(
-              color: isClosed ? AppColors.textSecondary.withValues(alpha: 0.6) : AppColors.textPrimary,
-              fontWeight: isClosed ? FontWeight.w500 : FontWeight.bold,
-            ),
-          ),
-        ],
       ),
     );
   }
