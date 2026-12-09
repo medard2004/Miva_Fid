@@ -37,8 +37,10 @@ class ContactScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _launchPhone() async {
-    final ok = await SupportConstants.openPhone();
+  Future<void> _launchPhone({
+    String phoneNumber = '+${SupportConstants.whatsappPrimaryDigits}',
+  }) async {
+    final ok = await SupportConstants.openPhone(phoneNumber: phoneNumber);
     if (!ok) {
       AppNotificationService.showError('Impossible de lancer l\'appel');
     }
@@ -151,8 +153,21 @@ class ContactScreen extends ConsumerWidget {
                       iconColor: const Color(0xFF0284C7),
                       iconBgColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
                       title: t.contactPhone,
+                      subtitle: SupportConstants.whatsappPrimaryDisplay,
+                      onTap: () => _launchPhone(
+                        phoneNumber: '+${SupportConstants.whatsappPrimaryDigits}',
+                      ),
+                    ),
+                    Divider(height: 1, color: AppColors.border),
+                    _ContactOptionTile(
+                      icon: LucideIcons.phoneCall,
+                      iconColor: const Color(0xFF0284C7),
+                      iconBgColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                      title: '${t.contactPhone} (2)',
                       subtitle: SupportConstants.whatsappSecondaryDisplay,
-                      onTap: _launchPhone,
+                      onTap: () => _launchPhone(
+                        phoneNumber: '+${SupportConstants.whatsappSecondaryDigits}',
+                      ),
                     ),
                   ],
                 ),
