@@ -521,6 +521,9 @@ class OnboardingNotifier extends _$OnboardingNotifier {
     String email,
     String password, {
     bool keepLoadingOnSuccess = false,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     state = state.copyWith(isLoading: true);
     final hasBusinessInfo =
@@ -529,6 +532,9 @@ class OnboardingNotifier extends _$OnboardingNotifier {
           email,
           password,
           businessInfo: hasBusinessInfo ? state.toBusinessInfoJson() : null,
+          termsAccepted: termsAccepted,
+          termsVersion: termsVersion,
+          marketingOptIn: marketingOptIn,
         );
     if (!ok || !keepLoadingOnSuccess) {
       state = state.copyWith(isLoading: false);

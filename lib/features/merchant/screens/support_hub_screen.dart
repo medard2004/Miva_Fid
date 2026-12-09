@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config/legal_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
@@ -57,12 +58,12 @@ class SupportHubScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.shieldCheck,
                   label: t.merchantMoreLegalPrivacy,
-                  onTap: () => context.push('/merchant/legal/privacy'),
+                  onTap: LegalConstants.openPrivacyPolicy,
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.fileText,
                   label: t.merchantMoreLegalTerms,
-                  onTap: () => context.push('/merchant/legal/terms'),
+                  onTap: LegalConstants.openTermsOfUse,
                 ),
               ]),
             ],

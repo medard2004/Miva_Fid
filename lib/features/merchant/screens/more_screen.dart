@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/core/api_exceptions.dart';
+import '../../../core/config/legal_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/services/app_notification_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -490,12 +491,12 @@ class MoreScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.shieldCheck,
                   label: t.merchantMoreLegalPrivacy,
-                  onTap: () => context.push('/merchant/legal/privacy'),
+                  onTap: LegalConstants.openPrivacyPolicy,
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.fileText,
                   label: t.merchantMoreLegalTerms,
-                  onTap: () => context.push('/merchant/legal/terms'),
+                  onTap: LegalConstants.openTermsOfUse,
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.messageCircle,

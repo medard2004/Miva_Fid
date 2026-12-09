@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:simple_icons/simple_icons.dart';
 import 'package:miva_fid/core/api/storage/local_preferences.dart';
+import 'package:miva_fid/core/config/legal_constants.dart';
 import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
 import 'package:miva_fid/core/services/social_auth_service.dart';
@@ -163,6 +165,40 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with FormErrorHandler {
                       ],
                     ),
                   ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Center(
+                child: Text.rich(
+                  TextSpan(
+                    style: AppTextStyles.bodySmall(
+                        color: AppColors.inkMuted(opacity: 0.55)),
+                    children: [
+                      const TextSpan(text: 'Consulter les '),
+                      TextSpan(
+                        text: 'CGU',
+                        style: AppTextStyles.bodySmall(color: AppColors.ink)
+                            .copyWith(
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = LegalConstants.openTermsOfUse,
+                      ),
+                      const TextSpan(text: ' et la '),
+                      TextSpan(
+                        text: 'Politique de confidentialité',
+                        style: AppTextStyles.bodySmall(color: AppColors.ink)
+                            .copyWith(
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = LegalConstants.openPrivacyPolicy,
+                      ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ),
               const AppDownloadSection(

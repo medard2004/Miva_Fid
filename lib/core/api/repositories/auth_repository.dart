@@ -45,10 +45,22 @@ class AuthRepository {
     return AppUser.fromJson(clientData);
   }
 
-  Future<Map<String, dynamic>> socialLogin(String provider, String idToken,
-      {String action = 'login'}) async {
-    final response =
-        await _authService.socialLogin(provider, idToken, action: action);
+  Future<Map<String, dynamic>> socialLogin(
+    String provider,
+    String idToken, {
+    String action = 'login',
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
+  }) async {
+    final response = await _authService.socialLogin(
+      provider,
+      idToken,
+      action: action,
+      termsAccepted: termsAccepted,
+      termsVersion: termsVersion,
+      marketingOptIn: marketingOptIn,
+    );
     final token = response['access_token'];
     final rawClient = response['client'];
     final clientData = rawClient is Map
@@ -178,5 +190,19 @@ class AuthRepository {
     final response =
         await _authService.changePassword(currentPassword, newPassword);
     return response['message'] ?? 'Mot de passe modifié';
+  }
+
+  Future<void> deleteAccount() async {
+    _authService.suppressUnauthorized = true;
+    try {
+      await _authService.deleteAccount();
+    } finally {
+      await _tokenStorage.deleteToken();
+      await _cache?.clearClientData();
+      await SocialAuthService.signOut();
+      unawaited(Future.delayed(const Duration(seconds: 2), () {
+        _authService.suppressUnauthorized = false;
+      }));
+    }
   }
 }

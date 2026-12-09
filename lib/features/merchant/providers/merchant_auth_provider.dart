@@ -64,6 +64,9 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
     String email,
     String password, {
     Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     state = state.copyWith(clearError: true);
     try {
@@ -71,6 +74,9 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
         email,
         password,
         businessInfo: businessInfo,
+        termsAccepted: termsAccepted,
+        termsVersion: termsVersion,
+        marketingOptIn: marketingOptIn,
       );
       state = MerchantAuthState(isAuthenticated: true, restaurant: restaurant);
       return true;
@@ -121,6 +127,9 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
     String idToken, {
     String action = 'login',
     Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     state = state.copyWith(clearError: true);
     try {
@@ -129,6 +138,9 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
         idToken,
         action: action,
         businessInfo: businessInfo,
+        termsAccepted: termsAccepted,
+        termsVersion: termsVersion,
+        marketingOptIn: marketingOptIn,
       );
       state = MerchantAuthState(isAuthenticated: true, restaurant: restaurant);
       return true;

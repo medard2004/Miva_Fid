@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:simple_icons/simple_icons.dart';
 
 import '../../../core/api/storage/local_preferences.dart';
+import '../../../core/config/legal_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -39,14 +40,15 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   bool _loading = false;
   String? _socialLoadingProvider;
   bool _acceptedTerms = false;
+  bool _marketingOptIn = false;
   bool _showTermsError = false;
 
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   late final _termsTap = TapGestureRecognizer()
-    ..onTap = () => context.push('/client/legal/terms');
+    ..onTap = LegalConstants.openTermsOfUse;
   late final _privacyTap = TapGestureRecognizer()
-    ..onTap = () => context.push('/client/legal/privacy');
+    ..onTap = LegalConstants.openPrivacyPolicy;
 
   @override
   void initState() {
@@ -119,6 +121,9 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
             idToken,
             action: _isLogin ? 'login' : 'signup',
             businessInfo: businessInfo,
+            termsAccepted: _isLogin ? null : true,
+            termsVersion: _isLogin ? null : LegalConstants.currentLegalVersion,
+            marketingOptIn: _isLogin ? null : _marketingOptIn,
           );
 
       if (!mounted) return;
@@ -233,6 +238,9 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
           email,
           password,
           keepLoadingOnSuccess: true,
+          termsAccepted: true,
+          termsVersion: LegalConstants.currentLegalVersion,
+          marketingOptIn: _marketingOptIn,
         );
 
         if (!mounted) return;
@@ -473,6 +481,35 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                       style: AppTextStyles.caption().copyWith(color: AppColors.danger),
                     ),
                   ],
+                  const SizedBox(height: Sp.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: Checkbox(
+                          value: _marketingOptIn,
+                          onChanged: (value) =>
+                              setState(() => _marketingOptIn = value ?? false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              setState(() => _marketingOptIn = !_marketingOptIn),
+                          child: Text(
+                            'J\'accepte de recevoir des communications commerciales et conseils MivaFid (facultatif).',
+                            style: AppTextStyles.caption().copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: Sp.md),
                 ],
 

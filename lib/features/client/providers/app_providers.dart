@@ -601,6 +601,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     AuthProvider provider,
     String idToken, {
     String action = 'login',
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     state = state.copyWith(clearError: true);
     try {
@@ -610,6 +613,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         providerName,
         idToken,
         action: action,
+        termsAccepted: termsAccepted,
+        termsVersion: termsVersion,
+        marketingOptIn: marketingOptIn,
       );
 
       state = AuthState(
@@ -809,6 +815,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // déconnexion : le token local est purgé dans tous les cas.
     } finally {
       state = const AuthState();
+    }
+  }
+
+  Future<bool> deleteAccount() async {
+    state = state.copyWith(clearError: true);
+    try {
+      await _authRepository.deleteAccount();
+      state = const AuthState();
+      return true;
+    } catch (e) {
+      state = state.copyWith(lastError: e);
+      return false;
     }
   }
 

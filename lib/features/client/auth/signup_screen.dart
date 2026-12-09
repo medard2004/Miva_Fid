@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:simple_icons/simple_icons.dart';
 import 'package:miva_fid/core/api/storage/local_preferences.dart';
+import 'package:miva_fid/core/config/legal_constants.dart';
 import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
 import 'package:miva_fid/core/services/social_auth_service.dart';
@@ -29,11 +30,12 @@ class SignupScreen extends ConsumerStatefulWidget {
 class _SignupScreenState extends ConsumerState<SignupScreen>
     with FormErrorHandler {
   bool _acceptedTerms = false;
+  bool _marketingOptIn = false;
   bool _showTermsError = false;
   late final _termsTap = TapGestureRecognizer()
-    ..onTap = () => context.push('/client/legal/terms');
+    ..onTap = LegalConstants.openTermsOfUse;
   late final _privacyTap = TapGestureRecognizer()
-    ..onTap = () => context.push('/client/legal/privacy');
+    ..onTap = LegalConstants.openPrivacyPolicy;
 
   @override
   void dispose() {
@@ -71,9 +73,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
           );
           // `action: 'signup'` autorise le backend à créer le compte ; en
           // mode 'login' il refuserait un profil social inconnu.
-          final res = await ref
-              .read(authProvider.notifier)
-              .socialLogin(provider, idToken, action: 'signup');
+          final res = await ref.read(authProvider.notifier).socialLogin(
+                provider,
+                idToken,
+                action: 'signup',
+                termsAccepted: true,
+                termsVersion: LegalConstants.currentLegalVersion,
+                marketingOptIn: _marketingOptIn,
+              );
           if (!res.success) {
             LoadingOverlayService.hideImmediate();
           } else {
@@ -228,6 +235,35 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
                   style: AppTextStyles.bodySmall(color: AppColors.error),
                 ),
               ],
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Checkbox(
+                      value: _marketingOptIn,
+                      onChanged: (value) =>
+                          setState(() => _marketingOptIn = value ?? false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          setState(() => _marketingOptIn = !_marketingOptIn),
+                      child: Text(
+                        'J\'accepte de recevoir des offres promotionnelles et actualités commerciales (facultatif).',
+                        style: AppTextStyles.bodySmall(
+                          color: AppColors.inkMuted(opacity: 0.55),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 28),
               Center(
                 child: AppTapScale(

@@ -69,12 +69,18 @@ class MerchantAuthService {
     String email,
     String password, {
     Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) =>
       _guard(() async {
         final response = await _apiClient.dio.post('/auth/merchant/register', data: {
           'email': email,
           'password': password,
           if (businessInfo != null) 'business_info': businessInfo,
+          if (termsAccepted != null) 'terms_accepted': termsAccepted,
+          if (termsVersion != null) 'terms_version': termsVersion,
+          if (marketingOptIn != null) 'marketing_opt_in': marketingOptIn,
         });
         return response.data as Map<String, dynamic>;
       });
@@ -102,6 +108,9 @@ class MerchantAuthService {
     String idToken, {
     String action = 'login',
     Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) =>
       _guard(() async {
         final response = await _apiClient.dio.post('/auth/merchant/social', data: {
@@ -109,6 +118,9 @@ class MerchantAuthService {
           'id_token': idToken,
           'action': action,
           if (businessInfo != null) 'business_info': businessInfo,
+          if (termsAccepted != null) 'terms_accepted': termsAccepted,
+          if (termsVersion != null) 'terms_version': termsVersion,
+          if (marketingOptIn != null) 'marketing_opt_in': marketingOptIn,
         });
         return response.data as Map<String, dynamic>;
       });

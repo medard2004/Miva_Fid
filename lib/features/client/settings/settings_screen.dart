@@ -41,6 +41,38 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmDeleteAccount(
+      BuildContext context, WidgetRef ref) async {
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: 'Supprimer mon compte',
+      message:
+          'Cette action est définitive : vos cartes de fidélité, points, récompenses et données personnelles seront supprimés.',
+      confirmLabel: 'Supprimer définitivement',
+      cancelLabel: 'Annuler',
+      destructive: true,
+      icon: LucideIcons.trash2,
+    );
+
+    if (confirmed && context.mounted) {
+      LoadingOverlayService.show(message: 'Suppression du compte...');
+      final ok = await ref.read(authProvider.notifier).deleteAccount();
+      await LoadingOverlayService.hide();
+      if (!context.mounted) return;
+      if (ok) {
+        context.go('/client/auth');
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Impossible de supprimer le compte pour le moment. Réessayez ou contactez digitalvisiontg@gmail.com.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context)!;
@@ -314,6 +346,24 @@ class SettingsScreen extends ConsumerWidget {
                     fullWidth: true,
                     height: 50,
                     onTap: () => _confirmSignOut(context, ref, t),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => _confirmDeleteAccount(context, ref),
+                      icon: const Icon(
+                        LucideIcons.trash2,
+                        size: 16,
+                        color: AppColors.error,
+                      ),
+                      label: Text(
+                        'Supprimer mon compte',
+                        style: AppTextStyles.bodySmall(color: AppColors.error)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
                 ],
               ),

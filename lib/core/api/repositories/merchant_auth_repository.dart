@@ -44,11 +44,17 @@ class MerchantAuthRepository {
     String email,
     String password, {
     Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     final response = await _authService.register(
       email,
       password,
       businessInfo: businessInfo,
+      termsAccepted: termsAccepted,
+      termsVersion: termsVersion,
+      marketingOptIn: marketingOptIn,
     );
     final token = response['access_token'];
     if (token != null) {
@@ -96,12 +102,18 @@ class MerchantAuthRepository {
     String idToken, {
     String action = 'login',
     Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     final response = await _authService.socialLogin(
       provider,
       idToken,
       action: action,
       businessInfo: businessInfo,
+      termsAccepted: termsAccepted,
+      termsVersion: termsVersion,
+      marketingOptIn: marketingOptIn,
     );
     final token = response['access_token'];
     final rawRestaurant = response['restaurant'];
