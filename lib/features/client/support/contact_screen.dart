@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import 'package:miva_fid/core/config/support_constants.dart';
 import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -16,52 +16,30 @@ import 'package:miva_fid/l10n/gen/app_localizations.dart';
 class ContactScreen extends ConsumerWidget {
   const ContactScreen({super.key});
 
-  static const String _supportPhone = '+22890123456';
-  static const String _supportEmail = 'support@miva-fid.com';
-
-  Future<void> _launchWhatsApp(BuildContext context) async {
-    final uri = Uri.parse(
-      'https://wa.me/22890123456?text=${Uri.encodeComponent("Bonjour Miva-Fid, j'ai besoin d'aide avec mon compte client.")}',
+  Future<void> _launchWhatsApp({
+    String digits = SupportConstants.whatsappPrimaryDigits,
+  }) async {
+    final ok = await SupportConstants.openWhatsApp(
+      digits: digits,
+      message: "Bonjour Miva-Fid, j'ai besoin d'aide avec mon compte client.",
     );
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        AppNotificationService.showError('Impossible d\'ouvrir WhatsApp');
-      }
-    } catch (_) {
+    if (!ok) {
       AppNotificationService.showError('Impossible d\'ouvrir WhatsApp');
     }
   }
 
-  Future<void> _launchEmail(BuildContext context) async {
-    final uri = Uri(
-      scheme: 'mailto',
-      path: _supportEmail,
-      queryParameters: {
-        'subject': 'Demande d\'assistance client Miva-Fid',
-      },
+  Future<void> _launchEmail() async {
+    final ok = await SupportConstants.openEmail(
+      subject: 'Demande d\'assistance client Miva-Fid',
     );
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        AppNotificationService.showError('Impossible d\'ouvrir l\'application email');
-      }
-    } catch (_) {
+    if (!ok) {
       AppNotificationService.showError('Impossible d\'ouvrir l\'application email');
     }
   }
 
-  Future<void> _launchPhone(BuildContext context) async {
-    final uri = Uri(scheme: 'tel', path: _supportPhone);
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        AppNotificationService.showError('Impossible de lancer l\'appel');
-      }
-    } catch (_) {
+  Future<void> _launchPhone() async {
+    final ok = await SupportConstants.openPhone();
+    if (!ok) {
       AppNotificationService.showError('Impossible de lancer l\'appel');
     }
   }
@@ -144,8 +122,19 @@ class ContactScreen extends ConsumerWidget {
                       iconColor: const Color(0xFF25D366),
                       iconBgColor: const Color(0xFF25D366).withValues(alpha: 0.12),
                       title: t.contactWhatsApp,
-                      subtitle: t.contactWhatsAppSubtitle,
-                      onTap: () => _launchWhatsApp(context),
+                      subtitle: SupportConstants.whatsappPrimaryDisplay,
+                      onTap: () => _launchWhatsApp(),
+                    ),
+                    Divider(height: 1, color: AppColors.border),
+                    _ContactOptionTile(
+                      icon: LucideIcons.messageCircle,
+                      iconColor: const Color(0xFF25D366),
+                      iconBgColor: const Color(0xFF25D366).withValues(alpha: 0.12),
+                      title: '${t.contactWhatsApp} (2)',
+                      subtitle: SupportConstants.whatsappSecondaryDisplay,
+                      onTap: () => _launchWhatsApp(
+                        digits: SupportConstants.whatsappSecondaryDigits,
+                      ),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ContactOptionTile(
@@ -153,8 +142,8 @@ class ContactScreen extends ConsumerWidget {
                       iconColor: AppColors.primary,
                       iconBgColor: AppColors.primaryTint,
                       title: t.contactEmail,
-                      subtitle: t.contactEmailSubtitle,
-                      onTap: () => _launchEmail(context),
+                      subtitle: SupportConstants.email,
+                      onTap: _launchEmail,
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ContactOptionTile(
@@ -162,8 +151,8 @@ class ContactScreen extends ConsumerWidget {
                       iconColor: const Color(0xFF0284C7),
                       iconBgColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
                       title: t.contactPhone,
-                      subtitle: t.contactPhoneSubtitle,
-                      onTap: () => _launchPhone(context),
+                      subtitle: SupportConstants.whatsappSecondaryDisplay,
+                      onTap: _launchPhone,
                     ),
                   ],
                 ),

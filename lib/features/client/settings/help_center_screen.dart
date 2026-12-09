@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:miva_fid/core/config/support_constants.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'package:miva_fid/features/client/widgets/shared/app_detail_bar.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class HelpCenterScreen extends ConsumerStatefulWidget {
   const HelpCenterScreen({super.key});
@@ -41,19 +41,13 @@ class _HelpCenterScreenState extends ConsumerState<HelpCenterScreen> {
     },
   ];
 
-  Future<void> _launchWhatsApp() async {
-    final uri = Uri.parse('https://wa.me/22890000000');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _launchWhatsApp() => SupportConstants.openWhatsApp(
+        message: "Bonjour Miva-Fid, j'ai besoin d'aide (Centre d'aide client).",
+      );
 
-  Future<void> _launchEmail() async {
-    final uri = Uri.parse('mailto:support@miva-fid.com?subject=Demande%20d%27assistance%20MivaFid');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
+  Future<void> _launchEmail() => SupportConstants.openEmail(
+        subject: "Demande d'assistance MivaFid",
+      );
 
   @override
   Widget build(BuildContext context) {

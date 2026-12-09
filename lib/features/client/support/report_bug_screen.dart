@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import 'package:miva_fid/core/utils/loading_overlay_service.dart';
+import 'package:miva_fid/core/config/support_constants.dart';
 import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -120,25 +120,48 @@ class _ReportBugScreenState extends ConsumerState<ReportBugScreen> {
     );
   }
 
-  Future<void> _submitReport(AppLocalizations t) async {
+  Future<void> _submitReport(AppLocalizations t, {required bool viaEmail}) async {
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _isSubmitting = true);
-    LoadingOverlayService.show(message: 'Envoi du signalement...');
+
+    final user = ref.read(authProvider).user;
+    final currentCat = _categories.firstWhere(
+      (c) => c.id == _selectedCategory,
+      orElse: () => _categories.first,
+    );
+    final subject = _subjectController.text.trim();
+    final description = _descriptionController.text.trim();
+    final platform = kIsWeb ? 'WEB' : defaultTargetPlatform.name.toUpperCase();
+    final accountInfo = user != null ? ' · ${user.phoneNumber}' : '';
+    final formattedBody = [
+      'Signalement Miva-Fid ($platform$accountInfo)',
+      'Catégorie : ${currentCat.label}',
+      'Sujet : $subject',
+      '',
+      'Description :',
+      description,
+    ].join('\n');
 
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 700));
+      final ok = viaEmail
+          ? await SupportConstants.openEmail(
+              subject: '[Bug ${currentCat.label}] $subject',
+              body: formattedBody,
+            )
+          : await SupportConstants.openWhatsApp(message: formattedBody);
 
-      await LoadingOverlayService.hide();
       if (!mounted) return;
-
-      AppNotificationService.showSuccess(t.reportBugSuccess);
-      context.pop();
-    } catch (_) {
-      await LoadingOverlayService.hide();
-      if (mounted) {
-        AppNotificationService.showError('Une erreur est survenue');
+      if (ok) {
+        AppNotificationService.showSuccess(t.reportBugSuccess);
+        context.pop();
+      } else {
+        AppNotificationService.showError(
+          viaEmail
+              ? 'Impossible d\'ouvrir l\'application email'
+              : 'Impossible d\'ouvrir WhatsApp',
+        );
       }
     } finally {
       if (mounted) {
@@ -333,12 +356,23 @@ class _ReportBugScreenState extends ConsumerState<ReportBugScreen> {
 
                 const SizedBox(height: 28),
                 AppButton(
-                  label: 'Envoyer le signalement',
-                  icon: LucideIcons.send,
+                  label: 'Envoyer par WhatsApp',
+                  icon: LucideIcons.messageCircle,
                   fullWidth: true,
                   height: 46,
                   loading: _isSubmitting,
-                  onTap: () => _submitReport(t),
+                  onTap: () => _submitReport(t, viaEmail: false),
+                ),
+                const SizedBox(height: 10),
+                AppButton(
+                  label: 'Envoyer par Email',
+                  variant: AppButtonVariant.outline,
+                  icon: LucideIcons.mail,
+                  fullWidth: true,
+                  height: 46,
+                  onTap: _isSubmitting
+                      ? null
+                      : () => _submitReport(t, viaEmail: true),
                 ),
               ],
             ),

@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/config/legal_constants.dart';
+import '../../../core/config/support_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/services/app_notification_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -25,12 +25,9 @@ import '../widgets/merchant_notification_bell_button.dart';
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
-  Future<void> _launchWhatsApp() async {
-    final uri = Uri.parse('https://wa.me/22890123456?text=Bonjour%20Miva-Fid,%20j\'ai%20besoin%20d\'aide.');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _launchWhatsApp() => SupportConstants.openWhatsApp(
+        message: "Bonjour Miva-Fid, je suis commerçant et j'ai besoin d'aide.",
+      );
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
