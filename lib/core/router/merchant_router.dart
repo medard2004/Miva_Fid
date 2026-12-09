@@ -127,6 +127,7 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: merchantNavigatorKey,
     initialLocation: '/merchant',
+    routerNeglect: true,
     refreshListenable: _MerchantAuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
