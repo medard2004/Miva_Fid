@@ -8,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:miva_fid/core/api/config/api_constants.dart';
 import 'package:miva_fid/core/notifications/content_unavailable_view.dart';
 import 'package:miva_fid/core/services/app_notification_service.dart';
-import 'package:miva_fid/core/services/wallet_pass_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/core/theme/app_shadows.dart';
@@ -115,19 +114,6 @@ class CardDetailScreen extends ConsumerWidget {
                             _MiddleCardWidget(card: card),
                           ],
                         ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-                    AppButton(
-                      label: 'Ajouter à Google Wallet',
-                      variant: AppButtonVariant.outline,
-                      icon: LucideIcons.wallet,
-                      onTap: () => WalletPassService.addToGoogleWallet(
-                        context: context,
-                        ref: ref,
-                        card: card,
-                        exportKey: _exportBoundaryKey,
                       ),
                     ),
 

@@ -305,7 +305,7 @@ class AppDownloadSection extends StatelessWidget {
                 ? 'Télécharger l\'app Client'
                 : 'Télécharger l\'app Marchand',
             subtitle: primaryTarget == AppDownloadTarget.client
-                ? 'Cartes de fidélité, récompenses & Google Wallet'
+                ? 'Cartes de fidélité & récompenses'
                 : 'Scanner clients, campagnes push & statistiques',
             isDarkBadge: primaryTarget == AppDownloadTarget.client,
             isPrimary: true,
