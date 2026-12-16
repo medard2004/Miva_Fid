@@ -60,7 +60,7 @@ class MivaQrCode extends StatelessWidget {
     this.size = 200,
     this.customColor,
     this.showLogo = true,
-    this.logoAsset = 'assets/images/logo_mivaFid_icon.png',
+    this.logoAsset = 'assets/images/logo_mivaFid_dark.png',
     this.padding = const EdgeInsets.all(12),
     this.borderRadius = const BorderRadius.all(Radius.circular(22)),
   });
@@ -84,7 +84,7 @@ class MivaQrCode extends StatelessWidget {
     // Ratio du badge logo : ~23% de la surface totale pour rester bien en-dessous
     // de la limite des 30% du niveau de redondance H.
     final badgeSize = (size * 0.23).clamp(32.0, 60.0);
-    final logoSize = badgeSize * 0.72;
+    final logoSize = badgeSize * 0.86;
     final badgeRadius = badgeSize * 0.32;
 
     return Container(

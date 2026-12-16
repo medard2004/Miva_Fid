@@ -10,7 +10,7 @@ class QrImageRenderer {
 
   /// Charge l'icône logo MivaFid en mémoire pour les compositions graphiques.
   static Future<ui.Image?> _loadLogoImage({
-    String assetPath = 'assets/images/logo_mivaFid_icon.png',
+    String assetPath = 'assets/images/logo_mivaFid_dark.png',
   }) async {
     if (_cachedLogoImage != null) return _cachedLogoImage;
     try {
@@ -32,7 +32,7 @@ class QrImageRenderer {
     double outputDimension = 800,
     Color qrColor = const Color(0xFF000000),
     Color backgroundColor = const Color(0xFFFFFFFF),
-    Color badgeBackgroundColor = const Color(0xFF0F1117),
+    Color badgeBackgroundColor = const Color(0xFFFFFFFF),
     bool includeCentralLogo = true,
   }) async {
     try {
@@ -100,7 +100,7 @@ class QrImageRenderer {
 
         // Bordure subtile de la pastille
         final borderPaint = Paint()
-          ..color = Colors.white.withValues(alpha: 0.14)
+          ..color = Colors.black.withValues(alpha: 0.12)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0;
         canvas.drawRRect(badgeRRect, borderPaint);
@@ -108,7 +108,7 @@ class QrImageRenderer {
         // Dessin du logo MivaFid au centre
         final logoImage = await _loadLogoImage();
         if (logoImage != null) {
-          final logoTargetSize = badgeSize * 0.72;
+          final logoTargetSize = badgeSize * 0.86;
           final logoRect = Rect.fromCenter(
             center: badgeCenter,
             width: logoTargetSize,

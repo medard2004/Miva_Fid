@@ -36,7 +36,7 @@ class QrPdfBatchService {
   static Future<Uint8List?> _loadBrandLogo() async {
     if (_cachedLogoBytes != null) return _cachedLogoBytes;
     try {
-      final data = await rootBundle.load('assets/images/logo_mivaFid_icon.png');
+      final data = await rootBundle.load('assets/images/logo_mivaFid_dark.png');
       _cachedLogoBytes = data.buffer.asUint8List();
       return _cachedLogoBytes;
     } catch (_) {
