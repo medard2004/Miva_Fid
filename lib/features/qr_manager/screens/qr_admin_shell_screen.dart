@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/services/web_back_guard.dart';
 import '../../../core/theme/app_colors.dart';
 import '../providers/qr_admin_auth_provider.dart';
 import 'qr_scan_and_assign_screen.dart';
@@ -18,6 +20,27 @@ class QrAdminShellScreen extends ConsumerStatefulWidget {
 
 class _QrAdminShellScreenState extends ConsumerState<QrAdminShellScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    BackNavigationCoordinator.registerShellHandler(_handleBack);
+  }
+
+  @override
+  void dispose() {
+    BackNavigationCoordinator.unregisterShellHandler(_handleBack);
+    super.dispose();
+  }
+
+  Future<bool> _handleBack() async {
+    if (!mounted) return false;
+    if (_currentIndex != 0) {
+      setState(() => _currentIndex = 0);
+      return true;
+    }
+    return BackNavigationCoordinator.handleDoubleTapExit(context);
+  }
 
   final List<String> _titles = const [
     'Scanner & Lier',
@@ -57,7 +80,16 @@ class _QrAdminShellScreenState extends ConsumerState<QrAdminShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final handled = await _handleBack();
+        if (!handled) {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
@@ -125,6 +157,7 @@ class _QrAdminShellScreenState extends ConsumerState<QrAdminShellScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

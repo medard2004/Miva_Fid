@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/services/app_notification_service.dart';
+import '../../../core/services/web_back_guard.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/web_push_prompt_banner.dart';
@@ -23,7 +23,28 @@ class MerchantShell extends ConsumerStatefulWidget {
 }
 
 class _MerchantShellState extends ConsumerState<MerchantShell> {
-  DateTime? _lastBackPressTime;
+  @override
+  void initState() {
+    super.initState();
+    BackNavigationCoordinator.registerShellHandler(_handleBack);
+  }
+
+  @override
+  void dispose() {
+    BackNavigationCoordinator.unregisterShellHandler(_handleBack);
+    super.dispose();
+  }
+
+  Future<bool> _handleBack() async {
+    if (!mounted) return false;
+    final currentIndex = widget.navigationShell.currentIndex;
+    if (currentIndex != 2) {
+      ref.read(merchantTabIndexProvider.notifier).state = 2;
+      Router.neglect(context, () => widget.navigationShell.goBranch(2));
+      return true;
+    }
+    return BackNavigationCoordinator.handleDoubleTapExit(context);
+  }
 
   Widget _buildNavItem({
     required int index,
@@ -103,28 +124,12 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
 
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
+      onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        // Si l'utilisateur n'est pas sur l'onglet principal (Valider = index 2), on y retourne d'abord
-        if (currentIndex != 2) {
-          ref.read(merchantTabIndexProvider.notifier).state = 2;
-          Router.neglect(context, () => widget.navigationShell.goBranch(2));
-          return;
+        final handled = await _handleBack();
+        if (!handled) {
+          SystemNavigator.pop();
         }
-        // Sur l'onglet principal : double tap requis dans les 2 secondes pour quitter
-        final now = DateTime.now();
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          AppNotificationService.showInfo(
-            'Appuyez à nouveau pour quitter l\'application',
-            context: context,
-            duration: const Duration(seconds: 2),
-          );
-          return;
-        }
-        // Quitter l'application
-        SystemNavigator.pop();
       },
       child: Scaffold(
         backgroundColor: AppColors.background,

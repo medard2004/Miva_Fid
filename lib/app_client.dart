@@ -7,6 +7,7 @@ import 'core/api/providers/api_providers.dart';
 import 'core/errors/error_messages.dart';
 import 'core/router/client_router.dart';
 import 'core/services/app_notification_service.dart';
+import 'core/services/web_back_guard.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/pwa_lifecycle_watcher.dart';
 import 'features/client/providers/app_providers.dart';
@@ -20,6 +21,10 @@ class MivaFidClientApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(clientRouterProvider);
+    BackNavigationCoordinator.install(
+      navigatorKey: clientNavigatorKey,
+      router: router,
+    );
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
 

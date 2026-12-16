@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:miva_fid/core/services/app_notification_service.dart';
+import 'package:miva_fid/core/services/web_back_guard.dart';
 import 'package:miva_fid/core/widgets/offline_banner.dart';
 import 'package:miva_fid/core/widgets/web_push_prompt_banner.dart';
 import 'package:miva_fid/features/client/core/router/tab_transition_direction.dart';
@@ -22,7 +22,28 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  DateTime? _lastBackPressTime;
+  @override
+  void initState() {
+    super.initState();
+    BackNavigationCoordinator.registerShellHandler(_handleBack);
+  }
+
+  @override
+  void dispose() {
+    BackNavigationCoordinator.unregisterShellHandler(_handleBack);
+    super.dispose();
+  }
+
+  Future<bool> _handleBack() async {
+    if (!mounted) return false;
+    final currentIndex = widget.navigationShell.currentIndex;
+    if (currentIndex != 0) {
+      tabSlideDirection = -1;
+      Router.neglect(context, () => widget.navigationShell.goBranch(0));
+      return true;
+    }
+    return BackNavigationCoordinator.handleDoubleTapExit(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,29 +56,12 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final scaffold = PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
+      onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        // Si l'utilisateur n'est pas sur l'onglet principal (Wallet / Cartes = index 0),
-        // on retourne d'abord sur la page Cartes.
-        if (currentIndex != 0) {
-          tabSlideDirection = -1;
-          Router.neglect(context, () => widget.navigationShell.goBranch(0));
-          return;
+        final handled = await _handleBack();
+        if (!handled) {
+          SystemNavigator.pop();
         }
-        // Sur la page Cartes : double tap requis dans les 2 secondes pour quitter
-        final now = DateTime.now();
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          AppNotificationService.showInfo(
-            'Appuyez à nouveau pour quitter l\'application',
-            context: context,
-            duration: const Duration(seconds: 2),
-          );
-          return;
-        }
-        // Quitter l'application proprement
-        SystemNavigator.pop();
       },
       child: Scaffold(
         backgroundColor: AppColors.surface,

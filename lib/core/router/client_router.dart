@@ -155,6 +155,7 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: clientNavigatorKey,
     initialLocation: '/client/wallet',
+    routerNeglect: true,
     observers: [client_router_observer.routeObserver],
     refreshListenable: _ClientAuthRefreshNotifier(ref),
     redirect: (context, state) {
