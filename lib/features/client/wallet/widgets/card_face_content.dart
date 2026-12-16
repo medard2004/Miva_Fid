@@ -141,7 +141,7 @@ class _CardTopGroup extends StatelessWidget {
     final hasLogo = card.logoUrl != null && card.logoUrl!.isNotEmpty;
     final catIcon = categoryIcon(card.restaurantCategory);
 
-    final double logoSize = compact ? 48.0 : 58.0;
+    final double logoSize = compact ? 60.0 : 74.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -208,7 +208,7 @@ class _CardTopGroup extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white,
-              border: Border.all(color: Colors.white, width: 2),
+              border: Border.all(color: Colors.white, width: 2.5),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.22),
