@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guide Complet & Résolution de Problèmes — Miva-Fid</title>
+  <meta name="description" content="Guide étape par étape Miva-Fid pour commerçants et clients à Lomé : installation APK, scan QR en caisse, validation hors-ligne, carte client et dépannage complet pour ne jamais rester bloqué.">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/images/logo_mivaFid_icon.png">
+
+  <!-- Google Fonts: Plus Jakarta Sans & DM Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              canvas: '#0B0C10',
+              surface: '#13141F',
+              surfaceHover: '#1B1C2B',
+              primary: '#4F46E5',
+              primaryLight: '#818CF8',
+              merchant: '#7C3AED',
+              merchantDark: '#6D28D9',
+              emerald: '#10B981',
+              amber: '#F59E0B',
+              border: 'rgba(255, 255, 255, 0.08)',
+              borderHover: 'rgba(99, 102, 241, 0.35)',
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"DM Mono"', 'monospace'],
+          },
+          boxShadow: {
+            'glow-indigo': '0 0 50px -12px rgba(79, 70, 229, 0.35)',
+            'glow-purple': '0 0 50px -12px rgba(124, 58, 237, 0.35)',
+            'glow-emerald': '0 0 40px -10px rgba(16, 185, 129, 0.3)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    .bg-grid-pattern {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .bg-radial-gradient {
+      background: radial-gradient(circle at 50% 0%, rgba(79, 70, 229, 0.18) 0%, rgba(124, 58, 237, 0.06) 35%, transparent 70%);
+    }
+    .glass-nav {
+      background: rgba(11, 12, 16, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .glass-card {
+      background: rgba(19, 20, 31, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(99, 102, 241, 0.3);
+      box-shadow: 0 10px 30px -10px rgba(79, 70, 229, 0.2);
+    }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0C10; }
+    ::-webkit-scrollbar-thumb { background: #1F2233; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4F46E5; }
+    .trouble-card.highlight-match {
+      border-color: rgba(16, 185, 129, 0.6);
+      box-shadow: 0 0 28px -8px rgba(16, 185, 129, 0.35);
+    }
+  </style>
+</head>
+<body class="bg-brand-canvas text-gray-200 font-sans antialiased selection:bg-brand-primary selection:text-white relative overflow-x-hidden min-h-screen">
+
+  <!-- Ambient Light Effects -->
+  <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-radial-gradient pointer-events-none -z-10"></div>
+  <div class="fixed top-96 -left-48 w-96 h-96 bg-brand-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+  <div class="fixed bottom-32 -right-48 w-96 h-96 bg-brand-merchant/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+
+  <!-- Top Bar -->
+  <div class="bg-gradient-to-r from-brand-primary/20 via-brand-merchant/20 to-brand-primary/20 border-b border-brand-primary/20 py-2 px-4 text-center text-xs sm:text-sm">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 font-medium">
+      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+        CENTRE DE GUIDE & DÉPANNAGE
+      </span>
+      <span class="text-gray-300">
+        Besoin d'aide immédiate à Lomé ?
+      </span>
+      <a href="https://wa.me/22890000000?text=Bonjour%20Miva-Fid,%20j'ai%20besoin%20d'aide%20sur%20l'application" target="_blank" class="inline-flex items-center text-emerald-300 hover:text-white underline font-semibold">
+        Assistance WhatsApp directe &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Sticky Glass Navigation -->
+  <nav class="sticky top-0 z-50 glass-nav">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-20">
+        <!-- Brand Logo -->
+        <a href="index.html" class="flex items-center gap-3 group">
+          <div class="relative">
+            <img src="assets/images/logo_mivaFid_icon.png" alt="Miva-Fid Icon" class="w-10 h-10 rounded-xl object-contain shadow-glow-indigo border border-white/10 group-hover:scale-105 transition-transform duration-300">
+            <div class="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-brand-canvas"></div>
+          </div>
+          <div class="flex flex-col">
+            <span class="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+              Miva<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400 font-black">Fid</span>
+            </span>
+            <span class="text-[10px] font-mono text-gray-400 tracking-wider uppercase -mt-1">Guide Utilisateur</span>
+          </div>
+        </a>
+
+        <!-- Desktop Nav Links -->
+        <div class="hidden md:flex items-center gap-7 text-sm font-medium text-gray-300">
+          <a href="index.html" class="hover:text-white transition-colors">Accueil</a>
+          <a href="g.html" class="text-white font-semibold border-b-2 border-brand-primary pb-1">Guide</a>
+          <a href="apropos.html" class="hover:text-white transition-colors">À propos</a>
+          <a href="#parcours-commercant" class="hover:text-white transition-colors">Parcours Commerçant</a>
+          <a href="#parcours-client" class="hover:text-white transition-colors">Parcours Client</a>
+          <a href="#depannage" class="text-amber-300 hover:text-amber-200 transition-colors flex items-center gap-1.5">
+            <i data-lucide="life-buoy" class="w-4 h-4"></i>
+            Résoudre un problème
+          </a>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-2.5">
+          <a href="index.html#telecharger-marchand" class="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-brand-primary to-brand-merchant text-white font-semibold text-xs sm:text-sm shadow-glow-indigo hover:brightness-110 transition-all">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>App Marchand (APK)</span>
+          </a>
+          <button onclick="toggleMobileMenu()" class="md:hidden p-2.5 rounded-xl bg-white/5 border border-white/10 text-gray-200 hover:text-white" aria-label="Menu">
+            <i id="mobile-menu-icon" data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Drawer -->
+      <div id="mobile-menu" class="hidden md:hidden pb-4 pt-2 border-t border-white/10 space-y-2 text-sm">
+        <a href="index.html" class="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white">Accueil</a>
+        <a href="g.html" class="block px-3 py-2 rounded-lg bg-brand-primary/20 border border-brand-primary/30 text-white font-semibold">Guide complet</a>
+        <a href="apropos.html" class="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white">À propos</a>
+        <a href="#parcours-commercant" onclick="toggleMobileMenu()" class="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white">Parcours Commerçant</a>
+        <a href="#parcours-client" onclick="toggleMobileMenu()" class="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white">Parcours Client</a>
+        <a href="#depannage" onclick="toggleMobileMenu()" class="block px-3 py-2 rounded-lg text-amber-300 hover:bg-white/5 font-semibold">Résoudre un problème (SOS)</a>
+        <a href="index.html#telecharger-marchand" class="block text-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-brand-primary to-brand-merchant text-white font-bold text-xs">
+          Télécharger l'App Marchand (APK)
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO + INTERACTIVE GUIDE FINDER -->
+  <section class="relative pt-12 pb-14 px-4 sm:px-6 lg:px-8 bg-grid-pattern border-b border-white/[0.08]">
+    <div class="max-w-5xl mx-auto text-center">
+
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-xs text-indigo-300 font-mono mb-6">
+        <i data-lucide="compass" class="w-4 h-4 text-indigo-400"></i>
+        <span>Boussole Miva-Fid • Ne restez jamais bloqué</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
+        Le Guide Complet pour <br class="hidden sm:block">
+        <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-300 to-emerald-400">
+          réussir chaque étape sans vous perdre
+        </span>
+      </h1>
+
+      <p class="mt-5 text-sm sm:text-lg text-gray-300 max-w-3xl mx-auto leading-relaxed">
+        Que vous soyez <strong class="text-white">commerçant à la caisse</strong> ou <strong class="text-white">client en boutique</strong>, choisissez votre profil ou tapez votre blocage ci-dessous pour obtenir la marche à suivre exacte et la solution immédiate.
+      </p>
+
+      <!-- Live Search Bar -->
+      <div class="mt-8 max-w-2xl mx-auto">
+        <div class="relative">
+          <i data-lucide="search" class="w-5 h-5 text-indigo-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="guide-search"
+            type="text"
+            oninput="filterGuide()"
+            placeholder="Ex : caméra noire, installer APK, QR ne scanne pas, hors-ligne, mot de passe, récompense..."
+            class="w-full pl-12 pr-28 py-4 rounded-2xl bg-brand-surface/90 border border-white/15 text-white placeholder-gray-400 text-sm focus:outline-none focus:border-brand-primary shadow-glow-indigo"
+          >
+          <button onclick="clearSearch()" id="clear-search-btn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-mono text-gray-200">
+            Effacer
+          </button>
+        </div>
+        <div id="search-feedback" class="hidden mt-2 text-xs font-mono text-emerald-400"></div>
+      </div>
+
+      <!-- Quick Orientation Buttons: "Que voulez-vous faire ?" -->
+      <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
+        <a href="#parcours-commercant" class="glass-card rounded-2xl p-5 border border-brand-primary/30 group">
+          <div class="w-10 h-10 rounded-xl bg-brand-primary/20 text-indigo-300 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+            <i data-lucide="store" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-mono text-indigo-300 uppercase">Commerçant</span>
+          <h3 class="text-sm font-bold text-white mt-0.5">Démarrer & configurer mon commerce</h3>
+          <p class="text-xs text-gray-400 mt-1.5">APK Android, compte, programme à tampons et Mon QR comptoir.</p>
+        </a>
+
+        <a href="#caisse-validation" class="glass-card rounded-2xl p-5 border border-purple-500/30 group">
+          <div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+            <i data-lucide="scan-line" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-mono text-purple-300 uppercase">En Caisse</span>
+          <h3 class="text-sm font-bold text-white mt-0.5">Créditer un client & valider un cadeau</h3>
+          <p class="text-xs text-gray-400 mt-1.5">Méthode Scanner QR, méthode Identifiant et remise de récompense.</p>
+        </a>
+
+        <a href="#parcours-client" class="glass-card rounded-2xl p-5 border border-emerald-500/30 group">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-mono text-emerald-300 uppercase">Client</span>
+          <h3 class="text-sm font-bold text-white mt-0.5">Utiliser ma carte sans appli lourde</h3>
+          <p class="text-xs text-gray-400 mt-1.5">Scan comptoir, ajout écran d'accueil, tampons & parrainage.</p>
+        </a>
+
+        <a href="#depannage" class="glass-card rounded-2xl p-5 border border-amber-500/40 bg-amber-500/[0.04] group">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+            <i data-lucide="wrench" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-mono text-amber-300 uppercase">SOS Blocage</span>
+          <h3 class="text-sm font-bold text-white mt-0.5">Je rencontre un problème précis</h3>
+          <p class="text-xs text-gray-400 mt-1.5">Solutions rapides : caméra, réseau coupé, APK, OTP, carte perdue.</p>
+        </a>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- DECISION TREE: JE SUIS PERDU -> PAR OU COMMENCER ? -->
+  <section class="py-14 px-4 sm:px-6 lg:px-8 border-b border-white/[0.08] bg-brand-surface/30">
+    <div class="max-w-6xl mx-auto">
+      <div class="glass-card rounded-2xl p-6 sm:p-8 border border-indigo-500/25">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-indigo-400 font-bold">Orientation Express • 10 Secondes</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-1">Vous ne savez pas quoi faire maintenant ? Choisissez votre situation :</h2>
+          </div>
+          <a href="#depannage" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold hover:bg-amber-500/25 transition-colors self-start">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            Voir tous les cas de blocage
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
+          <div class="p-4 rounded-xl bg-black/40 border border-white/10 space-y-2">
+            <div class="font-bold text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-indigo-500/25 text-indigo-300 flex items-center justify-center font-mono text-xs">A</span>
+              « Je suis devant un commerce partenaire et je veux ma carte »
+            </div>
+            <p class="text-gray-400 text-xs leading-relaxed">
+              Ouvrez l'appareil photo de votre téléphone et visez le chevalet <strong class="text-white">Miva-Fid</strong> sur le comptoir. Touchez le lien qui apparaît : votre carte s'ouvre sans rien installer sur le Play Store.
+            </p>
+            <a href="#parcours-client" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-300 hover:text-white">
+              Lire le guide client complet &rarr;
+            </a>
+          </div>
+
+          <div class="p-4 rounded-xl bg-black/40 border border-white/10 space-y-2">
+            <div class="font-bold text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-purple-500/25 text-purple-300 flex items-center justify-center font-mono text-xs">B</span>
+              « Je suis commerçant et je veux démarrer aujourd'hui »
+            </div>
+            <p class="text-gray-400 text-xs leading-relaxed">
+              Téléchargez l'APK Marchand, créez votre compte établissement, configurez vos tampons (ex : 10 visites = 1 cadeau), puis imprimez votre affiche depuis <strong class="text-white">Plus &rarr; Mon QR</strong>.
+            </p>
+            <a href="#parcours-commercant" class="inline-flex items-center gap-1 text-xs font-semibold text-purple-300 hover:text-white">
+              Lire le guide commerçant complet &rarr;
+            </a>
+          </div>
+
+          <div class="p-4 rounded-xl bg-black/40 border border-white/10 space-y-2">
+            <div class="font-bold text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center font-mono text-xs">C</span>
+              « Un client est à ma caisse et je dois le créditer tout de suite »
+            </div>
+            <p class="text-gray-400 text-xs leading-relaxed">
+              Ouvrez l'onglet <strong class="text-white">Valider / Scanner</strong>, cliquez sur <strong class="text-white">Activer la caméra</strong> et scannez son QR. Si la caméra bloque, cliquez sur l'onglet <strong class="text-white"># Identifiant</strong> et tapez son numéro !
+            </p>
+            <a href="#caisse-validation" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 hover:text-white">
+              Voir la procédure caisse exacte &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 1: PARCOURS COMPLET COMMERÇANT -->
+  <section id="parcours-commercant" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/[0.08]">
+    <div class="max-w-6xl mx-auto">
+
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+        <div>
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-mono font-bold mb-3">
+            <i data-lucide="store" class="w-3.5 h-3.5"></i>
+            GUIDE DÉTAILLÉ • CÔTÉ COMMERÇANT & ÉQUIPE
+          </span>
+          <h2 class="text-2xl sm:text-4xl font-extrabold text-white">
+            Maîtriser l'Application Marchand de A à Z
+          </h2>
+          <p class="text-gray-400 mt-2 text-sm sm:text-base max-w-2xl">
+            Suivez ces 7 étapes dans l'ordre pour installer Miva-Fid, paramétrer votre programme et servir vos clients sans jamais bloquer en caisse.
+          </p>
+        </div>
+        <a href="index.html#telecharger-marchand" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand-primary to-brand-merchant text-white font-bold text-xs sm:text-sm shadow-glow-indigo hover:brightness-110 transition-all shrink-0">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Télécharger l'APK Marchand
+        </a>
+      </div>
+
+      <div class="space-y-6">
+
+        <!-- ÉTAPE 1 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6 sm:p-8" data-keywords="apk installer android telecharger sources inconnues chrome fichiers demarrer">
+          <div class="flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-72 shrink-0">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-mono font-bold flex items-center justify-center">01</span>
+                <span class="text-xs font-mono text-indigo-300 uppercase">Installation Android</span>
+              </div>
+              <h3 class="text-lg font-bold text-white">Installer l'Application Marchand (APK)</h3>
+              <p class="text-xs text-gray-400 mt-2">Pour votre téléphone de caisse et ceux de vos caissiers/serveurs (Android 8.0+).</p>
+            </div>
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-2">
+                <strong class="text-white block">Comment faire pas à pas :</strong>
+                <ol class="list-decimal list-inside space-y-1.5 text-gray-300">
+                  <li>Sur ce site, cliquez sur <a href="downloads/miva-fid-marchand.apk" download="miva-fid-marchand.apk" class="text-indigo-300 underline font-semibold">Télécharger l'APK Marchand</a>.</li>
+                  <li>Une fois le téléchargement fini, ouvrez le fichier <code class="font-mono text-indigo-300">miva-fid-marchand.apk</code> depuis vos notifications ou l'appli <strong>Fichiers</strong>.</li>
+                  <li>Si Android affiche <em>« Pour votre sécurité, votre téléphone n'est pas autorisé à installer des applis inconnues »</em> : appuyez sur <strong>Paramètres</strong> &rarr; activez <strong>Autoriser depuis cette source</strong> &rarr; revenez en arrière.</li>
+                  <li>Appuyez sur <strong>Installer</strong>, puis sur <strong>Ouvrir</strong>.</li>
+                </ol>
+              </div>
+              <div class="bg-emerald-500/[0.06] rounded-xl p-4 border border-emerald-500/25 space-y-2">
+                <strong class="text-emerald-300 flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  Résultat attendu & Astuce terrain
+                </strong>
+                <p class="text-gray-300 leading-relaxed">
+                  L'icône <strong>Miva-Fid Marchand</strong> apparaît sur votre écran d'accueil. Vous préférez ne rien configurer seul ? Notre équipe à Lomé se déplace gratuitement pour l'installer sur tous vos téléphones de caisse.
+                </p>
+                <div class="pt-1 text-[11px] font-mono text-amber-300">
+                  Note : Vous utilisez un iPhone en caisse ? Contactez notre équipe pour recevoir l'accès Web PWA Marchand optimisé iOS.
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ÉTAPE 2 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6 sm:p-8" data-keywords="compte connexion inscription otp mot de passe commerce marchand creer">
+          <div class="flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-72 shrink-0">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/30 text-purple-300 font-mono font-bold flex items-center justify-center">02</span>
+                <span class="text-xs font-mono text-purple-300 uppercase">Compte & Connexion</span>
+              </div>
+              <h3 class="text-lg font-bold text-white">Créer ou ouvrir votre Espace Commerce</h3>
+              <p class="text-xs text-gray-400 mt-2">Mise en service rapide avec localisation de votre boutique à Lomé.</p>
+            </div>
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-2">
+                <strong class="text-white block">Si vous créez votre commerce :</strong>
+                <ol class="list-decimal list-inside space-y-1.5 text-gray-300">
+                  <li>Sur l'écran d'accueil de l'app, choisissez <strong>Créer un compte</strong> (ou <strong>Se connecter</strong> si nos équipes ont déjà créé votre fiche).</li>
+                  <li>Renseignez le <strong>nom de l'établissement</strong>, le type de commerce (Restaurant, Salon, Boutique, Pressing...) et votre numéro de téléphone (+228).</li>
+                  <li>Placez votre commerce sur la <strong>carte / localisation</strong> afin que les clients du quartier vous repèrent.</li>
+                  <li>Saisissez le <strong>code OTP</strong> reçu par SMS/email pour activer votre accès.</li>
+                </ol>
+              </div>
+              <div class="bg-indigo-500/[0.06] rounded-xl p-4 border border-indigo-500/25 space-y-2">
+                <strong class="text-indigo-300 flex items-center gap-1.5">
+                  <i data-lucide="shield-check" class="w-4 h-4"></i>
+                  Bon à savoir pour votre sécurité
+                </strong>
+                <p class="text-gray-300 leading-relaxed">
+                  Votre identifiant principal donne les droits <strong>Propriétaire / Gérant</strong>. Ne partagez pas votre mot de passe gérant avec vos serveurs : utilisez l'étape 07 (<em>Gestion d'équipe</em>) pour créer leurs propres accès restreints.
+                </p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ÉTAPE 3 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6 sm:p-8" data-keywords="programme tampons points cashback paliers recompense bienvenue anniversaire parrainage design">
+          <div class="flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-72 shrink-0">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-300 font-mono font-bold flex items-center justify-center">03</span>
+                <span class="text-xs font-mono text-amber-300 uppercase">Programme Fidélité</span>
+              </div>
+              <h3 class="text-lg font-bold text-white">Configurer vos règles, paliers & design de carte</h3>
+              <p class="text-xs text-gray-400 mt-2">Accessible à tout moment depuis l'onglet <strong>Fidélité / Programme</strong>.</p>
+            </div>
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-1.5">
+                <strong class="text-white block">1. Choisir la mécanique</strong>
+                <p class="text-gray-300 leading-relaxed">
+                  • <strong>Tampons</strong> : Ex. 10 visites = 1 repas ou boisson offerte.<br>
+                  • <strong>Points</strong> : Points attribués selon le montant dépensé.<br>
+                  • <strong>Cashback FCFA</strong> : % reversé sur une cagnotte utilisable ensuite.
+                </p>
+              </div>
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-1.5">
+                <strong class="text-white block">2. Activer les bonus automatiques</strong>
+                <p class="text-gray-300 leading-relaxed">
+                  • <strong>Récompense de bienvenue</strong> : incite le client à s'inscrire dès le 1er passage.<br>
+                  • <strong>Bonus Anniversaire</strong> : fait revenir le client avec ses amis.<br>
+                  • <strong>Bonus Parrainage</strong> & <strong>Paliers VIP</strong>.
+                </p>
+              </div>
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-1.5">
+                <strong class="text-white block">3. Personnaliser la carte</strong>
+                <p class="text-gray-300 leading-relaxed">
+                  Dans <strong>Design de la carte</strong>, choisissez la couleur de votre enseigne, votre logo/icône et voyez l'aperçu en direct exactement comme le verra votre client sur son smartphone.
+                </p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ÉTAPE 4 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6 sm:p-8" data-keywords="mon qr comptoir imprimer pdf chevalet code court boutique">
+          <div class="flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-72 shrink-0">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 text-teal-300 font-mono font-bold flex items-center justify-center">04</span>
+                <span class="text-xs font-mono text-teal-300 uppercase">Affichage Boutique</span>
+              </div>
+              <h3 class="text-lg font-bold text-white">Récupérer et exposer « Mon QR » au comptoir</h3>
+              <p class="text-xs text-gray-400 mt-2">Indispensable pour que les clients rejoignent votre programme en 1 scan.</p>
+            </div>
+            <div class="flex-1 bg-black/40 rounded-xl p-5 border border-white/10 space-y-3 text-xs sm:text-sm">
+              <ol class="list-decimal list-inside space-y-2 text-gray-300">
+                <li>Appuyez sur le bouton <strong class="text-white">Mon QR</strong> en haut à droite de l'écran ou allez dans <strong class="text-white">Plus &rarr; Mon QR Code</strong>.</li>
+                <li>Vous y trouvez votre <strong class="text-white">QR Code unique d'adhésion</strong> ainsi que votre <strong class="text-white">code court</strong>.</li>
+                <li>Utilisez les boutons sur cet écran pour <strong class="text-white">Imprimer / Exporter en PDF</strong> votre affiche chevalet, ou <strong class="text-white">Partager le lien</strong> sur WhatsApp / Instagram.</li>
+                <li><strong class="text-emerald-300">Conseil d'emplacement :</strong> Placez le QR code à hauteur des yeux sur le comptoir de caisse et sur les tables, bien éclairé et sans reflet plastique.</li>
+              </ol>
+            </div>
+          </div>
+        </article>
+
+        <!-- ÉTAPE 5 & 6 (CAISSE VALIDATION) -->
+        <article id="caisse-validation" class="guide-searchable glass-card rounded-2xl p-6 sm:p-8 border-2 border-brand-primary/35 shadow-glow-indigo" data-keywords="caisse scanner identifiant valider tampon cadeau recompense client camera numero">
+          <div class="flex flex-col gap-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-mono font-bold flex items-center justify-center">05</span>
+                <div>
+                  <span class="text-xs font-mono text-emerald-300 uppercase">Opération Quotidienne en Caisse</span>
+                  <h3 class="text-xl font-bold text-white">Créditer un client & Remettre une récompense</h3>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs self-start">
+                Temps moyen : &lt; 2 secondes
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs sm:text-sm">
+              <!-- Méthode A -->
+              <div class="bg-black/40 rounded-xl p-5 border border-white/10 space-y-2.5">
+                <div class="flex items-center gap-2 text-indigo-300 font-bold">
+                  <i data-lucide="qr-code" class="w-4 h-4"></i>
+                  <span>Méthode A : Onglet « Scanner »</span>
+                </div>
+                <ol class="list-decimal list-inside space-y-1.5 text-gray-300 text-xs leading-relaxed">
+                  <li>Ouvrez le premier onglet <strong class="text-white">Valider / Scanner</strong>.</li>
+                  <li>Appuyez sur le bouton <strong class="text-white">Activer la caméra</strong>.</li>
+                  <li>Pointez vers le QR code affiché sur le téléphone du client (à ~15 cm).</li>
+                  <li>La fiche client s'ouvre automatiquement : confirmez le tampon, le nombre de points ou le montant en FCFA.</li>
+                </ol>
+              </div>
+
+              <!-- Méthode B -->
+              <div class="bg-black/40 rounded-xl p-5 border border-purple-500/30 space-y-2.5">
+                <div class="flex items-center gap-2 text-purple-300 font-bold">
+                  <i data-lucide="hash" class="w-4 h-4"></i>
+                  <span>Méthode B : Onglet « # Identifiant »</span>
+                </div>
+                <p class="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2">
+                  Idéal si l'écran client est fissuré, la caméra bloquée ou s'il n'a pas son téléphone !
+                </p>
+                <ol class="list-decimal list-inside space-y-1.5 text-gray-300 text-xs leading-relaxed">
+                  <li>En haut de l'écran Valider, appuyez sur <strong class="text-white"># Identifiant</strong>.</li>
+                  <li>Saisissez le numéro de téléphone ou l'identifiant du client.</li>
+                  <li>Appuyez sur rechercher &rarr; créditez sa carte instantanément.</li>
+                </ol>
+              </div>
+
+              <!-- Remettre récompense -->
+              <div class="bg-black/40 rounded-xl p-5 border border-emerald-500/30 space-y-2.5">
+                <div class="flex items-center gap-2 text-emerald-300 font-bold">
+                  <i data-lucide="gift" class="w-4 h-4"></i>
+                  <span>Valider une Récompense gagnée</span>
+                </div>
+                <ol class="list-decimal list-inside space-y-1.5 text-gray-300 text-xs leading-relaxed">
+                  <li>Le client vous présente son <strong class="text-white">QR Récompense</strong> (onglet Récompenses de sa carte).</li>
+                  <li>Scannez-le avec le même onglet <strong class="text-white">Scanner</strong>.</li>
+                  <li>L'écran affiche le cadeau dû (ex. <em>1 Boisson offerte</em>). Appuyez sur <strong class="text-white">Valider la remise</strong>.</li>
+                  <li>Le cadeau passe en statut <em>Utilisé</em> : impossible de le réclamer 2 fois !</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ÉTAPE 6 : MODE HORS LIGNE -->
+        <article class="guide-searchable glass-card rounded-2xl p-6 sm:p-8" data-keywords="hors ligne offline coupure internet connexion synchronisation hive file d attente">
+          <div class="flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-72 shrink-0">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-300 font-mono font-bold flex items-center justify-center">06</span>
+                <span class="text-xs font-mono text-amber-300 uppercase">Résilience Réseau</span>
+              </div>
+              <h3 class="text-lg font-bold text-white">Continuer quand Internet coupe (Mode Hors-Ligne)</h3>
+              <p class="text-xs text-gray-400 mt-2">Ne refusez jamais un tampon client à cause d'une panne de réseau.</p>
+            </div>
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-2">
+                <strong class="text-white block">Ce qu'il faut faire en cas de coupure :</strong>
+                <ul class="space-y-1.5 text-gray-300">
+                  <li>• Une bannière vous informe que l'appareil est <strong class="text-amber-300">hors connexion</strong>.</li>
+                  <li>• <strong class="text-white">Continuez de scanner normalement</strong> les QR codes de vos clients habitués !</li>
+                  <li>• Chaque validation est enregistrée localement sur le téléphone (stockage sécurisé Hive).</li>
+                </ul>
+              </div>
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-2">
+                <strong class="text-emerald-300 block">Au retour de la connexion :</strong>
+                <ul class="space-y-1.5 text-gray-300">
+                  <li>• L'application synchronise automatiquement toutes les opérations en attente.</li>
+                  <li>• Vous pouvez suivre l'état exact de la file d'attente dans <strong class="text-white">Plus &rarr; Mode Hors-ligne / Synchronisation</strong> et lancer une synchro manuelle si besoin.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ÉTAPE 7 : ÉQUIPE, STATS, CAMPAGNES -->
+        <article class="guide-searchable glass-card rounded-2xl p-6 sm:p-8" data-keywords="equipe serveur caissier role campagne sms notification client statistique tableau de bord vitrine horaire">
+          <div class="flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-72 shrink-0">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-mono font-bold flex items-center justify-center">07</span>
+                <span class="text-xs font-mono text-indigo-300 uppercase">Croissance & Équipe</span>
+              </div>
+              <h3 class="text-lg font-bold text-white">Équipe, Campagnes SMS & Tableau de bord</h3>
+              <p class="text-xs text-gray-400 mt-2">Pilotez votre établissement en toute sérénité.</p>
+            </div>
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-1.5">
+                <strong class="text-white block">Équipe & Caissiers</strong>
+                <p class="text-gray-300 leading-relaxed">
+                  Allez dans <strong>Plus &rarr; Équipe</strong> pour inviter vos serveurs/caissiers. Ils peuvent scanner et valider en caisse sans voir votre chiffre d'affaires ni modifier vos récompenses.
+                </p>
+              </div>
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-1.5">
+                <strong class="text-white block">Campagnes SMS & Push</strong>
+                <p class="text-gray-300 leading-relaxed">
+                  Depuis l'onglet <strong>Campagnes</strong>, ciblez tous vos clients ou seulement les inactifs depuis 30 jours, rédigez votre offre (ex. <em>-20% ce vendredi</em>) et envoyez en 1 clic.
+                </p>
+              </div>
+              <div class="bg-black/40 rounded-xl p-4 border border-white/10 space-y-1.5">
+                <strong class="text-white block">Vitrine, Horaires & Avis</strong>
+                <p class="text-gray-300 leading-relaxed">
+                  Renseignez vos horaires, liens WhatsApp/Instagram/TikTok et répondez aux avis vérifiés dans <strong>Plus</strong> pour attirer de nouveaux clients du quartier.
+                </p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: PARCOURS COMPLET CLIENT -->
+  <section id="parcours-client" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/[0.08] bg-brand-surface/25">
+    <div class="max-w-6xl mx-auto">
+
+      <div class="mb-12">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-bold mb-3">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          GUIDE DÉTAILLÉ • CÔTÉ CLIENT
+        </span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white">
+          Utiliser votre Carte de Fidélité sans vous perdre
+        </h2>
+        <p class="text-gray-400 mt-2 text-sm sm:text-base max-w-2xl">
+          Pas besoin d'installer une lourde application depuis le store ! Voici comment rejoindre un commerce, garder votre carte sous la main et récupérer vos cadeaux.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- Client Step 1 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6" data-keywords="client scanner qr comptoir appareil photo lens rejoindre">
+          <div class="flex items-center justify-between mb-4">
+            <span class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold">ÉTAPE 01</span>
+            <i data-lucide="camera" class="w-5 h-5 text-emerald-400"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Scannez le QR code du comptoir</h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-3">
+            Ouvrez simplement l'<strong>appareil photo</strong> de votre téléphone (iPhone ou Android) ou <strong>Google Lens</strong> et pointez-le vers le chevalet Miva-Fid posé en caisse.
+          </p>
+          <div class="bg-black/40 rounded-xl p-3.5 border border-white/10 text-xs text-gray-300 space-y-1">
+            <div><strong class="text-white">• Un lien apparaît à l'écran :</strong> Touchez-le.</div>
+            <div><strong class="text-white">• Pas de téléchargement requis :</strong> La page sécurisée Miva-Fid s'ouvre directement dans votre navigateur (Chrome / Safari).</div>
+          </div>
+        </article>
+
+        <!-- Client Step 2 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6" data-keywords="ecran accueil raccourci pwa retrouver carte navigateur iphone safari chrome">
+          <div class="flex items-center justify-between mb-4">
+            <span class="px-3 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-mono text-xs font-bold">ÉTAPE 02</span>
+            <i data-lucide="bookmark-plus" class="w-5 h-5 text-indigo-400"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Sauvegardez votre carte sur votre écran d'accueil</h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-3">
+            Connectez-vous en 5 secondes (avec votre numéro ou compte Google) puis épinglez votre portefeuille de cartes pour le rouvrir en 1 clic la prochaine fois :
+          </p>
+          <div class="bg-black/40 rounded-xl p-3.5 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <div><strong class="text-indigo-300">Sur Android (Chrome) :</strong> Menu <code class="font-mono">⋮</code> en haut à droite &rarr; <strong>Ajouter à l'écran d'accueil</strong> (ou <em>Installer l'application</em>).</div>
+            <div><strong class="text-purple-300">Sur iPhone (Safari) :</strong> Icône Partager <code class="font-mono">↑</code> en bas &rarr; <strong>Sur l'écran d'accueil</strong>.</div>
+          </div>
+        </article>
+
+        <!-- Client Step 3 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6" data-keywords="cumuler tampon points cashback presenter qr code personnel numero">
+          <div class="flex items-center justify-between mb-4">
+            <span class="px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-xs font-bold">ÉTAPE 03</span>
+            <i data-lucide="qr-code" class="w-5 h-5 text-amber-400"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Présentez votre QR lors du paiement</h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-3">
+            À chaque visite dans le commerce, montrez le QR code affiché sur votre carte Miva-Fid au caissier/serveur.
+          </p>
+          <div class="bg-black/40 rounded-xl p-3.5 border border-white/10 text-xs text-gray-300 space-y-1">
+            <div>• Votre solde se met à jour en temps réel avec une notification visuelle.</div>
+            <div>• Vous n'avez pas votre téléphone sur vous ou batterie faible ? Donnez simplement votre <strong>numéro de téléphone</strong> au caissier (méthode <em># Identifiant</em>) !</div>
+          </div>
+        </article>
+
+        <!-- Client Step 4 -->
+        <article class="guide-searchable glass-card rounded-2xl p-6" data-keywords="recompense cadeau parrainage anniversaire debloquer utiliser">
+          <div class="flex items-center justify-between mb-4">
+            <span class="px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-300 font-mono text-xs font-bold">ÉTAPE 04</span>
+            <i data-lucide="gift" class="w-5 h-5 text-purple-400"></i>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2">Débloquez vos récompenses & parrainez vos amis</h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-3">
+            Dès que le nombre de tampons est atteint, votre cadeau apparaît dans l'onglet <strong>Récompenses</strong>.
+          </p>
+          <div class="bg-black/40 rounded-xl p-3.5 border border-white/10 text-xs text-gray-300 space-y-1">
+            <div>• Touchez la récompense débloquée et présentez le QR au comptoir pour profiter de votre article offert ou réduction.</div>
+            <div>• Ouvrez l'onglet <strong>Parrainage</strong> pour inviter vos amis et recevoir des bonus supplémentaires dès leur 1ère visite !</div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: CENTRE DE RÉSOLUTION DE PROBLÈMES (TROUBLESHOOTING) -->
+  <section id="depannage" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/[0.08]">
+    <div class="max-w-6xl mx-auto">
+
+      <div class="text-center max-w-3xl mx-auto mb-10">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold mb-3">
+          <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i>
+          DÉPANNAGE & SOLUTIONS CONCRÈTES
+        </span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white">
+          Résolvez n'importe quel blocage en 30 secondes
+        </h2>
+        <p class="text-gray-400 mt-2 text-sm sm:text-base">
+          Trouvez exactement la situation qui vous bloque ci-dessous : chaque fiche indique la <strong>cause</strong>, la <strong>solution immédiate</strong> et le <strong>plan B en caisse</strong>.
+        </p>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-10 text-xs font-semibold">
+        <button onclick="filterTroubles('all', this)" class="trouble-filter active px-4 py-2 rounded-xl bg-brand-primary text-white border border-indigo-400 transition-all">Tous les problèmes (10)</button>
+        <button onclick="filterTroubles('merchant', this)" class="trouble-filter px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all">Commerçant & Caisse</button>
+        <button onclick="filterTroubles('camera', this)" class="trouble-filter px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all">Caméra & Scan QR</button>
+        <button onclick="filterTroubles('network', this)" class="trouble-filter px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all">Réseau & Hors-ligne</button>
+        <button onclick="filterTroubles('client', this)" class="trouble-filter px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all">Client & Compte</button>
+      </div>
+
+      <!-- Troubleshooting Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="trouble-grid">
+
+        <!-- Case 1 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="merchant" data-keywords="apk install pas bloque securite android fichier telechargement">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[11px] font-bold">INSTALLATION APK</span>
+            <span class="text-xs font-mono text-gray-500">#01</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« Le fichier APK refuse de s'installer sur mon Android »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Android bloque par défaut les installations en dehors du Play Store ou manque d'espace libre.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. Quand le message de blocage s'affiche, touchez <strong>Paramètres</strong> &rarr; activez <strong>Autoriser depuis cette source</strong> (Chrome ou Gestionnaire de fichiers).</p>
+            <p>2. Vérifiez que votre téléphone est sous <strong>Android 8.0+</strong> et dispose d'au moins <strong>150 Mo libres</strong>.</p>
+            <p>3. Si le fichier était corrompu (coupure pendant le téléchargement), supprimez-le et retéléchargez-le.</p>
+          </div>
+        </div>
+
+        <!-- Case 2 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="merchant camera" data-keywords="camera noir refuse permission navigateur activer scan bloquee">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[11px] font-bold">CAMÉRA & SCANNER</span>
+            <span class="text-xs font-mono text-gray-500">#02</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« La caméra ne s'allume pas ou reste noire quand je veux scanner »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> La permission d'accès à l'appareil photo a été refusée lors du premier lancement.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution immédiate :</strong>
+            <p>1. <strong>Plan B en 2 secondes devant le client :</strong> Dans l'écran Valider, basculez sur l'onglet <strong># Identifiant</strong> et saisissez le numéro du client pour le créditer tout de suite !</p>
+            <p>2. Ensuite, allez dans <strong>Paramètres Android &rarr; Applications &rarr; Miva-Fid Marchand &rarr; Autorisations &rarr; Appareil photo &rarr; Autoriser</strong> (ou icône cadenas de la barre d'adresse sur navigateur).</p>
+          </div>
+        </div>
+
+        <!-- Case 3 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="camera client" data-keywords="qr code flou scan echoue luminosite expire refaire">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[11px] font-bold">LECTURE QR</span>
+            <span class="text-xs font-mono text-gray-500">#03</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« Le scanner n'arrive pas à lire le QR code du client »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Luminosité trop faible sur l'écran client, reflet de lumière, téléphone trop près ou QR dynamique expiré.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. Demandez au client d'augmenter la <strong>luminosité de son écran</strong> et maintenez votre caméra à <strong>15–20 cm</strong>.</p>
+            <p>2. Si le QR date d'une ancienne capture d'écran, demandez-lui de rafraîchir sa page pour afficher un QR actif.</p>
+            <p>3. Si son écran est trop cassé, passez sur l'onglet <strong># Identifiant</strong> et entrez son numéro.</p>
+          </div>
+        </div>
+
+        <!-- Case 4 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="network merchant" data-keywords="internet coupe reseau offline hors ligne synchronisation file attente">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">RÉSEAU & HORS-LIGNE</span>
+            <span class="text-xs font-mono text-gray-500">#04</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« La connexion Internet / 4G a coupé dans mon quartier ! »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Coupure mobile/Wi-Fi temporaire à la caisse.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. <strong>Ne vous déconnectez surtout pas</strong> et ne fermez pas l'app : Miva-Fid passe en mode hors-ligne natif.</p>
+            <p>2. Continuez de scanner les passages : chaque tampon est sauvegardé dans la file d'attente locale.</p>
+            <p>3. Dès que le Wi-Fi ou la data revient, ouvrez l'app (ou allez dans <strong>Plus &rarr; Synchronisation hors-ligne</strong>) pour envoyer les passages vers le serveur.</p>
+          </div>
+        </div>
+
+        <!-- Case 5 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="client camera" data-keywords="appareil photo client ouvre pas lien qr comptoir google lens">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[11px] font-bold">CÔTÉ CLIENT</span>
+            <span class="text-xs font-mono text-gray-500">#05</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« L'appareil photo du client ne réagit pas devant le QR du comptoir »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Sur certains anciens téléphones Android, le lecteur QR n'est pas activé par défaut dans l'appareil photo.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. Touchez l'icône <strong>Google Lens</strong> (petit carré à côté du déclencheur photo ou dans la barre de recherche Google).</p>
+            <p>2. Ou dans l'app Marchand, ouvrez <strong>Mon QR Code &rarr; Partager</strong> pour lui envoyer le lien direct sur WhatsApp, ou inscrivez-le par son numéro !</p>
+          </div>
+        </div>
+
+        <!-- Case 6 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="merchant network" data-keywords="tampon apparait pas delai rafraichir synchronisation client">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[11px] font-bold">SYNCHRONISATION</span>
+            <span class="text-xs font-mono text-gray-500">#06</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« Le client dit qu'on l'a scanné, mais le nouveau tampon n'est pas visible »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Page client non actualisée, ou scan effectué alors que le téléphone caisse était hors-ligne.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. Demandez au client de <strong>glisser vers le bas</strong> sur sa carte (ou recharger la page navigateur).</p>
+            <p>2. Côté commerçant, vérifiez s'il reste un élément en attente dans <strong>Plus &rarr; Hors-ligne</strong> et connectez le téléphone au réseau pour synchroniser.</p>
+          </div>
+        </div>
+
+        <!-- Case 7 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="client" data-keywords="perdu carte change telephone retrouver compte solde">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">COMPTE CLIENT</span>
+            <span class="text-xs font-mono text-gray-500">#07</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« J'ai changé de téléphone / fermé l'onglet et je ne vois plus ma carte »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Historique navigateur vidé ou nouvel appareil.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>Vos tampons et récompenses ne sont <strong>jamais perdus</strong> car ils sont liés à votre compte cloud.</p>
+            <p>1. Rescannez simplement le QR d'un commerce partenaire (ou rouvrez l'adresse client Miva-Fid).</p>
+            <p>2. Connectez-vous avec le <strong>même numéro de téléphone / compte Google</strong> : toutes vos cartes reviennent immédiatement.</p>
+          </div>
+        </div>
+
+        <!-- Case 8 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="merchant client" data-keywords="otp code sms recois pas mot de passe oublie connexion">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[11px] font-bold">CONNEXION & OTP</span>
+            <span class="text-xs font-mono text-gray-500">#08</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« Je ne reçois pas le code OTP ou j'ai oublié mon mot de passe »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Indicatif pays incorrect, délai réseau opérateur ou mot de passe égaré.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. Vérifiez que l'indicatif sélectionné est bien <strong>+228 (Togo)</strong> et saisissez les 8 chiffres sans espace ni zéro superflu.</p>
+            <p>2. Patientez <strong>60 secondes</strong> avant de cliquer sur <strong>Renvoyer le code</strong>.</p>
+            <p>3. Mot de passe oublié ? Cliquez sur <strong>Mot de passe oublié</strong> sur l'écran de connexion marchand pour le réinitialiser en 1 minute.</p>
+          </div>
+        </div>
+
+        <!-- Case 9 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="merchant" data-keywords="employe serveur caissier chiffres confidentialite acces limite">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[11px] font-bold">GESTION D'ÉQUIPE</span>
+            <span class="text-xs font-mono text-gray-500">#09</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« Comment laisser mes serveurs scanner sans voir mon chiffre d'affaires ? »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Ils utilisent encore le compte principal du propriétaire.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Solution exacte :</strong>
+            <p>1. Ouvrez <strong>Plus &rarr; Équipe</strong> dans votre App Marchand gérant.</p>
+            <p>2. Créez un compte collaborateur avec le rôle <strong>Caissier / Serveur</strong>.</p>
+            <p>3. Il pourra scanner et valider les récompenses depuis son téléphone tout en étant bloqué sur vos statistiques financières et paramètres.</p>
+          </div>
+        </div>
+
+        <!-- Case 10 -->
+        <div class="trouble-card guide-searchable glass-card rounded-2xl p-6" data-category="merchant" data-keywords="fraude double utilisation capture ecran recompense bloquer">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">ANTI-FRAUDE</span>
+            <span class="text-xs font-mono text-gray-500">#10</span>
+          </div>
+          <h3 class="text-base font-bold text-white mb-2">« Un client essaie de réutiliser la capture d'écran d'un cadeau déjà reçu »</h3>
+          <p class="text-xs text-gray-400 mb-3"><strong class="text-gray-200">Cause :</strong> Tentative de réutilisation d'une ancienne image QR.</p>
+          <div class="bg-black/45 rounded-xl p-4 border border-white/10 text-xs text-gray-300 space-y-1.5">
+            <strong class="text-emerald-300 block">Protection Miva-Fid :</strong>
+            <p>1. <strong>Scannez toujours</strong> le QR avec l'App Marchand (ne validez jamais « à l'œil » sans scanner).</p>
+            <p>2. Miva-Fid vérifie instantanément auprès du serveur : si le cadeau a déjà été consommé ou si le QR a expiré, une alerte rouge bloque automatiquement la validation.</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Empty Search State -->
+      <div id="no-results-box" class="hidden mt-8 glass-card rounded-2xl p-8 text-center border border-amber-500/30">
+        <i data-lucide="help-circle" class="w-10 h-10 text-amber-400 mx-auto mb-3"></i>
+        <h3 class="text-lg font-bold text-white">Vous n'avez pas trouvé votre cas précis ?</h3>
+        <p class="text-sm text-gray-400 mt-1 max-w-lg mx-auto">
+          Notre équipe technique à Lomé répond en quelques minutes sur WhatsApp pour vous débloquer en direct.
+        </p>
+        <div class="mt-5 flex flex-wrap justify-center gap-3">
+          <button onclick="clearSearch()" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold">
+            Réinitialiser la recherche
+          </button>
+          <a href="https://wa.me/22890000000?text=Bonjour%20Miva-Fid,%20je%20suis%20bloqu%C3%A9%20sur%20une%20%C3%A9tape" target="_blank" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            Écrire au support WhatsApp
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SUPPORT CTA BANNER -->
+  <section class="py-16 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-4xl mx-auto">
+      <div class="glass-card rounded-3xl p-8 sm:p-12 border border-indigo-500/30 shadow-glow-indigo text-center">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono mb-4">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Accompagnement humain à Lomé
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
+          Toujours un doute ? On vous accompagne de A à Z.
+        </h2>
+        <p class="text-gray-300 mt-3 text-sm sm:text-base max-w-xl mx-auto">
+          Que ce soit pour une question technique, une formation rapide de vos serveurs ou une démonstration en boutique, parlez-nous directement.
+        </p>
+        <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="https://wa.me/22890000000?text=Bonjour%20Miva-Fid,%20j'ai%20consult%C3%A9%20le%20guide%20et%20j'aimerais%20%C3%AAtre%20accompagn%C3%A9" target="_blank" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold text-sm shadow-glow-emerald hover:brightness-110 transition-all">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+            <span>Contacter le Support WhatsApp</span>
+          </a>
+          <a href="apropos.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white font-semibold text-sm transition-all">
+            <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+            <span>En savoir plus À propos de Miva-Fid</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-white/[0.08] py-12 px-4 sm:px-6 lg:px-8 text-xs font-mono text-gray-500">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div class="flex items-center gap-3">
+        <img src="assets/images/logo_mivaFid_icon.png" alt="Miva-Fid Logo" class="w-8 h-8 rounded-lg object-contain">
+        <div>
+          <span class="text-white font-bold text-sm block">Miva-Fid</span>
+          <span>Plateforme de fidélité digitale pour commerces locaux</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-5">
+        <a href="index.html" class="hover:text-white transition-colors">Accueil</a>
+        <a href="g.html" class="text-indigo-300 font-bold">Guide</a>
+        <a href="apropos.html" class="hover:text-white transition-colors">À propos</a>
+        <a href="index.html#telecharger-marchand" class="hover:text-white transition-colors">App Marchand</a>
+        <a href="index.html#faq" class="hover:text-white transition-colors">FAQ</a>
+      </div>
+
+      <div class="text-center sm:text-right">
+        <span>Fait avec passion à Lomé, Togo 🇹🇬</span>
+        <div class="text-gray-600 mt-0.5">© 2026 Miva-Fid. Tous droits réservés.</div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    lucide.createIcons();
+
+    function toggleMobileMenu() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    let activeCategory = 'all';
+
+    function filterTroubles(category, btnEl) {
+      activeCategory = category;
+      document.querySelectorAll('.trouble-filter').forEach(btn => {
+        btn.classList.remove('active', 'bg-brand-primary', 'text-white', 'border-indigo-400');
+        btn.classList.add('bg-white/5', 'text-gray-300', 'border-white/10');
+      });
+      if (btnEl) {
+        btnEl.classList.add('active', 'bg-brand-primary', 'text-white', 'border-indigo-400');
+        btnEl.classList.remove('bg-white/5', 'text-gray-300', 'border-white/10');
+      }
+      applyFilters();
+    }
+
+    function filterGuide() {
+      const input = document.getElementById('guide-search');
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (input.value.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      applyFilters();
+    }
+
+    function clearSearch() {
+      document.getElementById('guide-search').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      filterTroubles('all', document.querySelector('.trouble-filter'));
+    }
+
+    function applyFilters() {
+      const query = document.getElementById('guide-search').value.trim().toLowerCase();
+      const feedback = document.getElementById('search-feedback');
+      const noResults = document.getElementById('no-results-box');
+      const searchables = document.querySelectorAll('.guide-searchable');
+      let matchCount = 0;
+
+      searchables.forEach(el => {
+        const text = (el.innerText + ' ' + (el.dataset.keywords || '')).toLowerCase();
+        const isTrouble = el.classList.contains('trouble-card');
+        const catStr = el.dataset.category || '';
+        const catMatch = !isTrouble || activeCategory === 'all' || catStr.includes(activeCategory);
+        const textMatch = query === '' || text.includes(query);
+
+        if (catMatch && textMatch) {
+          el.classList.remove('hidden');
+          if (query !== '' && isTrouble) {
+            el.classList.add('highlight-match');
+          } else {
+            el.classList.remove('highlight-match');
+          }
+          matchCount++;
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('highlight-match');
+        }
+      });
+
+      if (query !== '') {
+        feedback.classList.remove('hidden');
+        feedback.innerText = matchCount > 0
+          ? `${matchCount} rubrique(s) trouvée(s) pour « ${query} » — faites défiler pour voir les solutions.`
+          : `Aucun résultat exact pour « ${query} ».`;
+      } else {
+        feedback.classList.add('hidden');
+      }
+
+      if (matchCount === 0) {
+        noResults.classList.remove('hidden');
+      } else {
+        noResults.classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+</html>
