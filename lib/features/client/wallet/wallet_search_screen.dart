@@ -175,7 +175,7 @@ class _WalletSearchScreenState extends ConsumerState<WalletSearchScreen> {
                       itemBuilder: (context, i) {
                         final card = results[i];
                         return GestureDetector(
-                          onTap: () => context.push('/client/card/${card.id}'),
+                          onTap: () => context.go('/client/card/${card.id}'),
                           child: LoyaltyCardWidget(card: card, height: 140),
                         );
                       },

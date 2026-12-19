@@ -25,7 +25,7 @@ class MerchantNotificationBellButton extends ConsumerWidget {
           ? 'Notifications, $unreadCount non lues'
           : 'Notifications',
       child: InkWell(
-        onTap: () => context.push('/merchant/more/notifications'),
+        onTap: () => context.go('/merchant/more/notifications'),
         borderRadius: BorderRadius.circular(size / 2),
         child: Stack(
           clipBehavior: Clip.none,

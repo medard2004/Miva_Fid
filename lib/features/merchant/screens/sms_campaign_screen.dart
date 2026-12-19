@@ -695,7 +695,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
         if (camp.isDraft) {
           context.push('/merchant/campaigns/new', extra: camp);
         } else {
-          context.push('/merchant/sms/campaign/${camp.id}');
+          context.go('/merchant/sms/campaign/${camp.id}');
         }
       },
       borderRadius: BorderRadius.circular(12),

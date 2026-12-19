@@ -202,7 +202,7 @@ class ContactScreen extends ConsumerWidget {
 
               // Accès direct Signaler un bug (compact)
               AppTapScale(
-                onTap: () => context.push('/client/support/report-bug'),
+                onTap: () => context.go('/client/support/report-bug'),
                 scaleDown: 0.99,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

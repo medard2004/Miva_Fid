@@ -252,7 +252,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileFullName,
                       value: user?.fullName ?? t.editProfileNotSet,
                       isIncomplete: user?.fullName == null || user!.fullName.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/name'),
+                      onTap: () => context.go('/client/profile/edit/name'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -260,7 +260,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileBirthDate,
                       value: birthDateLabel,
                       isIncomplete: user?.birthDate == null,
-                      onTap: () => context.push('/client/profile/edit/birthdate'),
+                      onTap: () => context.go('/client/profile/edit/birthdate'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -268,7 +268,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileEmail,
                       value: user?.email ?? t.editProfileNotSet,
                       isIncomplete: user?.email == null || user!.email!.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/email'),
+                      onTap: () => context.go('/client/profile/edit/email'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -276,7 +276,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileCountry,
                       value: user?.country ?? t.editProfileNotSet,
                       isIncomplete: user?.country == null || user!.country!.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/country'),
+                      onTap: () => context.go('/client/profile/edit/country'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -284,7 +284,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileCity,
                       value: user?.city ?? t.editProfileNotSet,
                       isIncomplete: user?.city == null || user!.city!.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/city'),
+                      onTap: () => context.go('/client/profile/edit/city'),
                     ),
                   ],
                 ),

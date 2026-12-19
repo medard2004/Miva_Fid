@@ -628,7 +628,7 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
                   // Actions on the right
                   // 1. Quick QR button (matching notification button surface & border)
                   InkWell(
-                    onTap: () => context.push('/merchant/qrcode'),
+                    onTap: () => context.go('/merchant/qrcode'),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       height: 36,
@@ -687,7 +687,7 @@ class _ValidateScreenState extends ConsumerState<ValidateScreen> {
                       onSelected: (value) {
                         switch (value) {
                           case 'change-password':
-                            context.push('/merchant/more/change-password');
+                            context.go('/merchant/more/change-password');
                             break;
                           case 'sign-out':
                             _signOut();

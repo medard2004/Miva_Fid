@@ -224,7 +224,7 @@ class _HelpCenterScreenState extends ConsumerState<HelpCenterScreen> {
                       iconColor: const Color(0xFF5B50EC),
                       title: 'Contacter le support',
                       subtitle: 'Formulaire de contact et numéros utiles',
-                      onTap: () => context.push('/client/support/contact'),
+                      onTap: () => context.go('/client/support/contact'),
                     ),
                     Divider(
                       height: 1,
@@ -238,7 +238,7 @@ class _HelpCenterScreenState extends ConsumerState<HelpCenterScreen> {
                       iconColor: const Color(0xFFE11D48),
                       title: 'Signaler un dysfonctionnement',
                       subtitle: 'Aidez-nous à corriger un bug rencontré',
-                      onTap: () => context.push('/client/support/report-bug'),
+                      onTap: () => context.go('/client/support/report-bug'),
                     ),
                   ],
                 ),

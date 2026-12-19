@@ -81,7 +81,7 @@ class AccountCategoryScreen extends ConsumerWidget {
         size: 18,
         color: AppColors.textSecondary,
       ),
-      onTap: () => context.push(route),
+      onTap: () => context.go(route),
       contentPadding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: 2),
     );
   }

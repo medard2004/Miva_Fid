@@ -197,7 +197,7 @@ class MoreScreen extends ConsumerWidget {
                   children: [
                     // ── 1. PROFIL DU COMMERCE CARD ──────────────────────────────
               InkWell(
-                onTap: () => context.push('/merchant/more/profile'),
+                onTap: () => context.go('/merchant/more/profile'),
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -364,25 +364,25 @@ class MoreScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.user,
                   label: t.merchantMoreBusinessProfile,
-                  onTap: () => context.push('/merchant/more/profile'),
+                  onTap: () => context.go('/merchant/more/profile'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.link,
                   label: t.merchantMoreSocials,
                   tag: completion.socialsDone ? 'Configuré' : t.merchantMoreToComplete,
                   tagDone: completion.socialsDone,
-                  onTap: () => context.push('/merchant/more/socials'),
+                  onTap: () => context.go('/merchant/more/socials'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.creditCard,
                   label: t.merchantMoreSubscription,
                   tag: 'Bientôt disponible',
-                  onTap: () => context.push('/merchant/more/subscription'),
+                  onTap: () => context.go('/merchant/more/subscription'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.sliders,
                   label: t.settingsPreferences,
-                  onTap: () => context.push('/merchant/more/preferences'),
+                  onTap: () => context.go('/merchant/more/preferences'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.globe,
@@ -390,20 +390,20 @@ class MoreScreen extends ConsumerWidget {
                   tag: locale.languageCode == 'en'
                       ? t.settingsLanguageEnglish
                       : t.settingsLanguageFrench,
-                  onTap: () => context.push('/merchant/more/language'),
+                  onTap: () => context.go('/merchant/more/language'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.users,
                   label: t.merchantMoreTeam,
                   tag: teamAsync.value?.length.toString(),
-                  onTap: () => context.push('/merchant/more/team'),
+                  onTap: () => context.go('/merchant/more/team'),
                 ),
                 if (!ref.watch(merchantAuthProvider
                     .select((s) => s.restaurant?.isOAuthUser ?? false)))
                   _buildMenuItem(
                     icon: LucideIcons.lock,
                     label: 'Changer le mot de passe',
-                    onTap: () => context.push('/merchant/more/change-password'),
+                    onTap: () => context.go('/merchant/more/change-password'),
                   ),
               ]),
               const SizedBox(height: 20),
@@ -415,61 +415,61 @@ class MoreScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.creditCard,
                   label: t.merchantMoreCustomizeCard,
-                  onTap: () => context.push('/merchant/more/programme/design'),
+                  onTap: () => context.go('/merchant/more/programme/design'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.radar,
                   label: 'Notifications de proximité',
                   tag: proximityActive ? 'Activée' : 'Désactivée',
                   tagDone: proximityActive,
-                  onTap: () => context.push('/merchant/more/proximity-notification'),
+                  onTap: () => context.go('/merchant/more/proximity-notification'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.gift,
                   label: t.merchantMoreGoalReward,
-                  onTap: () => context.push('/merchant/more/programme/tiers'),
+                  onTap: () => context.go('/merchant/more/programme/tiers'),
                 ),
                 if (display.isAchats)
                   _buildMenuItem(
                     icon: LucideIcons.calculator,
                     label: t.merchantProgrammeRulesTitle,
-                    onTap: () => context.push('/merchant/more/programme/rules'),
+                    onTap: () => context.go('/merchant/more/programme/rules'),
                   ),
                 if (display.isCashback)
                   _buildMenuItem(
                     icon: LucideIcons.percent,
                     label: 'Paramètres cashback',
-                    onTap: () => context.push('/merchant/more/programme/cashback'),
+                    onTap: () => context.go('/merchant/more/programme/cashback'),
                   ),
                 _buildMenuItem(
                   icon: LucideIcons.cake,
                   label: 'Récompense anniversaire',
-                  onTap: () => context.push('/merchant/more/birthday-reward'),
+                  onTap: () => context.go('/merchant/more/birthday-reward'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.userPlus,
                   label: 'Récompense de parrainage',
-                  onTap: () => context.push('/merchant/more/referral-reward'),
+                  onTap: () => context.go('/merchant/more/referral-reward'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.partyPopper,
                   label: 'Cadeau de bienvenue',
-                  onTap: () => context.push('/merchant/more/welcome-reward'),
+                  onTap: () => context.go('/merchant/more/welcome-reward'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.users,
                   label: 'Parrainages',
-                  onTap: () => context.push('/merchant/more/referrals'),
+                  onTap: () => context.go('/merchant/more/referrals'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.qrCode,
                   label: t.merchantMoreMyQrCode,
-                  onTap: () => context.push('/merchant/more/account/qrcode'),
+                  onTap: () => context.go('/merchant/more/account/qrcode'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.star,
                   label: 'Avis clients',
-                  onTap: () => context.push('/merchant/more/reviews'),
+                  onTap: () => context.go('/merchant/more/reviews'),
                 ),
               ]),
               const SizedBox(height: 20),
@@ -585,17 +585,17 @@ class MoreScreen extends ConsumerWidget {
       _CompletionTask(
         label: 'Logo du commerce',
         done: (account?.logoUrl?.isNotEmpty ?? false),
-        onTap: () => context.push('/merchant/more/profile'),
+        onTap: () => context.go('/merchant/more/profile'),
       ),
       _CompletionTask(
         label: 'Description du commerce',
         done: (account?.description?.isNotEmpty ?? false),
-        onTap: () => context.push('/merchant/more/profile'),
+        onTap: () => context.go('/merchant/more/profile'),
       ),
       _CompletionTask(
         label: 'Réseaux sociaux',
         done: socialsDone,
-        onTap: () => context.push('/merchant/more/socials'),
+        onTap: () => context.go('/merchant/more/socials'),
       ),
     ];
 

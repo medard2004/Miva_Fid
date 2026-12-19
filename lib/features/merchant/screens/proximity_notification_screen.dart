@@ -185,7 +185,7 @@ class _ProximityNotificationScreenState
                                 'Votre abonnement actuel n\'inclut pas les notifications géolocalisées. Passez à la formule Pro pour activer la fonction.',
                             actionLabel: 'Voir les formules',
                             onAction: () =>
-                                context.push('/merchant/more/subscription'),
+                                context.go('/merchant/more/subscription'),
                           ),
                           const SizedBox(height: 16),
                         ] else if (!model.hasLocation) ...[
@@ -196,7 +196,7 @@ class _ProximityNotificationScreenState
                                 'Veuillez positionner votre établissement sur la carte pour permettre le calcul de proximité.',
                             actionLabel: 'Définir la position',
                             onAction: () =>
-                                context.push('/merchant/more/profile'),
+                                context.go('/merchant/more/profile'),
                           ),
                           const SizedBox(height: 16),
                         ],

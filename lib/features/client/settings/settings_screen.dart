@@ -114,7 +114,7 @@ class SettingsScreen extends ConsumerWidget {
                   // ── Carte Profil Utilisateur ──────────────────────────
                   if (user != null) ...[
                     GestureDetector(
-                      onTap: () => context.push('/client/profile/edit'),
+                      onTap: () => context.go('/client/profile/edit'),
                       child: Container(
                         decoration: BoxDecoration(
                           color: AppColors.surfaceCard,
@@ -245,7 +245,7 @@ class SettingsScreen extends ConsumerWidget {
                         icon: LucideIcons.userRoundPen,
                         iconColor: const Color(0xFF3B82F6),
                         title: t.profileEditProfile,
-                        onTap: () => context.push('/client/profile/edit'),
+                        onTap: () => context.go('/client/profile/edit'),
                         isLast: true,
                       ),
                       // Auth client uniquement OAuth (Google / Apple) : pas de mot de passe à modifier.
@@ -272,14 +272,14 @@ class SettingsScreen extends ConsumerWidget {
                         iconColor: const Color(0xFFF59E0B),
                         title: t.settingsNotifications,
                         onTap: () =>
-                            context.push('/client/settings/notifications'),
+                            context.go('/client/settings/notifications'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.languages,
                         iconColor: const Color(0xFF6366F1),
                         title: t.settingsLanguage,
                         valueBadge: languageLabel,
-                        onTap: () => context.push('/client/settings/language'),
+                        onTap: () => context.go('/client/settings/language'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.palette,
@@ -287,7 +287,7 @@ class SettingsScreen extends ConsumerWidget {
                         title: t.settingsAppearance,
                         valueBadge: themeModeLabel,
                         onTap: () =>
-                            context.push('/client/settings/appearance'),
+                            context.go('/client/settings/appearance'),
                         isLast: true,
                       ),
                     ],
@@ -304,25 +304,25 @@ class SettingsScreen extends ConsumerWidget {
                         icon: LucideIcons.helpCircle,
                         iconColor: const Color(0xFF8B5CF6),
                         title: 'Centre d\'aide',
-                        onTap: () => context.push('/client/settings/help'),
+                        onTap: () => context.go('/client/settings/help'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.headset,
                         iconColor: const Color(0xFF06B6D4),
                         title: t.settingsContactUs,
-                        onTap: () => context.push('/client/support/contact'),
+                        onTap: () => context.go('/client/support/contact'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.bug,
                         iconColor: const Color(0xFFEF4444),
                         title: t.settingsReportBug,
-                        onTap: () => context.push('/client/support/report-bug'),
+                        onTap: () => context.go('/client/support/report-bug'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.info,
                         iconColor: const Color(0xFF64748B),
                         title: 'À propos de MivaFid',
-                        onTap: () => context.push('/client/settings/about'),
+                        onTap: () => context.go('/client/settings/about'),
                         isLast: true,
                       ),
                     ],

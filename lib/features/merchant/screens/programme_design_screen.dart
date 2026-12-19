@@ -406,7 +406,7 @@ class _ProgrammeDesignScreenState extends ConsumerState<ProgrammeDesignScreen> {
                 ),
               ],
             ),
-            onPressed: () => context.push('/merchant/more/notifications'),
+            onPressed: () => context.go('/merchant/more/notifications'),
           ),
           const SizedBox(width: 4),
         ],

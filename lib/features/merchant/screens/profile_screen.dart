@@ -307,7 +307,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           IconButton(
             icon: Icon(LucideIcons.bell,
                 size: 20, color: AppColors.textPrimary),
-            onPressed: () => context.push('/merchant/more/notifications'),
+            onPressed: () => context.go('/merchant/more/notifications'),
           ),
           const SizedBox(width: 8),
         ],

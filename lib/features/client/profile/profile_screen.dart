@@ -76,7 +76,7 @@ class ProfileScreen extends ConsumerWidget {
                           children: [
                             AppTapScale(
                               onTap: user.isProfileIncomplete
-                                  ? () => context.push('/client/profile/edit')
+                                  ? () => context.go('/client/profile/edit')
                                   : null,
                               child: Stack(
                                 clipBehavior: Clip.none,
@@ -157,7 +157,7 @@ class ProfileScreen extends ConsumerWidget {
                           // porte désormais la photo de profil et l'accès au
                           // changement de mot de passe, qui poussent leurs
                           // propres écrans.
-                          onTap: () => context.push('/client/profile/edit'),
+                          onTap: () => context.go('/client/profile/edit'),
                         ),
                       ],
                     ),
@@ -210,7 +210,7 @@ class ProfileScreen extends ConsumerWidget {
                   ],
                   const SizedBox(height: 16),
                   AppCard(
-                    onTap: () => context.push('/client/settings'),
+                    onTap: () => context.go('/client/settings'),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: Row(

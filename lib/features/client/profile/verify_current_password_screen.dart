@@ -52,7 +52,7 @@ class _VerifyCurrentPasswordScreenState
     if (!mounted || valid == null) return;
 
     if (valid) {
-      context.push('/client/profile/set-new-password', extra: password);
+      context.go('/client/profile/set-new-password', extra: password);
       return;
     }
 

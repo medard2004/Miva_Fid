@@ -134,7 +134,7 @@ class CardDetailScreen extends ConsumerWidget {
                           Text(t.rewardsTitle,
                               style: AppTextStyles.displayMedium()),
                           TextButton.icon(
-                            onPressed: () => context.push('/client/card/${card.id}/rewards'),
+                            onPressed: () => context.go('/client/card/${card.id}/rewards'),
                             icon: const Icon(LucideIcons.gift, size: 16, color: AppColors.primary),
                             label: Text(
                               'Voir tout',
@@ -148,7 +148,7 @@ class CardDetailScreen extends ConsumerWidget {
 
                       if (rewards.isNotEmpty) ...[
                         AppCard(
-                          onTap: () => context.push('/client/card/${card.id}/rewards'),
+                          onTap: () => context.go('/client/card/${card.id}/rewards'),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           backgroundColor: AppColors.primary.withValues(alpha: 0.08),
                           bordered: true,
@@ -1015,7 +1015,7 @@ class _MerchantShowcaseCard extends StatelessWidget {
       if (card.restaurantAddress?.isNotEmpty ?? false) card.restaurantAddress!,
       if (card.restaurantCity?.isNotEmpty ?? false) card.restaurantCity!,
     ].join(', ');
-    context.push(
+    context.go(
       '/client/card/${card.id}/map',
       extra: MerchantMapArguments(
         merchantName: card.restaurantName,
@@ -1523,7 +1523,7 @@ void _showMerchantVitrineSheet(BuildContext context, LoyaltyCard card) {
                         AppTapScale(
                           onTap: () {
                             Navigator.pop(ctx);
-                            context.push(
+                            context.go(
                               '/client/card/${card.id}/map',
                               extra: MerchantMapArguments(
                                 merchantName: card.restaurantName,
