@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:miva_fid/core/api/config/api_constants.dart';
 import 'package:miva_fid/core/notifications/notification_destination.dart';
 import 'package:miva_fid/core/widgets/app_dialog.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
@@ -9,6 +11,7 @@ import 'package:miva_fid/features/client/models/app_notification.dart';
 import 'package:miva_fid/l10n/gen/app_localizations.dart';
 import 'package:miva_fid/features/client/providers/app_providers.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
+import 'package:miva_fid/features/client/providers/wallet_provider.dart';
 import 'package:miva_fid/features/client/widgets/components/components.dart';
 import 'package:miva_fid/features/client/widgets/shared/app_detail_bar.dart';
 
@@ -96,6 +99,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     ref.watch(appBrightnessProvider);
     final t = AppLocalizations.of(context)!;
     final allNotifications = ref.watch(notificationsProvider);
+    final cards = ref.watch(walletProvider);
     final unreadCount = allNotifications.where((n) => !n.isRead).length;
 
     final filteredList = allNotifications
@@ -205,6 +209,56 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       itemBuilder: (context, i) {
                         final n = filteredList[i];
                         final style = _styleFor(n.type);
+                        var restaurantLogo = n.data['restaurant_logo']?.toString();
+                        var restaurantName = n.data['restaurant_name']?.toString();
+                        if (restaurantLogo == null ||
+                            restaurantLogo.isEmpty ||
+                            restaurantName == null ||
+                            restaurantName.isEmpty) {
+                          final cardId = n.data['card_id']?.toString();
+                          for (final card in cards) {
+                            final matchById = cardId != null &&
+                                cardId.isNotEmpty &&
+                                card.id == cardId;
+                            final matchByName = restaurantName != null &&
+                                restaurantName.isNotEmpty &&
+                                card.restaurantName.toLowerCase() ==
+                                    restaurantName.toLowerCase();
+                            final matchByTitle = n.title.isNotEmpty &&
+                                card.restaurantName.isNotEmpty &&
+                                n.title
+                                    .toLowerCase()
+                                    .contains(card.restaurantName.toLowerCase());
+                            if (matchById || matchByName || matchByTitle) {
+                              restaurantName ??= card.restaurantName;
+                              if (restaurantLogo == null || restaurantLogo.isEmpty) {
+                                restaurantLogo = card.logoUrl;
+                              }
+                              break;
+                            }
+                          }
+                        }
+                        final displayTitle = (restaurantName != null &&
+                                restaurantName.isNotEmpty &&
+                                !n.title.contains(restaurantName))
+                            ? '$restaurantName • ${n.title}'
+                            : n.title;
+                        final fallbackAvatar = Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: style.color.withValues(alpha: n.isRead ? 0.08 : 0.14),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            style.icon,
+                            color: n.isRead
+                                ? style.color.withValues(alpha: 0.75)
+                                : style.color,
+                            size: 19,
+                          ),
+                        );
 
                         return Dismissible(
                           key: ValueKey(n.id),
@@ -254,23 +308,24 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // ── Icône douce et ouverte sans boîte rigide ──
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: style.color.withValues(alpha: n.isRead ? 0.08 : 0.14),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Icon(
-                                      style.icon,
-                                      color: n.isRead
-                                          ? style.color.withValues(alpha: 0.75)
-                                          : style.color,
-                                      size: 19,
-                                    ),
-                                  ),
+                                  // ── Logo de l'établissement (ou icône type en fallback) ──
+                                  if (restaurantLogo != null && restaurantLogo.isNotEmpty)
+                                    ClipOval(
+                                      child: CachedNetworkImage(
+                                        imageUrl: ApiConstants.resolveMediaUrl(restaurantLogo),
+                                        httpHeaders: ApiConstants.mediaHeaders(
+                                            ApiConstants.resolveMediaUrl(restaurantLogo)),
+                                        imageRenderMethodForWeb: ApiConstants.webRenderMethodFor(
+                                            ApiConstants.resolveMediaUrl(restaurantLogo)),
+                                        width: 42,
+                                        height: 42,
+                                        fit: BoxFit.cover,
+                                        placeholder: (_, __) => fallbackAvatar,
+                                        errorWidget: (_, __, ___) => fallbackAvatar,
+                                      ),
+                                    )
+                                  else
+                                    fallbackAvatar,
                                   const SizedBox(width: 14),
 
                                   // ── Contenu texte aéré ─────────────────────────
@@ -282,7 +337,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                           children: [
                                             Expanded(
                                               child: Text(
-                                                n.title,
+                                                displayTitle,
                                                 style: AppTextStyles.label().copyWith(
                                                   fontSize: 14,
                                                   fontWeight: n.isRead

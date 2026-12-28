@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:simple_icons/simple_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:miva_fid/core/api/config/api_constants.dart';
 import 'package:miva_fid/core/notifications/content_unavailable_view.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/core/theme/app_shadows.dart';
@@ -16,7 +18,7 @@ import 'package:miva_fid/features/client/providers/app_providers.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:miva_fid/features/client/models/reward.dart';
 import 'package:miva_fid/features/client/widgets/components/components.dart';
 import 'package:miva_fid/features/client/widgets/shared/app_detail_bar.dart';
@@ -60,12 +62,32 @@ class CardDetailScreen extends ConsumerWidget {
       backgroundColor: AppColors.surface,
       appBar: AppDetailBar(
         title: t.cardDetailTitle,
-        trailing: IconButton(
-          onPressed: () =>
-              _showExportModal(context, card, _exportBoundaryKey, t),
-          icon: const Icon(LucideIcons.share2,
-              color: AppColors.primary, size: 20),
-          tooltip: t.cardDetailExportTooltip,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              onPressed: () => CardExportService.exportAndShareCard(
+                context,
+                card,
+                'download',
+                _exportBoundaryKey,
+              ),
+              icon: const Icon(LucideIcons.download,
+                  color: AppColors.primary, size: 20),
+              tooltip: t.cardDetailDownloadTitle,
+            ),
+            IconButton(
+              onPressed: () => CardExportService.exportAndShareCard(
+                context,
+                card,
+                'share',
+                _exportBoundaryKey,
+              ),
+              icon: const Icon(LucideIcons.share2,
+                  color: AppColors.primary, size: 20),
+              tooltip: t.cardDetailShareTitle,
+            ),
+          ],
         ),
       ),
       body: SafeArea(
@@ -112,7 +134,7 @@ class CardDetailScreen extends ConsumerWidget {
                           Text(t.rewardsTitle,
                               style: AppTextStyles.displayMedium()),
                           TextButton.icon(
-                            onPressed: () => context.push('/client/card/${card.id}/rewards'),
+                            onPressed: () => context.go('/client/card/${card.id}/rewards'),
                             icon: const Icon(LucideIcons.gift, size: 16, color: AppColors.primary),
                             label: Text(
                               'Voir tout',
@@ -126,7 +148,7 @@ class CardDetailScreen extends ConsumerWidget {
 
                       if (rewards.isNotEmpty) ...[
                         AppCard(
-                          onTap: () => context.push('/client/card/${card.id}/rewards'),
+                          onTap: () => context.go('/client/card/${card.id}/rewards'),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           backgroundColor: AppColors.primary.withValues(alpha: 0.08),
                           bordered: true,
@@ -228,143 +250,6 @@ class CardDetailScreen extends ConsumerWidget {
   }
 }
 
-/// Modal d'exportation et de partage de la carte.
-void _showExportModal(BuildContext context, LoyaltyCard card,
-    GlobalKey exportKey, AppLocalizations t) {
-  showModalBottomSheet(
-    context: context,
-    builder: (context) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionEyebrow(t.cardDetailExportSheetTitle),
-                    const SizedBox(height: 4),
-                    Text(card.restaurantName,
-                        style: AppTextStyles.displayMedium()
-                            .copyWith(fontSize: 20)),
-                  ],
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: Icon(LucideIcons.x, color: AppColors.ink, size: 20),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _ExportOptionTile(
-              icon: LucideIcons.bookmarkPlus,
-              title: t.cardDetailSaveTitle,
-              subtitle: t.cardDetailSaveSubtitle,
-              onTap: () {
-                Navigator.pop(context);
-                CardExportService.exportAndShareCard(
-                    context, card, 'save', exportKey);
-              },
-            ),
-            const SizedBox(height: 10),
-            _ExportOptionTile(
-              icon: LucideIcons.download,
-              title: t.cardDetailDownloadTitle,
-              subtitle: t.cardDetailDownloadSubtitle,
-              onTap: () {
-                Navigator.pop(context);
-                CardExportService.exportAndShareCard(
-                    context, card, 'download', exportKey);
-              },
-            ),
-            const SizedBox(height: 10),
-            _ExportOptionTile(
-              icon: LucideIcons.share2,
-              title: t.cardDetailShareTitle,
-              subtitle: t.cardDetailShareSubtitle,
-              isHighlight: true,
-              onTap: () {
-                Navigator.pop(context);
-                CardExportService.exportAndShareCard(
-                    context, card, 'share', exportKey);
-              },
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-class _ExportOptionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool isHighlight;
-
-  const _ExportOptionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.isHighlight = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      backgroundColor: isHighlight ? AppColors.primary : AppColors.surfaceCard,
-      bordered: !isHighlight,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: isHighlight ? Colors.white : AppColors.primary,
-            size: 22,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.label(
-                    color: isHighlight ? Colors.white : AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.bodySmall(
-                    color: isHighlight
-                        ? Colors.white.withValues(alpha: 0.8)
-                        : AppColors.inkMuted(opacity: 0.65),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            LucideIcons.chevronRight,
-            color: isHighlight
-                ? Colors.white.withValues(alpha: 0.7)
-                : AppColors.inkMuted(opacity: 0.3),
-            size: 18,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Bloc supérieur — QR code scannable et identifiant de carte.
 class _TopQrPlateCard extends StatelessWidget {
   final LoyaltyCard card;
@@ -430,8 +315,9 @@ class _TopQrPlateCard extends StatelessWidget {
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: card.fallbackId));
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t.cardDetailIdCopied)),
+                    AppNotificationService.showSuccess(
+                      t.cardDetailIdCopied,
+                      context: context,
                     );
                   }
                 },
@@ -1068,20 +954,11 @@ class _CardQr extends StatelessWidget {
       );
     }
 
-    return QrImageView(
+    return MivaQrCode(
       data: card.fallbackId,
       size: size,
-      backgroundColor: Colors.white,
-      // La plaque reste blanche dans les deux thèmes (lisibilité au scan) :
-      // `inkSolid`, pas `ink` qui passerait en quasi-blanc en mode sombre.
-      eyeStyle: const QrEyeStyle(
-        eyeShape: QrEyeShape.square,
-        color: AppColors.inkSolid,
-      ),
-      dataModuleStyle: const QrDataModuleStyle(
-        dataModuleShape: QrDataModuleShape.square,
-        color: AppColors.inkSolid,
-      ),
+      type: MivaQrType.clientCard,
+      borderRadius: const BorderRadius.all(Radius.circular(18)),
     );
   }
 }
@@ -1092,11 +969,24 @@ class _MerchantShowcaseCard extends StatelessWidget {
   const _MerchantShowcaseCard({required this.card});
 
   Future<void> _launch(String urlString) async {
-    final uri = Uri.parse(urlString);
+    final uri = Uri.tryParse(urlString);
+    if (uri == null) {
+      AppNotificationService.showError('Lien invalide.');
+      return;
+    }
     try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final canOpen = await canLaunchUrl(uri);
+      if (!canOpen) {
+        AppNotificationService.showError("Aucune application ne peut ouvrir ce lien.");
+        return;
+      }
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        AppNotificationService.showError("Impossible d'ouvrir ce lien.");
+      }
     } catch (e) {
       debugPrint('[_MerchantShowcaseCard] Erreur ouverture url $urlString: $e');
+      AppNotificationService.showError("Impossible d'ouvrir ce lien.");
     }
   }
 
@@ -1125,7 +1015,7 @@ class _MerchantShowcaseCard extends StatelessWidget {
       if (card.restaurantAddress?.isNotEmpty ?? false) card.restaurantAddress!,
       if (card.restaurantCity?.isNotEmpty ?? false) card.restaurantCity!,
     ].join(', ');
-    context.push(
+    context.go(
       '/client/card/${card.id}/map',
       extra: MerchantMapArguments(
         merchantName: card.restaurantName,
@@ -1164,7 +1054,12 @@ class _MerchantShowcaseCard extends StatelessWidget {
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: CachedNetworkImage(
-                            imageUrl: card.logoUrl!,
+                            imageUrl: ApiConstants.resolveMediaUrl(card.logoUrl),
+                            httpHeaders: ApiConstants.mediaHeaders(
+                                ApiConstants.resolveMediaUrl(card.logoUrl)),
+                            imageRenderMethodForWeb:
+                                ApiConstants.webRenderMethodFor(
+                                    ApiConstants.resolveMediaUrl(card.logoUrl)),
                             width: 42,
                             height: 42,
                             fit: BoxFit.cover,
@@ -1329,6 +1224,25 @@ class _MerchantShowcaseCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                 ],
+                if (card.restaurantX?.isNotEmpty ?? false) ...[
+                  _ContactIconAction(
+                    icon: SimpleIcons.x,
+                    color: AppColors.ink,
+                    tooltip: 'X (Twitter)',
+                    onTap: () => _launch(_formatSocialUrl('x', card.restaurantX!)),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                if (card.restaurantWebsite?.isNotEmpty ?? false) ...[
+                  _ContactIconAction(
+                    icon: LucideIcons.globe,
+                    color: const Color(0xFF2563EB),
+                    tooltip: 'Site web',
+                    onTap: () => _launch(
+                        _formatSocialUrl('website', card.restaurantWebsite!)),
+                  ),
+                  const SizedBox(width: 10),
+                ],
               ],
             ),
           ),
@@ -1355,6 +1269,12 @@ String _formatSocialUrl(String platform, String raw) {
     case 'tiktok':
       final clean = val.replaceAll('@', '').trim();
       return 'https://tiktok.com/@$clean';
+    case 'x':
+    case 'twitter':
+      final clean = val.replaceAll('@', '').trim();
+      return 'https://x.com/$clean';
+    case 'website':
+      return 'https://$val';
     default:
       return 'https://$val';
   }
@@ -1458,7 +1378,14 @@ void _showMerchantVitrineSheet(BuildContext context, LoyaltyCard card) {
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(16),
                               child: CachedNetworkImage(
-                                imageUrl: card.logoUrl!,
+                                imageUrl:
+                                    ApiConstants.resolveMediaUrl(card.logoUrl),
+                                httpHeaders: ApiConstants.mediaHeaders(
+                                    ApiConstants.resolveMediaUrl(card.logoUrl)),
+                                imageRenderMethodForWeb:
+                                    ApiConstants.webRenderMethodFor(
+                                        ApiConstants.resolveMediaUrl(
+                                            card.logoUrl)),
                                 width: 52,
                                 height: 52,
                                 fit: BoxFit.cover,
@@ -1596,7 +1523,7 @@ void _showMerchantVitrineSheet(BuildContext context, LoyaltyCard card) {
                         AppTapScale(
                           onTap: () {
                             Navigator.pop(ctx);
-                            context.push(
+                            context.go(
                               '/client/card/${card.id}/map',
                               extra: MerchantMapArguments(
                                 merchantName: card.restaurantName,
@@ -1783,6 +1710,25 @@ void _showMerchantVitrineSheet(BuildContext context, LoyaltyCard card) {
                         onTap: () => launchUrl(
                             Uri.parse(_formatSocialUrl(
                                 'tiktok', card.restaurantTiktok!)),
+                            mode: LaunchMode.externalApplication),
+                      ),
+                    if (card.restaurantX?.isNotEmpty ?? false)
+                      _ContactIconAction(
+                        icon: SimpleIcons.x,
+                        color: AppColors.ink,
+                        tooltip: 'X (Twitter)',
+                        onTap: () => launchUrl(
+                            Uri.parse(_formatSocialUrl('x', card.restaurantX!)),
+                            mode: LaunchMode.externalApplication),
+                      ),
+                    if (card.restaurantWebsite?.isNotEmpty ?? false)
+                      _ContactIconAction(
+                        icon: LucideIcons.globe,
+                        color: const Color(0xFF2563EB),
+                        tooltip: 'Site web',
+                        onTap: () => launchUrl(
+                            Uri.parse(_formatSocialUrl(
+                                'website', card.restaurantWebsite!)),
                             mode: LaunchMode.externalApplication),
                       ),
                   ],

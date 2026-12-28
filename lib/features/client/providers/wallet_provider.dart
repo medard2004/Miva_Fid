@@ -23,10 +23,11 @@ class WalletNotifier extends StateNotifier<List<LoyaltyCard>> {
       loadMine().catchError((_) {});
     });
 
-    // Reconnexion réseau : rafraîchissement transparent du wallet
+    // Reconnexion réseau : rafraîchissement transparent du wallet + reconnexion Reverb immédiate
     _ref.listen<ConnectivityStatus>(connectivityStatusProvider, (previous, next) {
       if (previous == ConnectivityStatus.offline && next == ConnectivityStatus.online) {
         if (_ref.read(authProvider).isAuthenticated) {
+          RealtimeService.instance.reconnectIfNeeded();
           loadMine().catchError((_) {});
         }
       }

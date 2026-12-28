@@ -193,7 +193,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           IconButton(
             icon: Icon(LucideIcons.settings,
                 color: AppColors.textSecondary, size: 20),
-            onPressed: () => context.push('/merchant/more/preferences'),
+            onPressed: () => context.go('/merchant/more/preferences'),
           ),
           const SizedBox(width: 4),
         ],

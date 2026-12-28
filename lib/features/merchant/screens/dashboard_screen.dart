@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/domain/loyalty_level.dart';
 import '../../../core/theme/app_colors.dart';
@@ -15,8 +14,7 @@ import '../providers/clients_provider.dart';
 import '../providers/dashboard_stats_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
-
-import 'merchant_shell.dart';
+import '../widgets/merchant_notification_bell_button.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -26,20 +24,10 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  int _animVersion = 0;
-
   @override
   Widget build(BuildContext context) {
     ref.watch(appBrightnessProvider);
     final t = AppLocalizations.of(context)!;
-
-    ref.listen<int>(merchantTabIndexProvider, (previous, next) {
-      if (next == 1 && previous != 1 && mounted) {
-        setState(() {
-          _animVersion++;
-        });
-      }
-    });
 
     final statsAsync = ref.watch(dashboardStatsProvider);
 
@@ -77,41 +65,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                     ),
                   ),
-                  InkWell(
-                    onTap: () => context.push('/merchant/more/notifications'),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Icon(
-                            LucideIcons.bell,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF59E0B),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const MerchantNotificationBellButton(),
                 ],
               ),
             ),
@@ -139,7 +93,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       await ref.read(deviceTokenProvider).registerCurrentToken();
                     },
                     child: SingleChildScrollView(
-                      key: ValueKey('stats_body_$_animVersion'),
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: Column(

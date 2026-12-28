@@ -112,5 +112,36 @@ void main() {
 
       expect(result.generalMessage, ErrorMessages.passwordChangeFailed);
     });
+
+    test('422 with password-account message (flat or field) maps to socialEmailUsesPassword', () {
+      final flat = ValidationException(
+        'Ce compte utilise un mot de passe.',
+        fieldErrors: const {},
+        statusCode: 422,
+      );
+      expect(
+        ErrorTranslator.translate(flat, context: ErrorContext.socialLogin).generalMessage,
+        ErrorMessages.socialEmailUsesPassword,
+      );
+
+      final withField = ValidationException(
+        'Erreur de validation.',
+        fieldErrors: const {
+          'email': ['Un compte existe déjà et utilise un mot de passe.'],
+        },
+        statusCode: 422,
+      );
+      expect(
+        ErrorTranslator.translate(withField, context: ErrorContext.socialLogin).generalMessage,
+        ErrorMessages.socialEmailUsesPassword,
+      );
+    });
+
+    test('isUserCancellation detects Google/Apple/Firebase cancel variants', () {
+      expect(ErrorTranslator.isUserCancellation('popup-closed-by-user'), isTrue);
+      expect(ErrorTranslator.isUserCancellation('GoogleSignInExceptionCode.canceled'), isTrue);
+      expect(ErrorTranslator.isUserCancellation('PlatformException(12501, null)'), isTrue);
+      expect(ErrorTranslator.isUserCancellation('network-request-failed'), isFalse);
+    });
   });
 }

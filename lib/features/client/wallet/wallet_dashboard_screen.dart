@@ -101,7 +101,7 @@ class WalletDashboardScreen extends ConsumerWidget {
                               t: t, onScan: () => context.push('/client/onboarding/scan'))
                           : LoyaltyCardStack(
                               cards: cards,
-                              onCardTap: (card) => context.push('/client/card/${card.id}'),
+                              onCardTap: (card) => context.go('/client/card/${card.id}'),
                             ),
                     ],
                   ),

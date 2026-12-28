@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,8 +8,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/api/config/api_constants.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../models/campaign_model.dart';
 import '../providers/sms_campaign_draft_provider.dart';
 
@@ -81,11 +85,14 @@ class _CampaignContentScreenState
               try {
                 await notifier.saveAsDraft(2);
                 if (context.mounted) {
-                  ToastService.showSuccess('Brouillon sauvegardé');
+                  AppNotificationService.showSuccess('Brouillon sauvegardé');
                   context.go('/merchant/sms');
                 }
               } catch (e) {
-                if (context.mounted) ToastService.showError('$e');
+                if (context.mounted) {
+                  final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+                  AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
+                }
               }
             },
           ),
@@ -172,16 +179,29 @@ class _CampaignContentScreenState
                           child: draft.localImagePath != null
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
-                                  child: Image.file(
-                                    File(draft.localImagePath!),
-                                    fit: BoxFit.cover,
-                                  ),
+                                  child: kIsWeb
+                                      ? Image.network(
+                                          draft.localImagePath!,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Image.file(
+                                          File(draft.localImagePath!),
+                                          fit: BoxFit.cover,
+                                        ),
                                 )
                               : draft.imageUrl != null && draft.imageUrl!.isNotEmpty
                                   ? ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
                                       child: CachedNetworkImage(
-                                        imageUrl: draft.imageUrl!,
+                                        imageUrl: ApiConstants.resolveMediaUrl(
+                                            draft.imageUrl),
+                                        httpHeaders: ApiConstants.mediaHeaders(
+                                            ApiConstants.resolveMediaUrl(
+                                                draft.imageUrl)),
+                                        imageRenderMethodForWeb:
+                                            ApiConstants.webRenderMethodFor(
+                                                ApiConstants.resolveMediaUrl(
+                                                    draft.imageUrl)),
                                         fit: BoxFit.cover,
                                         placeholder: (context, url) => const Center(
                                           child: CircularProgressIndicator(),

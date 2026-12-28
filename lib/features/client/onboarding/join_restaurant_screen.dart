@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:miva_fid/core/api/core/api_exceptions.dart';
+import 'package:miva_fid/core/api/storage/local_preferences.dart';
 import 'package:miva_fid/core/errors/error_messages.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/l10n/gen/app_localizations.dart';
@@ -56,12 +57,15 @@ class _JoinRestaurantScreenState extends ConsumerState<JoinRestaurantScreen>
           await ref.read(walletProvider.notifier).joinByQrToken(qrToken);
       if (!mounted) return;
 
+      // Le code en attente a été honoré avec succès : on peut maintenant le purger
+      clearPendingJoinCode(ref);
+
       if (!result.isNew) {
         // Carte déjà existante — pas de doublon, pas de ré-adhésion : on
         // redirige immédiatement vers la fiche carte plutôt que de rejouer
         // l'animation de création, avec un message clair sur pourquoi.
         final t = AppLocalizations.of(context)!;
-        ToastService.showInfo(result.viaReferral
+        AppNotificationService.showInfo(result.viaReferral
             ? t.joinCardAlreadyMemberViaReferralMessage
             : t.joinCardAlreadyMemberMessage);
         context.pushReplacement('/client/card/${result.card.id}');
@@ -101,7 +105,7 @@ class _JoinRestaurantScreenState extends ConsumerState<JoinRestaurantScreen>
           ? e.message
           : ErrorMessages.serverUnreachable;
       setState(() => _realError = message);
-      ToastService.showError(message);
+      AppNotificationService.showError(message);
     }
   }
 

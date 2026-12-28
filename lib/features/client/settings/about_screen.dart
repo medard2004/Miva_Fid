@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:miva_fid/core/config/legal_constants.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
@@ -137,10 +138,10 @@ class AboutScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(16),
                 child: Column(
                   children: [
-                    _AboutLinkTile(
+                    const _AboutLinkTile(
                       icon: LucideIcons.fileText,
                       title: 'Conditions Générales d\'Utilisation (CGU)',
-                      onTap: () => context.push('/client/legal/terms'),
+                      onTap: LegalConstants.openTermsOfUse,
                     ),
                     Divider(
                       height: 1,
@@ -149,10 +150,10 @@ class AboutScreen extends ConsumerWidget {
                       endIndent: 16,
                       color: AppColors.border,
                     ),
-                    _AboutLinkTile(
+                    const _AboutLinkTile(
                       icon: LucideIcons.shieldAlert,
-                      title: 'Politique de Confidentialité (RGPD)',
-                      onTap: () => context.push('/client/legal/privacy'),
+                      title: 'Politique de Confidentialité',
+                      onTap: LegalConstants.openPrivacyPolicy,
                     ),
                   ],
                 ),

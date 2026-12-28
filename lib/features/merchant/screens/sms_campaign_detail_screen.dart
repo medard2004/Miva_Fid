@@ -7,12 +7,15 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
+import '../../../core/api/config/api_constants.dart';
 import '../../../core/api/providers/api_providers.dart';
 import '../../../core/api/core/api_exceptions.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/error_translator.dart';
 import '../../../core/services/realtime_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../models/campaign_model.dart';
 import '../../client/providers/settings_provider.dart';
 import '../providers/merchant_auth_provider.dart';
@@ -82,8 +85,9 @@ class _SmsCampaignDetailScreenState
       });
     } catch (e) {
       if (mounted) {
+        final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
         setState(() {
-          _error = '$e';
+          _error = err.displayMessage ?? 'Impossible de charger la campagne.';
           _loading = false;
         });
       }
@@ -93,7 +97,7 @@ class _SmsCampaignDetailScreenState
   Future<void> _handleResend({required String mode}) async {
     final restaurant = ref.read(merchantAuthProvider).restaurant;
     if (restaurant?.isFcmSuspended == true) {
-      ToastService.showError(
+      AppNotificationService.showError(
         restaurant?.fcmSuspensionReason != null && restaurant!.fcmSuspensionReason!.isNotEmpty
             ? 'Service suspendu : ${restaurant.fcmSuspensionReason}'
             : 'Le service de notifications FCM est temporairement suspendu par l\'administrateur.',
@@ -109,16 +113,17 @@ class _SmsCampaignDetailScreenState
             mode: mode,
           );
       final count = res['recipients_count'] ?? res['queued_recipients'] ?? 0;
-      ToastService.showSuccess(
+      AppNotificationService.showSuccess(
         mode == 'failed_only'
             ? 'Renvoi lancé pour $count destinataire(s) en échec.'
             : 'Campagne relancée avec succès ($count destinataire(s)).',
       );
       await _load();
     } on ApiException catch (e) {
-      ToastService.showError(e.message);
+      AppNotificationService.showError(e.message);
     } catch (e) {
-      ToastService.showError('Erreur lors du renvoi de la notification');
+      final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+      AppNotificationService.showError(err.displayMessage ?? 'Erreur lors du renvoi de la notification');
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -569,7 +574,7 @@ class _SmsCampaignDetailScreenState
                 ? null
                 : (isFcmSuspended
                     ? () {
-                        ToastService.showError(
+                        AppNotificationService.showError(
                           fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                               ? 'Service suspendu : $fcmSuspensionReason'
                               : 'Le service de notifications FCM est temporairement suspendu pour votre établissement.',
@@ -728,7 +733,11 @@ class _SmsCampaignDetailScreenState
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: CachedNetworkImage(
-                imageUrl: c.imageUrl!,
+                imageUrl: ApiConstants.resolveMediaUrl(c.imageUrl),
+                httpHeaders: ApiConstants.mediaHeaders(
+                    ApiConstants.resolveMediaUrl(c.imageUrl)),
+                imageRenderMethodForWeb: ApiConstants.webRenderMethodFor(
+                    ApiConstants.resolveMediaUrl(c.imageUrl)),
                 height: 130,
                 width: double.infinity,
                 fit: BoxFit.cover,

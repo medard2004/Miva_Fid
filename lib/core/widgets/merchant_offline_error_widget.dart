@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api/core/api_exceptions.dart';
@@ -32,6 +31,11 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
   bool _isNetworkProblem(bool isOffline) {
     if (isOffline) return true;
     if (error is NetworkException) return true;
+    if (error is ServerException ||
+        error is UnauthorizedException ||
+        error is ValidationException) {
+      return false;
+    }
     if (error.runtimeType.toString() == 'SocketException') return true;
     final errStr = error?.toString().toLowerCase() ?? '';
     return errStr.contains('socket') ||
@@ -41,20 +45,34 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
         errStr.contains('offline');
   }
 
+  String _diagnosticRef(bool isOffline) {
+    if (isOffline) return 'HORS_LIGNE';
+    final err = error;
+    if (err is ApiException) {
+      if (err.statusCode != null) return 'HTTP_${err.statusCode}';
+      if (err.code != null && err.code!.isNotEmpty) return err.code!;
+      if (err is NetworkException) return 'NETWORK';
+      return 'API_ERROR';
+    }
+    return err == null ? 'UNKNOWN' : err.runtimeType.toString();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOffline = ref.watch(isOfflineProvider);
     final isNet = _isNetworkProblem(isOffline);
 
     final displayTitle = title ??
-        (isNet ? 'Mode hors ligne' : 'Impossible de charger les données');
+        (isOffline ? 'Mode hors ligne' : 'Impossible de charger les données');
 
     final displayMessage = message ??
-        (isNet
+        (isOffline
             ? 'Aucune donnée en cache disponible sans connexion internet. Dès que le réseau sera rétabli, vos informations apparaîtront automatiquement.'
-            : 'Une difficulté temporaire empêche de joindre le serveur. Vos données restent sécurisées.');
+            : isNet
+                ? 'Le serveur met du temps à répondre ou est momentanément inaccessible. Appuyez sur Actualiser pour réessayer.'
+                : 'Une difficulté temporaire empêche de joindre le serveur. Vos données restent sécurisées.');
 
-    final iconData = isNet ? LucideIcons.wifiOff : LucideIcons.alertTriangle;
+    final iconData = isOffline ? LucideIcons.wifiOff : LucideIcons.alertTriangle;
     final iconColor = isNet ? const Color(0xFFD97706) : const Color(0xFFEF4444);
     final iconBg = isNet
         ? const Color(0xFFFEF3C7)
@@ -172,37 +190,26 @@ class MerchantOfflineErrorWidget extends ConsumerWidget {
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     icon: const Icon(LucideIcons.refreshCw, size: 16),
                     label: const Text(
-                      'Réessayer',
+                      'Actualiser',
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    context.push('/merchant/offline');
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
-                    side: BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons.database, size: 16),
-                  label: const Text(
-                    'État du cache',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
               ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Réf. : ${_diagnosticRef(isOffline)}',
+              style: AppTextStyles.caption().copyWith(
+                color: AppColors.textSecondary.withValues(alpha: 0.6),
+                fontSize: 11,
+              ),
             ),
           ],
         ),

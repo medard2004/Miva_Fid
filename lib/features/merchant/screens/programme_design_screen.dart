@@ -1,16 +1,17 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
+
+import '../../../core/services/image_upload_service.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/errors/error_translator.dart';
 import '../../../core/errors/app_error.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 import '../../../models/merchant_model.dart';
 import '../../../l10n/gen/app_localizations.dart';
@@ -85,22 +86,41 @@ class _ProgrammeDesignScreenState extends ConsumerState<ProgrammeDesignScreen> {
   }
 
   Future<void> _pickLogo() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (!mounted || file == null) return;
+    try {
+      final picked = await ImageUploadService.pickAndCropImage(
+        context,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        maxWidth: 1024,
+        maxHeight: 1024,
+      );
+      if (!mounted || picked == null) return;
 
-    setState(() => _uploadingLogo = true);
-    final ok = await ref.read(merchantAuthProvider.notifier).uploadLogo(File(file.path));
-    if (!mounted) return;
-    final t = AppLocalizations.of(context)!;
-    if (ok) {
-      final updatedLogo = ref.read(merchantAuthProvider).restaurant?.logoUrl;
-      ref.read(onboardingNotifierProvider.notifier).setLogoUrl(updatedLogo ?? file.path);
-      ToastService.showSuccess(t.merchantProfileLogoSuccess);
-    } else {
-      ToastService.showError(t.merchantProfileLogoError);
+      setState(() => _uploadingLogo = true);
+      final ok = await ref
+          .read(merchantAuthProvider.notifier)
+          .uploadLogo(picked.bytes);
+      if (!mounted) return;
+      final t = AppLocalizations.of(context)!;
+      if (ok) {
+        final updatedLogo = ref.read(merchantAuthProvider).restaurant?.logoUrl;
+        ref
+            .read(onboardingNotifierProvider.notifier)
+            .setLogoUrl(updatedLogo ?? picked.path);
+        AppNotificationService.showSuccess(t.merchantProfileLogoSuccess);
+      } else {
+        AppNotificationService.showError(t.merchantProfileLogoError);
+      }
+    } on ImageValidationException catch (e) {
+      if (mounted) AppNotificationService.showError(e.message);
+    } catch (_) {
+      if (mounted) {
+        AppNotificationService.showError(
+          AppLocalizations.of(context)!.merchantProfileLogoError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
     }
-    setState(() => _uploadingLogo = false);
   }
 
   Future<void> _removeLogo() async {
@@ -110,9 +130,9 @@ class _ProgrammeDesignScreenState extends ConsumerState<ProgrammeDesignScreen> {
     final t = AppLocalizations.of(context)!;
     if (ok) {
       ref.read(onboardingNotifierProvider.notifier).setLogoUrl('');
-      ToastService.showSuccess(t.merchantProgrammeDesignLogoRemovedToast);
+      AppNotificationService.showSuccess(t.merchantProgrammeDesignLogoRemovedToast);
     } else {
-      ToastService.showError(t.merchantVitrineLogoRemoveError);
+      AppNotificationService.showError(t.merchantVitrineLogoRemoveError);
     }
     setState(() => _uploadingLogo = false);
   }
@@ -147,12 +167,12 @@ class _ProgrammeDesignScreenState extends ConsumerState<ProgrammeDesignScreen> {
         'logo_url': state.logoUrl,
       });
       if (mounted) {
-        ToastService.showSuccess(t.merchantProgrammeDesignSaveSuccess);
+        AppNotificationService.showSuccess(t.merchantProgrammeDesignSaveSuccess);
       }
     } catch (e) {
       if (mounted) {
         final appError = ErrorTranslator.translate(e, context: ErrorContext.merchantSettings);
-        ToastService.showError(appError.displayMessage ?? t.merchantProgrammeDesignSaveError(''));
+        AppNotificationService.showError(appError.displayMessage ?? t.merchantProgrammeDesignSaveError(''));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -386,7 +406,7 @@ class _ProgrammeDesignScreenState extends ConsumerState<ProgrammeDesignScreen> {
                 ),
               ],
             ),
-            onPressed: () => context.push('/merchant/more/notifications'),
+            onPressed: () => context.go('/merchant/more/notifications'),
           ),
           const SizedBox(width: 4),
         ],

@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:miva_fid/core/api/config/api_constants.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
 import 'package:miva_fid/features/client/core/theme/app_radius.dart';
 import 'package:miva_fid/features/client/models/loyalty_card.dart';
@@ -42,7 +43,8 @@ IconData categoryIcon(String category) {
       c.contains('boulang')) {
     return LucideIcons.coffee;
   }
-  if (c.contains('bistrot') ||
+  if (c.contains('restauration') ||
+      c.contains('bistrot') ||
       c.contains('cuisine') ||
       c.contains('restaurant') ||
       c.contains('food')) {
@@ -51,10 +53,29 @@ IconData categoryIcon(String category) {
   if (c.contains('parfum') || c.contains('cosmét')) {
     return LucideIcons.sparkles;
   }
-  if (c.contains('boutique') ||
-      c.contains('mode') ||
+  if (c.contains('mode') ||
+      c.contains('habillement') ||
+      c.contains('boutique') ||
       c.contains('prêt-à-porter')) {
-    return LucideIcons.shoppingBag;
+    return LucideIcons.shirt;
+  }
+  if (c.contains('commerce') ||
+      c.contains('distribution') ||
+      c.contains('supérette') ||
+      c.contains('superette')) {
+    return LucideIcons.shoppingCart;
+  }
+  if (c.contains('loisir') || c.contains('divertissement')) {
+    return LucideIcons.ticket;
+  }
+  if (c.contains('sport') || c.contains('fitness')) {
+    return LucideIcons.dumbbell;
+  }
+  if (c.contains('service') || c.contains('prestation')) {
+    return LucideIcons.briefcase;
+  }
+  if (c.contains('autre')) {
+    return LucideIcons.layoutGrid;
   }
   if (c.contains('pharmacie') || c.contains('santé')) {
     return LucideIcons.pill;
@@ -120,83 +141,120 @@ class _CardTopGroup extends StatelessWidget {
     final hasLogo = card.logoUrl != null && card.logoUrl!.isNotEmpty;
     final catIcon = categoryIcon(card.restaurantCategory);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    final double logoSize = compact ? 60.0 : 74.0;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(catIcon, size: 10, color: Colors.white),
-                  const SizedBox(width: 5),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
-                      (card.restaurantCategory.isEmpty
-                              ? 'Commerce'
-                              : card.restaurantCategory)
-                          .toUpperCase(),
-                      style: AppTextStyles.monoSmall(
-                              color: Colors.white.withValues(alpha: 0.85))
-                          .copyWith(
-                        fontSize: 9,
-                        letterSpacing: 0.5,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(catIcon, size: 10, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        (card.restaurantCategory.isEmpty
+                                ? 'Commerce'
+                                : card.restaurantCategory)
+                            .toUpperCase(),
+                        style: AppTextStyles.monoSmall(
+                                color: Colors.white.withValues(alpha: 0.85))
+                            .copyWith(
+                          fontSize: 9,
+                          letterSpacing: 0.5,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(height: 6),
+              Text(
+                card.restaurantName.isEmpty
+                    ? 'Votre Commerce'
+                    : card.restaurantName,
+                style: AppTextStyles.displayLarge(color: Colors.white).copyWith(
+                  fontSize: compact ? 17 : 19,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        if (hasLogo)
+          Container(
+            width: logoSize,
+            height: logoSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(color: Colors.white, width: 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            const Spacer(),
-            if (hasLogo)
-              CircleAvatar(
-                radius: 13,
-                backgroundColor: Colors.white,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: CachedNetworkImage(
-                    imageUrl: card.logoUrl!,
-                    width: 22,
-                    height: 22,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Icon(
-                      catIcon,
-                      size: 13,
-                      color: card.liningColor,
-                    ),
+            child: ClipOval(
+              child: CachedNetworkImage(
+                imageUrl: ApiConstants.resolveMediaUrl(card.logoUrl),
+                httpHeaders: ApiConstants.mediaHeaders(
+                    ApiConstants.resolveMediaUrl(card.logoUrl)),
+                imageRenderMethodForWeb: ApiConstants.webRenderMethodFor(
+                    ApiConstants.resolveMediaUrl(card.logoUrl)),
+                width: logoSize,
+                height: logoSize,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) => Center(
+                  child: Icon(
+                    catIcon,
+                    size: logoSize * 0.45,
+                    color: card.liningColor,
                   ),
                 ),
-              )
-            else
-              CircleAvatar(
-                radius: 13,
-                backgroundColor: Colors.white.withValues(alpha: 0.16),
-                child: Icon(catIcon, size: 13, color: Colors.white),
               ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          card.restaurantName.isEmpty ? 'Votre Commerce' : card.restaurantName,
-          style: AppTextStyles.displayLarge(color: Colors.white).copyWith(
-            fontSize: compact ? 17 : 19,
-            fontWeight: FontWeight.w700,
-            height: 1.0,
+            ),
+          )
+        else
+          Container(
+            width: logoSize,
+            height: logoSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.16),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.35),
+                width: 1.5,
+              ),
+            ),
+            child: Icon(
+              catIcon,
+              size: logoSize * 0.44,
+              color: Colors.white,
+            ),
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
       ],
     );
   }

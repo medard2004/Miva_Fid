@@ -1,24 +1,27 @@
-import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+
+import '../../../core/api/config/api_constants.dart';
+import '../../../core/services/image_upload_service.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../providers/merchant_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../../client/providers/settings_provider.dart';
+import '../../onboarding/widgets/business_sector_picker_field.dart';
 
 class VitrineScreen extends ConsumerStatefulWidget {
   const VitrineScreen({super.key});
@@ -63,22 +66,38 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
   }
 
   Future<void> _pickLogo() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
-    if (!mounted || file == null) return;
+    try {
+      final picked = await ImageUploadService.pickAndCropImage(
+        context,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        maxWidth: 1024,
+        maxHeight: 1024,
+      );
+      if (!mounted || picked == null) return;
 
-    setState(() => _uploadingLogo = true);
-    final ok = await ref.read(merchantAuthProvider.notifier).uploadLogo(File(file.path));
-    if (!mounted) return;
-    if (!ok) {
-      ToastService.showError(AppLocalizations.of(context)!.merchantVitrineLogoUploadError);
+      setState(() => _uploadingLogo = true);
+      final ok = await ref
+          .read(merchantAuthProvider.notifier)
+          .uploadLogo(picked.bytes);
+      if (!mounted) return;
+      if (!ok) {
+        AppNotificationService.showError(
+          AppLocalizations.of(context)!.merchantVitrineLogoUploadError,
+        );
+      } else {
+        ref.invalidate(merchantNotifierProvider);
+      }
+    } on ImageValidationException catch (e) {
+      if (mounted) AppNotificationService.showError(e.message);
+    } catch (_) {
+      if (mounted) {
+        AppNotificationService.showError(
+          AppLocalizations.of(context)!.merchantVitrineLogoUploadError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
     }
-    setState(() => _uploadingLogo = false);
   }
 
   Future<void> _removeLogo() async {
@@ -86,7 +105,9 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
     final ok = await ref.read(merchantAuthProvider.notifier).deleteLogo();
     if (!mounted) return;
     if (!ok) {
-      ToastService.showError(AppLocalizations.of(context)!.merchantVitrineLogoRemoveError);
+      AppNotificationService.showError(AppLocalizations.of(context)!.merchantVitrineLogoRemoveError);
+    } else {
+      ref.invalidate(merchantNotifierProvider);
     }
     setState(() => _uploadingLogo = false);
   }
@@ -103,13 +124,13 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
         'address': _addrCtrl.text.trim(),
       });
       if (mounted) {
-        ToastService.showSuccess(AppLocalizations.of(context)!.merchantVitrineSaveSuccess);
+        AppNotificationService.showSuccess(AppLocalizations.of(context)!.merchantVitrineSaveSuccess);
         context.go('/merchant');
       }
     } catch (e) {
       if (mounted) {
         final appError = ErrorTranslator.translate(e, context: ErrorContext.merchantSettings);
-        ToastService.showError(appError.displayMessage ?? AppLocalizations.of(context)!.merchantVitrineSaveError(''));
+        AppNotificationService.showError(appError.displayMessage ?? AppLocalizations.of(context)!.merchantVitrineSaveError(''));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -265,7 +286,10 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
                     // Section Photo de couverture
                     _SectionTitle(t.merchantVitrineCoverPhotoSection).animate().fadeIn(duration: 300.ms, delay: 220.ms),
                     const SizedBox(height: 6),
-                    _buildLogoPicker(merchant?.logoUrl, t)
+                    _buildLogoPicker(
+                        ref.watch(merchantAuthProvider).restaurant?.logoUrl ??
+                            merchant?.logoUrl,
+                        t)
                         .animate()
                         .fadeIn(duration: 400.ms, delay: 260.ms)
                         .slideY(begin: 0.06, end: 0),
@@ -278,7 +302,14 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
                     _buildTextField(_nameCtrl, 'Restaurant La Saveur'),
                     const SizedBox(height: 12),
                     _buildInputLabel(t.merchantProfileCategoryLabel),
-                    _buildTextField(_catCtrl, 'Restaurant'),
+                    BusinessSectorPickerField(
+                      value: _catCtrl.text,
+                      onChanged: (v) {
+                        setState(() {
+                          _catCtrl.text = v;
+                        });
+                      },
+                    ),
                     const SizedBox(height: 12),
                     _buildInputLabel(t.merchantProfileDescriptionLabel),
                     _buildTextField(_descCtrl, t.merchantVitrineDescriptionHint, maxLines: 3),
@@ -292,20 +323,6 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
                     const SizedBox(height: 12),
                     _buildIconLabel(LucideIcons.mapPin, t.merchantProfileSectionAddress),
                     _buildTextField(_addrCtrl, 'Rue des Cocotiers, Lomé'),
-                    const SizedBox(height: Sp.lg),
-
-                    // Section Horaires
-                    _SectionTitle(t.merchantVitrineHoursSection).animate().fadeIn(duration: 300.ms, delay: 460.ms),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(Sp.md),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: _buildHoursSection(account?.openingHours ?? const {}),
-                    ).animate().fadeIn(duration: 400.ms, delay: 500.ms).slideY(begin: 0.05, end: 0),
                     const SizedBox(height: Sp.xl),
                   ],
                 ),
@@ -353,52 +370,6 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
     );
   }
 
-  static const _dayLabels = [
-    ('mon', 'Lundi'),
-    ('tue', 'Mardi'),
-    ('wed', 'Mercredi'),
-    ('thu', 'Jeudi'),
-    ('fri', 'Vendredi'),
-    ('sat', 'Samedi'),
-    ('sun', 'Dimanche'),
-  ];
-
-  Widget _buildHoursSection(Map<String, dynamic> hours) {
-    if (hours.isEmpty) {
-      return Column(
-        children: [
-          Text(
-            "Aucun horaire renseigné pour le moment.",
-            style:
-                AppTextStyles.caption().copyWith(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 6),
-          InkWell(
-            onTap: () => context.push('/merchant/more/hours'),
-            child: Text(
-              "Définir mes horaires",
-              style: AppTextStyles.labelBold()
-                  .copyWith(color: AppColors.merchant),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      children: _dayLabels.map((entry) {
-        final (key, label) = entry;
-        final day = hours[key];
-        final isOpen = day is Map && day['open'] == true;
-        return _HourRow(
-          day: label,
-          hours: isOpen ? "${day['from']} - ${day['to']}" : 'Fermé',
-          isClosed: !isOpen,
-        );
-      }).toList(),
-    );
-  }
-
   Widget _buildLogoPicker(String? logoUrl, AppLocalizations t) {
     return GestureDetector(
       onTap: _uploadingLogo ? null : _pickLogo,
@@ -435,7 +406,11 @@ class _VitrineScreenState extends ConsumerState<VitrineScreen> {
               )
             else
               CachedNetworkImage(
-                imageUrl: logoUrl,
+                imageUrl: ApiConstants.resolveMediaUrl(logoUrl),
+                httpHeaders: ApiConstants.mediaHeaders(
+                    ApiConstants.resolveMediaUrl(logoUrl)),
+                imageRenderMethodForWeb: ApiConstants.webRenderMethodFor(
+                    ApiConstants.resolveMediaUrl(logoUrl)),
                 height: 120,
                 width: double.infinity,
                 fit: BoxFit.cover,
@@ -562,39 +537,6 @@ class _SectionTitle extends StatelessWidget {
       style: AppTextStyles.labelBold().copyWith(
         fontSize: 14,
         color: AppColors.textPrimary,
-      ),
-    );
-  }
-}
-
-class _HourRow extends StatelessWidget {
-  const _HourRow({required this.day, required this.hours, this.isClosed = false});
-  final String day;
-  final String hours;
-  final bool isClosed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
-      child: Row(
-        children: [
-          Text(
-            day,
-            style: AppTextStyles.bodyMd().copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            hours,
-            style: AppTextStyles.bodyMd().copyWith(
-              color: isClosed ? AppColors.textSecondary.withValues(alpha: 0.6) : AppColors.textPrimary,
-              fontWeight: isClosed ? FontWeight.w500 : FontWeight.bold,
-            ),
-          ),
-        ],
       ),
     );
   }

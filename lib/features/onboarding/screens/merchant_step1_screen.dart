@@ -10,12 +10,13 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_input.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/utils/social_links_helper.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
 import '../providers/onboarding_provider.dart';
-import '../utils/commerce_icons.dart';
+import '../widgets/business_sector_picker_field.dart';
 import '../widgets/onboarding_progress_bar.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
@@ -69,28 +70,16 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
   final _formKey = GlobalKey<FormState>();
   late final _nameCtrl = TextEditingController();
   late final _phoneCtrl = TextEditingController();
-  late final _customCategoryCtrl = TextEditingController();
   late final _whatsappCtrl = TextEditingController();
   late final _instagramCtrl = TextEditingController();
   late final _facebookCtrl = TextEditingController();
   late final _tiktokCtrl = TextEditingController();
-  bool _isCustomCategory = false;
+  late final _xCtrl = TextEditingController();
+  late final _websiteCtrl = TextEditingController();
   bool _socialsExpanded = false;
 
   // Country code picker state — Togo by default
   _CountryCode _selectedCountry = _countryList.first;
-
-  static const List<String> _categories = [
-    'Supérette',
-    'Salon de coiffure',
-    'Salon de beauté',
-    'Pâtisserie',
-    'Pharmacie',
-    'Hôtel',
-    'Restaurant',
-    'Boutique',
-    'Autre',
-  ];
 
   @override
   void initState() {
@@ -121,21 +110,26 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
     _instagramCtrl.text = state.instagram;
     _facebookCtrl.text = state.facebook;
     _tiktokCtrl.text = state.tiktok;
+    _xCtrl.text = state.x;
+    _websiteCtrl.text = state.website;
     _socialsExpanded = state.whatsapp.isNotEmpty ||
         state.instagram.isNotEmpty ||
         state.facebook.isNotEmpty ||
-        state.tiktok.isNotEmpty;
+        state.tiktok.isNotEmpty ||
+        state.x.isNotEmpty ||
+        state.website.isNotEmpty;
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
-    _customCategoryCtrl.dispose();
     _whatsappCtrl.dispose();
     _instagramCtrl.dispose();
     _facebookCtrl.dispose();
     _tiktokCtrl.dispose();
+    _xCtrl.dispose();
+    _websiteCtrl.dispose();
     super.dispose();
   }
 
@@ -148,29 +142,36 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
     notifier.setCommerceName(_nameCtrl.text.trim());
     // Save phone with dial code prefix
     notifier.setPhone('${_selectedCountry.dialCode} ${_phoneCtrl.text.trim()}');
-    notifier.setWhatsapp(_whatsappCtrl.text.trim());
-    notifier.setInstagram(_instagramCtrl.text.trim());
-    notifier.setFacebook(_facebookCtrl.text.trim());
-    notifier.setTiktok(_tiktokCtrl.text.trim());
-    // If the user typed a custom category, use it instead of "Autre"
-    if (_isCustomCategory && _customCategoryCtrl.text.trim().isNotEmpty) {
-      notifier.setCommerceType(_customCategoryCtrl.text.trim());
-    }
+    notifier.setWhatsapp(
+        SocialLinksHelper.normalize('whatsapp', _whatsappCtrl.text));
+    notifier.setInstagram(
+        SocialLinksHelper.normalize('instagram', _instagramCtrl.text));
+    notifier.setFacebook(
+        SocialLinksHelper.normalize('facebook', _facebookCtrl.text));
+    notifier.setTiktok(
+        SocialLinksHelper.normalize('tiktok', _tiktokCtrl.text));
+    notifier.setX(SocialLinksHelper.normalize('x', _xCtrl.text));
+    notifier.setWebsite(
+        SocialLinksHelper.normalize('website', _websiteCtrl.text));
+
+    final isAuthenticated = ref.read(merchantAuthProvider).isAuthenticated;
 
     setState(() => _submitting = true);
-    final ok = await notifier.submitBusinessInfo();
+    final ok = isAuthenticated
+        ? await notifier.submitBusinessInfo()
+        : await notifier.validateStep1();
     if (!mounted) return;
     setState(() => _submitting = false);
 
     if (ok) {
-      context.go('/auth/merchant/location');
+      context.go('/auth/merchant/step2');
     } else {
       final error = ref.read(merchantAuthProvider).lastError;
       final appError = ErrorTranslator.translate(error, context: ErrorContext.updateProfile);
       final message = appError.hasFieldErrors
           ? appError.fieldErrors.values.join('\n')
           : appError.displayMessage ?? ErrorMessages.profileSaveFailed;
-      ToastService.showError(message);
+      AppNotificationService.showError(message);
     }
   }
 
@@ -400,7 +401,12 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
           key: _formKey,
           child: Column(
             children: [
-              const OnboardingProgressBar(current: 1, total: 4),
+              OnboardingProgressBar(
+                current: 1,
+                total: 4,
+                showBackButton: true,
+                onBack: () => context.go('/auth/merchant/auth'),
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(Sp.md),
@@ -436,126 +442,16 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
                             : null,
                       ),
 
-                       // 2. Catégorie *
-                      _buildFieldLabel('Catégorie'),
-                      DropdownButtonFormField<String>(
-                        initialValue: _isCustomCategory
-                            ? 'Autre'
-                            : (state.commerceType.isEmpty ? null : state.commerceType),
-                        items: _categories
-                            .map((c) => DropdownMenuItem(
-                                  value: c,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        c,
-                                        style: AppTextStyles.bodyMd()
-                                            .copyWith(color: AppColors.textPrimary),
-                                      ),
-                                      Icon(
-                                        iconForCommerceType(c),
-                                        size: 18,
-                                        color: AppColors.merchant,
-                                      ),
-                                    ],
-                                  ),
-                                ))
-                            .toList(),
-                        selectedItemBuilder: (context) => _categories
-                            .map((c) => Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      c,
-                                      style: AppTextStyles.bodyMd()
-                                          .copyWith(color: AppColors.textPrimary),
-                                    ),
-                                    Icon(
-                                      iconForCommerceType(c),
-                                      size: 16,
-                                      color: AppColors.merchant,
-                                    ),
-                                  ],
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            setState(() {
-                              _isCustomCategory = v == 'Autre';
-                              if (!_isCustomCategory) {
-                                _customCategoryCtrl.clear();
-                              }
-                            });
-                            ref
-                                .read(onboardingNotifierProvider.notifier)
-                                .setCommerceType(v);
-                          }
-                        },
-                        hint: Text(
-                          'Sélectionnez une catégorie',
-                          style: AppTextStyles.bodyMd().copyWith(
-                            color: AppColors.textSecondary.withValues(alpha: 0.6),
-                          ),
-                        ),
-                        icon: Icon(
-                          LucideIcons.chevronDown,
-                          color: AppColors.textSecondary,
-                        ),
-                        validator: (v) => v == null
-                            ? 'Veuillez sélectionner une catégorie'
+                      // 2. Secteur d'activité *
+                      _buildFieldLabel('Secteur d\'activité'),
+                      BusinessSectorPickerField(
+                        value: state.commerceType,
+                        onChanged: (v) => ref
+                            .read(onboardingNotifierProvider.notifier)
+                            .setCommerceType(v),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Veuillez sélectionner un secteur d\'activité'
                             : null,
-                        style: AppTextStyles.bodyMd().copyWith(color: AppColors.textPrimary),
-                        decoration: inputDecorationTheme,
-                        dropdownColor: AppColors.surface,
-                        borderRadius: Rd.card,
-                      ),
-
-                      // 2b. Custom category field (shown only when "Autre" is selected)
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOutCubic,
-                        child: _isCustomCategory
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: Sp.sm),
-                                  TextFormField(
-                                    controller: _customCategoryCtrl,
-                                    autofocus: true,
-                                    textInputAction: TextInputAction.next,
-                                    style: AppTextStyles.bodyMd().copyWith(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    decoration: inputDecorationTheme.copyWith(
-                                      hintText: 'Ex : Bijouterie, Librairie…',
-                                      hintStyle: AppTextStyles.bodyMd().copyWith(
-                                        color: AppColors.textSecondary.withValues(alpha: 0.6),
-                                      ),
-                                      prefixIcon: const Icon(
-                                        LucideIcons.pencil,
-                                        size: 18,
-                                        color: AppColors.merchant,
-                                      ),
-                                      enabledBorder: const OutlineInputBorder(
-                                        borderRadius: Rd.input,
-                                        borderSide: BorderSide(
-                                          color: AppColors.merchant,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                    ),
-                                    validator: (v) {
-                                      if (_isCustomCategory &&
-                                          (v == null || v.trim().isEmpty)) {
-                                        return 'Veuillez préciser le type de commerce';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                ],
-                              )
-                            : const SizedBox.shrink(),
                       ),
 
                       // 3. Téléphone
@@ -692,38 +588,56 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
                                       ),
                                     ),
                                     const SizedBox(height: Sp.sm),
-                                    AppInput(
+                                    _OnboardingSocialField(
+                                      platform: 'whatsapp',
                                       label: 'WhatsApp',
-                                      hint: '+228 90 00 00 00',
+                                      hint: '+228 90 00 00 00 ou lien wa.me',
                                       controller: _whatsappCtrl,
-                                      prefixIcon: SimpleIcons.whatsapp,
-                                      prefixIconColor: const Color(0xFF25D366),
+                                      icon: SimpleIcons.whatsapp,
+                                      iconColor: const Color(0xFF25D366),
                                       keyboardType: TextInputType.phone,
-                                      accentColor: AppColors.merchant,
                                     ),
-                                    AppInput(
+                                    _OnboardingSocialField(
+                                      platform: 'instagram',
                                       label: 'Instagram',
-                                      hint: 'chic_coin ou @chic_coin',
+                                      hint: '@chic_coin ou lien instagram.com/...',
                                       controller: _instagramCtrl,
-                                      prefixIcon: SimpleIcons.instagram,
-                                      prefixIconColor: const Color(0xFFE1306C),
-                                      accentColor: AppColors.merchant,
+                                      icon: SimpleIcons.instagram,
+                                      iconColor: const Color(0xFFE1306C),
                                     ),
-                                    AppInput(
+                                    _OnboardingSocialField(
+                                      platform: 'facebook',
                                       label: 'Facebook',
-                                      hint: 'Botega (nom de page)',
+                                      hint: 'chez_awa ou lien facebook.com/...',
                                       controller: _facebookCtrl,
-                                      prefixIcon: SimpleIcons.facebook,
-                                      prefixIconColor: const Color(0xFF1877F2),
-                                      accentColor: AppColors.merchant,
+                                      icon: SimpleIcons.facebook,
+                                      iconColor: const Color(0xFF1877F2),
+                                      keyboardType: TextInputType.url,
                                     ),
-                                    AppInput(
+                                    _OnboardingSocialField(
+                                      platform: 'tiktok',
                                       label: 'TikTok',
-                                      hint: 'chez_x ou @chez_x',
+                                      hint: '@chez_x ou lien tiktok.com/...',
                                       controller: _tiktokCtrl,
-                                      prefixIcon: SimpleIcons.tiktok,
-                                      prefixIconColor: const Color(0xFF0F172A),
-                                      accentColor: AppColors.merchant,
+                                      icon: SimpleIcons.tiktok,
+                                      iconColor: const Color(0xFF0F172A),
+                                    ),
+                                    _OnboardingSocialField(
+                                      platform: 'x',
+                                      label: 'X (Twitter)',
+                                      hint: '@chez_x ou lien x.com/...',
+                                      controller: _xCtrl,
+                                      icon: SimpleIcons.x,
+                                      iconColor: const Color(0xFF0F172A),
+                                    ),
+                                    _OnboardingSocialField(
+                                      platform: 'website',
+                                      label: 'Site web',
+                                      hint: 'https://moncommerce.com',
+                                      controller: _websiteCtrl,
+                                      icon: LucideIcons.globe,
+                                      iconColor: const Color(0xFF2563EB),
+                                      keyboardType: TextInputType.url,
                                     ),
                                   ],
                                 ),
@@ -752,6 +666,103 @@ class _MerchantStep1ScreenState extends ConsumerState<MerchantStep1Screen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OnboardingSocialField extends StatefulWidget {
+  final String platform;
+  final String label;
+  final String hint;
+  final TextEditingController controller;
+  final IconData icon;
+  final Color iconColor;
+  final TextInputType? keyboardType;
+
+  const _OnboardingSocialField({
+    required this.platform,
+    required this.label,
+    required this.hint,
+    required this.controller,
+    required this.icon,
+    required this.iconColor,
+    this.keyboardType,
+  });
+
+  @override
+  State<_OnboardingSocialField> createState() => _OnboardingSocialFieldState();
+}
+
+class _OnboardingSocialFieldState extends State<_OnboardingSocialField> {
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.controller.text.trim();
+    final isValid =
+        text.isNotEmpty && SocialLinksHelper.validate(widget.platform, text) == null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppInput(
+          label: widget.label,
+          hint: widget.hint,
+          controller: widget.controller,
+          prefixIcon: widget.icon,
+          prefixIconColor: widget.iconColor,
+          keyboardType: widget.keyboardType,
+          accentColor: AppColors.merchant,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          validator: (val) => SocialLinksHelper.validate(
+            widget.platform,
+            val ?? '',
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (isValid) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10, left: 4, right: 4),
+            child: Row(
+              children: [
+                Icon(LucideIcons.link, size: 12, color: widget.iconColor),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    SocialLinksHelper.previewLabel(widget.platform, text),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: widget.iconColor,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => SocialLinksHelper.launchTest(widget.platform, text),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Tester',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: widget.iconColor,
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Icon(LucideIcons.externalLink, size: 11, color: widget.iconColor),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

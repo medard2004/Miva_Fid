@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/storage/local_preferences.dart';
+import '../utils/qr_link_helper.dart';
 import '../../features/client/core/router/app_route_observer.dart' as client_router_observer;
 import '../../features/client/core/router/tab_transition_direction.dart';
 import '../../features/client/core/theme/app_motion.dart' as client_motion;
@@ -10,6 +12,7 @@ import '../../features/client/auth/create_password_screen.dart';
 import '../../features/client/auth/forgot_password_screen.dart' as client_forgot;
 import '../../features/client/auth/reset_password_screen.dart';
 import '../../features/client/providers/app_providers.dart';
+import '../../features/client/providers/app_startup_provider.dart';
 import '../../features/client/auth/otp_screen.dart';
 import '../../features/client/auth/signup_screen.dart';
 import '../../features/client/auth/complete_social_profile_screen.dart';
@@ -30,6 +33,7 @@ import '../../features/client/profile/profile_screen.dart';
 import '../../features/client/profile/edit_profile_screen.dart';
 import '../../features/client/profile/edit_field_screen.dart';
 import '../../features/client/profile/edit_birthdate_screen.dart';
+import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/client/profile/verify_current_password_screen.dart';
 import '../../features/client/profile/set_new_password_screen.dart';
 import '../../features/client/settings/settings_screen.dart' as client_settings;
@@ -48,6 +52,10 @@ final GlobalKey<NavigatorState> clientNavigatorKey = GlobalKey<NavigatorState>()
 
 class _ClientAuthRefreshNotifier extends ChangeNotifier {
   _ClientAuthRefreshNotifier(Ref ref) {
+    ref.listen<AsyncValue<AppStartupState>>(
+      appStartupProvider,
+      (_, __) => notifyListeners(),
+    );
     ref.listen<AuthState>(
       authProvider,
       (previous, next) {
@@ -110,6 +118,22 @@ Widget _buildClientResetPasswordScreen(GoRouterState state) {
   return const client_forgot.ForgotPasswordScreen();
 }
 
+String? _extractJoinCode(GoRouterState state) {
+  final queryCode = state.uri.queryParameters['code'];
+  if (queryCode != null && queryCode.trim().isNotEmpty) {
+    return QrLinkHelper.extractQrToken(queryCode);
+  }
+  final extra = state.extra;
+  String? raw;
+  if (extra is Map<String, dynamic>) {
+    raw = extra['code'] as String?;
+  } else if (extra is String) {
+    raw = extra;
+  }
+  if (raw == null || raw.trim().isEmpty) return null;
+  return QrLinkHelper.extractQrToken(raw);
+}
+
 const _clientPublicRoutes = {
   '/join',
   '/client/auth',
@@ -131,18 +155,50 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: clientNavigatorKey,
     initialLocation: '/client/wallet',
+    routerNeglect: true,
     observers: [client_router_observer.routeObserver],
     refreshListenable: _ClientAuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      if (location.startsWith('/q/')) {
+        return null;
+      }
+
+      // Attendre la fin de l'hydratation au démarrage (F5 / Reload) pour
+      // préserver l'URL exacte sans renvoyer vers /client/auth par erreur.
+      if (ref.read(appStartupProvider).isLoading) {
+        if (!ref.read(authProvider).isAuthenticated &&
+            (location == '/join' || location == '/client/onboarding/join')) {
+          final code = _extractJoinCode(state);
+          if (code != null && code.isNotEmpty) {
+            ref.read(pendingJoinCodeProvider.notifier).state = code;
+            ref.read(localPreferencesProvider).setPendingJoinCode(code);
+          }
+        }
+        return null;
+      }
+
       final isAuthenticated = ref.read(authProvider).isAuthenticated;
 
       // 1. Accès racine web
       if (location == '/') {
-        return isAuthenticated ? '/client/wallet' : '/client/onboarding';
+        return isAuthenticated
+            ? postClientAuthRoute(ref)
+            : '/client/auth';
       }
 
-      // 2. Gestion de l'accès public
+      // 2. Gestion de l'accès public & scan QR avec redirection post-auth
+      if (!isAuthenticated &&
+          (location == '/join' || location == '/client/onboarding/join')) {
+        final code = _extractJoinCode(state);
+        if (code != null && code.isNotEmpty) {
+          ref.read(pendingJoinCodeProvider.notifier).state = code;
+          ref.read(localPreferencesProvider).setPendingJoinCode(code);
+        }
+        return '/client/auth';
+      }
+
       final isPublicRoute = _clientPublicRoutes.contains(location) ||
           location.startsWith('/client/onboarding') ||
           location.startsWith('/client/legal') ||
@@ -162,7 +218,7 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
           location != '/client/forgot-password';
 
       if (isAuthOnlyScreen) {
-        return '/client/wallet';
+        return postClientAuthRoute(ref);
       }
 
       return null;
@@ -192,16 +248,7 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/client/onboarding/join',
         builder: (_, state) {
-          final extra = state.extra;
-          String? code;
-          if (extra is Map<String, dynamic>) {
-            code = extra['code'] as String?;
-          } else if (extra is String) {
-            code = extra;
-          }
-          // Support direct des paramètres d'URL (Web & deep linking)
-          code ??= state.uri.queryParameters['code'];
-          return JoinRestaurantScreen(scannedCode: code);
+          return JoinRestaurantScreen(scannedCode: _extractJoinCode(state));
         },
       ),
 
@@ -248,37 +295,46 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // ── Client: Coquille principale (Bottom tab bar) ──────────────────────
-      ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
-        routes: [
-          GoRoute(
-            path: '/client/wallet',
-            pageBuilder: (_, state) => _clientTabFadePage(state, const WalletDashboardScreen()),
-          ),
-          GoRoute(
-            path: '/client/rewards',
-            pageBuilder: (_, state) => _clientTabFadePage(
-              state,
-              RewardsScreen(openRewardId: state.uri.queryParameters['openReward']),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => AppShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/wallet',
+              pageBuilder: (_, state) => _clientTabFadePage(state, const WalletDashboardScreen()),
             ),
-          ),
-          GoRoute(
-            path: '/client/referral',
-            pageBuilder: (_, state) => _clientTabFadePage(
-              state,
-              ReferralScreen(initialCardId: state.uri.queryParameters['cardId']),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/rewards',
+              pageBuilder: (_, state) => _clientTabFadePage(
+                state,
+                RewardsScreen(openRewardId: state.uri.queryParameters['openReward']),
+              ),
             ),
-          ),
-          GoRoute(
-            path: '/client/profile',
-            pageBuilder: (_, state) => _clientTabFadePage(state, const ProfileScreen()),
-          ),
-          GoRoute(
-            path: '/client/settings',
-            pageBuilder: (_, state) =>
-                _clientTabFadePage(state, const client_settings.SettingsScreen()),
-          ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/referral',
+              pageBuilder: (_, state) => _clientTabFadePage(
+                state,
+                ReferralScreen(initialCardId: state.uri.queryParameters['cardId']),
+              ),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/settings',
+              pageBuilder: (_, state) =>
+                  _clientTabFadePage(state, const client_settings.SettingsScreen()),
+            ),
+          ]),
         ],
+      ),
+
+      GoRoute(
+        path: '/client/profile',
+        pageBuilder: (_, state) => _clientTabFadePage(state, const ProfileScreen()),
       ),
 
       // ── Détail de carte & sous-écrans ──────────────────────────────────────
@@ -359,6 +415,14 @@ final clientRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) {
           return _slide(ReviewScreen(
             cardId: state.pathParameters['cardId'] ?? '',
+          ));
+        },
+      ),
+      GoRoute(
+        path: '/q/:code',
+        pageBuilder: (_, state) {
+          return _slide(QrRedirectScreen(
+            code: state.pathParameters['code'] ?? '',
           ));
         },
       ),

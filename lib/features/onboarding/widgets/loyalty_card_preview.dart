@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
@@ -5,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
+import '../../../core/api/config/api_constants.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../providers/onboarding_provider.dart';
@@ -90,6 +92,7 @@ class LoyaltyCardPreview extends ConsumerWidget {
                   commerceType: state.commerceType,
                   commerceName: state.commerceName,
                   logoUrl: state.logoUrl,
+                  logoBytes: state.pendingLogoBytes,
                   primaryColor: primary,
                 ),
                 _CardBottomGroup(
@@ -123,17 +126,20 @@ class _CardTopGroup extends StatelessWidget {
     required this.commerceType,
     required this.commerceName,
     required this.logoUrl,
+    this.logoBytes,
     required this.primaryColor,
   });
 
   final String commerceType;
   final String commerceName;
   final String? logoUrl;
+  final Uint8List? logoBytes;
   final Color primaryColor;
 
   @override
   Widget build(BuildContext context) {
-    final hasLogo = logoUrl != null && logoUrl!.isNotEmpty;
+    final hasBytes = logoBytes != null && logoBytes!.isNotEmpty;
+    final hasLogo = hasBytes || (logoUrl != null && logoUrl!.isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +181,15 @@ class _CardTopGroup extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Builder(builder: (context) {
-                    final url = logoUrl!;
+                    if (hasBytes) {
+                      return Image.memory(
+                        logoBytes!,
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.cover,
+                      );
+                    }
+                    final url = ApiConstants.resolveMediaUrl(logoUrl);
                     Widget fallback() => Icon(
                           iconForCommerceType(commerceType),
                           size: 13,
@@ -184,11 +198,23 @@ class _CardTopGroup extends StatelessWidget {
                     if (url.startsWith('http')) {
                       return CachedNetworkImage(
                         imageUrl: url,
+                        httpHeaders: ApiConstants.mediaHeaders(url),
+                        imageRenderMethodForWeb:
+                            ApiConstants.webRenderMethodFor(url),
                         width: 22,
                         height: 22,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => fallback(),
                         errorWidget: (context, url, error) => fallback(),
+                      );
+                    }
+                    if (kIsWeb) {
+                      return Image.network(
+                        url,
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => fallback(),
                       );
                     }
                     try {

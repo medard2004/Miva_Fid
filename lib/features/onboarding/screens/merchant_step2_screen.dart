@@ -125,10 +125,10 @@ class _MerchantStep2ScreenState extends ConsumerState<MerchantStep2Screen> {
           child: Column(
             children: [
               OnboardingProgressBar(
-                current: 3,
+                current: 2,
                 total: 4,
                 stepTitle: 'Votre programme',
-                onBack: () => context.go('/auth/merchant/location'),
+                onBack: () => context.go('/auth/merchant/step1'),
               ),
               Expanded(
                 child: SingleChildScrollView(

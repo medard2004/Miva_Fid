@@ -6,10 +6,11 @@ import 'package:miva_fid/core/api/providers/api_providers.dart';
 import 'package:miva_fid/core/api/repositories/auth_repository.dart';
 import 'package:miva_fid/core/services/connectivity_service.dart';
 import 'package:miva_fid/core/services/realtime_service.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/models/reward.dart';
 import 'package:miva_fid/features/client/models/app_notification.dart';
 import 'package:miva_fid/features/client/models/user.dart';
+import 'package:miva_fid/features/client/providers/wallet_provider.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Récompenses
@@ -22,7 +23,27 @@ class RewardsNotifier extends StateNotifier<List<Reward>> {
     // place (titre/QR/expiration manquants côté déblocage) — recharger la
     // liste est ce qui garde l'écran "Mes récompenses" fiable sans
     // pull-to-refresh, comme le wallet le fait déjà pour la progression.
-    _realtimeSub = RealtimeService.instance.onRewardUpdated.listen((_) {
+    _realtimeSub = RealtimeService.instance.onRewardUpdated.listen((payload) {
+      final id = payload['id']?.toString();
+      final statusStr = payload['status']?.toString();
+      if (id != null &&
+          statusStr != null &&
+          (statusStr == 'used' || statusStr == 'canceled' || statusStr == 'cancelled') &&
+          state.any((r) => r.id == id)) {
+        final newStatus =
+            statusStr == 'used' ? RewardStatus.used : RewardStatus.canceled;
+        state = [
+          for (final r in state)
+            if (r.id == id)
+              r.copyWith(
+                status: newStatus,
+                usedAt: newStatus == RewardStatus.used ? DateTime.now() : r.usedAt,
+              )
+            else
+              r,
+        ];
+        return;
+      }
       _loadMineWithRetry();
     });
     // Rattrapage : si le socket a été coupé (app en arrière-plan) pendant
@@ -156,8 +177,34 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
     final notificationId = payload['id']?.toString();
     final data = payload['data'] as Map<String, dynamic>? ?? {};
     final dedupId = data['notification_id']?.toString() ?? notificationId;
+    var restaurantName =
+        data['restaurant_name']?.toString() ?? payload['restaurant_name']?.toString();
+    var restaurantLogo =
+        data['restaurant_logo']?.toString() ?? payload['restaurant_logo']?.toString();
 
-    if (ToastService.hasBeenSeen(dedupId)) return;
+    if (restaurantLogo == null || restaurantLogo.isEmpty ||
+        restaurantName == null || restaurantName.isEmpty) {
+      final cardId = data['card_id']?.toString();
+      final cards = _ref.read(walletProvider);
+      for (final card in cards) {
+        final matchById = cardId != null && cardId.isNotEmpty && card.id == cardId;
+        final matchByName = restaurantName != null &&
+            restaurantName.isNotEmpty &&
+            card.restaurantName.toLowerCase() == restaurantName.toLowerCase();
+        final matchByTitle = title.isNotEmpty &&
+            card.restaurantName.isNotEmpty &&
+            title.toLowerCase().contains(card.restaurantName.toLowerCase());
+        if (matchById || matchByName || matchByTitle) {
+          restaurantName ??= card.restaurantName;
+          if (restaurantLogo == null || restaurantLogo.isEmpty) {
+            restaurantLogo = card.logoUrl;
+          }
+          break;
+        }
+      }
+    }
+
+    if (AppNotificationService.hasBeenSeen(dedupId)) return;
 
     // Cas campagnes : toast façon vignette Instagram avec clic vers page détail
     if (_campaignTypes.contains(type)) {
@@ -173,11 +220,13 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
           'type': type,
           ...data,
         };
-        ToastService.showCampaign(
+        AppNotificationService.showCampaign(
           title: title.isEmpty ? 'Nouvelle offre' : title,
           body: body.isEmpty ? title : body,
           campaignId: campaignId,
           imageUrl: imageUrl,
+          restaurantName: restaurantName,
+          restaurantLogo: restaurantLogo,
           notificationId: dedupId,
           notificationData: mergedData,
         );
@@ -187,14 +236,28 @@ class NotificationsNotifier extends StateNotifier<List<AppNotification>> {
 
     if (body.isEmpty && title.isEmpty) return;
 
-    final alreadyShown = ToastService.markSeen(dedupId);
+    final alreadyShown = AppNotificationService.markSeen(dedupId);
     if (alreadyShown) return;
 
+    final isWarning = _warningTypes.contains(type);
+    if ((restaurantName != null && restaurantName.isNotEmpty) ||
+        (restaurantLogo != null && restaurantLogo.isNotEmpty)) {
+      AppNotificationService.showEstablishmentNotification(
+        title: title,
+        body: body.isNotEmpty ? body : title,
+        restaurantName: restaurantName,
+        restaurantLogo: restaurantLogo,
+        isWarning: isWarning,
+        notificationData: {'type': type, ...data},
+      );
+      return;
+    }
+
     final message = body.isNotEmpty ? body : title;
-    if (_warningTypes.contains(type)) {
-      ToastService.showWarning(message);
+    if (isWarning) {
+      AppNotificationService.showWarning(message);
     } else {
-      ToastService.showSuccess(message);
+      AppNotificationService.showSuccess(message);
     }
   }
 
@@ -538,6 +601,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     AuthProvider provider,
     String idToken, {
     String action = 'login',
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     state = state.copyWith(clearError: true);
     try {
@@ -547,6 +613,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         providerName,
         idToken,
         action: action,
+        termsAccepted: termsAccepted,
+        termsVersion: termsVersion,
+        marketingOptIn: marketingOptIn,
       );
 
       state = AuthState(
@@ -746,6 +815,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // déconnexion : le token local est purgé dans tous les cas.
     } finally {
       state = const AuthState();
+    }
+  }
+
+  Future<bool> deleteAccount() async {
+    state = state.copyWith(clearError: true);
+    try {
+      await _authRepository.deleteAccount();
+      state = const AuthState();
+      return true;
+    } catch (e) {
+      state = state.copyWith(lastError: e);
+      return false;
     }
   }
 

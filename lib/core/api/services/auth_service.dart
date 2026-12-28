@@ -80,12 +80,18 @@ class AuthService {
     String provider,
     String idToken, {
     String action = 'login',
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) =>
       _guard(() async {
         final response = await _apiClient.dio.post('/auth/social', data: {
           'provider': provider,
           'id_token': idToken,
           'action': action,
+          if (termsAccepted != null) 'terms_accepted': termsAccepted,
+          if (termsVersion != null) 'terms_version': termsVersion,
+          if (marketingOptIn != null) 'marketing_opt_in': marketingOptIn,
         });
         return response.data as Map<String, dynamic>;
       });
@@ -219,6 +225,11 @@ class AuthService {
           'password': newPassword,
           'password_confirmation': newPassword,
         });
+        return response.data as Map<String, dynamic>;
+      });
+
+  Future<Map<String, dynamic>> deleteAccount() => _guard(() async {
+        final response = await _apiClient.dio.delete('/auth/account');
         return response.data as Map<String, dynamic>;
       });
 }

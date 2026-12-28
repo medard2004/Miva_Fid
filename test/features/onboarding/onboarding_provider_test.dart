@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +112,21 @@ void main() {
 
       expect(hexA, isNot(equals(hexB)));
       expect(hexB, startsWith('#'));
+    });
+
+    test('pendingLogoBytes est conservé et sérialisé dans le brouillon', () {
+      final notifier = container.read(onboardingNotifierProvider.notifier);
+      final bytes = Uint8List.fromList([1, 2, 3, 4]);
+
+      notifier.setPendingLogoBytes(bytes);
+      final state = container.read(onboardingNotifierProvider);
+      expect(state.pendingLogoBytes, bytes);
+
+      final restored = OnboardingState.fromDraftJson(state.toDraftJson());
+      expect(restored.pendingLogoBytes, bytes);
+
+      notifier.setPendingLogoBytes(null);
+      expect(container.read(onboardingNotifierProvider).pendingLogoBytes, isNull);
     });
   });
 }

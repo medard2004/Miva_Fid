@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../models/campaign_model.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 import '../providers/sms_campaign_draft_provider.dart';
@@ -51,7 +53,7 @@ class _SmsCampaignComposeScreenState
     if (time == null) return;
     final scheduled = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (scheduled.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation doit être au moins 5 minutes dans le futur.',
       );
       return;
@@ -70,16 +72,16 @@ class _SmsCampaignComposeScreenState
     final draft = ref.read(smsCampaignDraftProvider(widget.editingCampaign));
     final isEditing = widget.editingCampaign != null;
     if (draft.message.trim().isEmpty) {
-      ToastService.showError('Veuillez saisir un message');
+      AppNotificationService.showError('Veuillez saisir un message');
       return;
     }
     if (isEditing && draft.scheduledAt == null) {
-      ToastService.showError('Une date de programmation est requise.');
+      AppNotificationService.showError('Une date de programmation est requise.');
       return;
     }
     if (draft.scheduledAt != null &&
         draft.scheduledAt!.isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation est déjà passée. Veuillez choisir une date future.',
       );
       return;
@@ -119,14 +121,17 @@ class _SmsCampaignComposeScreenState
       await ref.read(smsCampaignDraftProvider(widget.editingCampaign).notifier).submit();
       if (mounted) {
         context.go('/merchant/sms');
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
           isEditing
               ? 'Campagne modifiée !'
               : (draft.scheduledAt != null ? 'Campagne programmée !' : 'Campagne envoyée avec succès !'),
         );
       }
     } catch (e) {
-      if (mounted) ToastService.showError('Erreur: $e');
+      if (mounted) {
+        final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+        AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'enregistrer ou d\'envoyer la campagne.');
+      }
     }
   }
 

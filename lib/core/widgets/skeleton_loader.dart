@@ -4,6 +4,43 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
+/// Animation d'apparition rapide (remplace les anciens squelettes).
+class FastAppear extends StatelessWidget {
+  const FastAppear({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 160),
+  });
+
+  final Widget child;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    return child
+        .animate()
+        .fadeIn(duration: duration, curve: Curves.easeOutCubic)
+        .slideY(
+          begin: 0.015,
+          end: 0,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+  }
+}
+
+/// Écran de transition neutre sans chargement circulaire bloquant.
+class BootAppearScreen extends StatelessWidget {
+  const BootAppearScreen({super.key, this.isMerchant = false});
+
+  final bool isMerchant;
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.shrink();
+  }
+}
+
 class SkeletonLoader extends StatelessWidget {
   const SkeletonLoader({
     super.key,
@@ -24,97 +61,10 @@ class SkeletonLoader extends StatelessWidget {
         height: height,
         width: width ?? double.infinity,
         decoration: BoxDecoration(
-          color: AppColors.border,
+          color: AppColors.border.withValues(alpha: 0.45),
           borderRadius: borderRadius ?? Rd.card,
         ),
-      )
-          .animate(onPlay: (c) => c.repeat())
-          .shimmer(
-            duration: 1200.ms,
-            color: Colors.white.withValues(alpha: 0.6),
-          ),
-    );
-  }
-}
-
-class SkeletonCard extends StatelessWidget {
-  const SkeletonCard({super.key, this.height = 120});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      margin: const EdgeInsets.only(bottom: Sp.sm),
-      padding: const EdgeInsets.all(Sp.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: Rd.card,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SkeletonLoader(height: 40, width: 40, borderRadius: BorderRadius.circular(999)),
-              const SizedBox(width: Sp.sm),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SkeletonLoader(height: 14, width: 120),
-                    SizedBox(height: Sp.xs),
-                    SkeletonLoader(height: 10, width: 80),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Sp.sm),
-          const SkeletonLoader(height: 10),
-          const SkeletonLoader(height: 10),
-        ],
-      ),
-    )
-        .animate(onPlay: (c) => c.repeat())
-        .shimmer(
-          duration: 1200.ms,
-          color: Colors.white.withValues(alpha: 0.5),
-        );
-  }
-}
-
-class SkeletonListTile extends StatelessWidget {
-  const SkeletonListTile({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Sp.sm),
-      child: Row(
-        children: [
-          SkeletonLoader(height: 44, width: 44, borderRadius: BorderRadius.circular(999)),
-          const SizedBox(width: Sp.sm),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SkeletonLoader(height: 14, width: 140),
-                SizedBox(height: Sp.xs),
-                SkeletonLoader(height: 10, width: 100),
-              ],
-            ),
-          ),
-          const SkeletonLoader(height: 24, width: 60, borderRadius: Rd.pill),
-        ],
-      )
-          .animate(onPlay: (c) => c.repeat())
-          .shimmer(
-            duration: 1200.ms,
-            color: Colors.white.withValues(alpha: 0.6),
-          ),
+      ).animate().fadeIn(duration: 140.ms, curve: Curves.easeOut),
     );
   }
 }

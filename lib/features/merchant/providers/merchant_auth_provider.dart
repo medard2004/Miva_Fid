@@ -50,10 +50,34 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
     state = const MerchantAuthState();
   }
 
-  Future<bool> register(String email, String password) async {
+  Future<bool> validateStep1(Map<String, dynamic> data) async {
     state = state.copyWith(clearError: true);
     try {
-      final restaurant = await _authRepository.register(email, password);
+      return await _authRepository.validateStep1(data);
+    } catch (e) {
+      state = state.copyWith(lastError: e);
+      return false;
+    }
+  }
+
+  Future<bool> register(
+    String email,
+    String password, {
+    Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
+  }) async {
+    state = state.copyWith(clearError: true);
+    try {
+      final restaurant = await _authRepository.register(
+        email,
+        password,
+        businessInfo: businessInfo,
+        termsAccepted: termsAccepted,
+        termsVersion: termsVersion,
+        marketingOptIn: marketingOptIn,
+      );
       state = MerchantAuthState(isAuthenticated: true, restaurant: restaurant);
       return true;
     } catch (e) {
@@ -102,6 +126,10 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
     String provider,
     String idToken, {
     String action = 'login',
+    Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
     state = state.copyWith(clearError: true);
     try {
@@ -109,6 +137,10 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
         provider,
         idToken,
         action: action,
+        businessInfo: businessInfo,
+        termsAccepted: termsAccepted,
+        termsVersion: termsVersion,
+        marketingOptIn: marketingOptIn,
       );
       state = MerchantAuthState(isAuthenticated: true, restaurant: restaurant);
       return true;
@@ -259,7 +291,11 @@ class MerchantAuthNotifier extends StateNotifier<MerchantAuthState> {
       String identifier, String resetToken, String password) async {
     state = state.copyWith(clearError: true);
     try {
-      await _authRepository.resetPassword(identifier, resetToken, password);
+      final account = await _authRepository.resetPassword(
+          identifier, resetToken, password);
+      if (account != null) {
+        state = MerchantAuthState(isAuthenticated: true, restaurant: account);
+      }
       return true;
     } catch (e) {
       state = state.copyWith(lastError: e);

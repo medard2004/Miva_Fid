@@ -97,13 +97,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contactEmail => 'Email Support';
 
   @override
-  String get contactEmailSubtitle => 'support@miva-fid.com';
+  String get contactEmailSubtitle => 'digitalvisiontg@gmail.com';
 
   @override
   String get contactPhone => 'Phone Call';
 
   @override
-  String get contactPhoneSubtitle => '+228 90 12 34 56';
+  String get contactPhoneSubtitle => '+228 72 95 75 62';
 
   @override
   String get contactHours => 'Opening Hours';
@@ -1158,7 +1158,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get merchantNavValidate => 'Validate';
 
   @override
-  String get merchantNavSms => 'SMS';
+  String get merchantNavSms => 'Notif';
 
   @override
   String get merchantNavSettings => 'Settings';
@@ -1771,8 +1771,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get merchantQrCodePdfPoweredBy => 'Powered by Miva-Fid';
 
   @override
-  String merchantQrCodeWhatsappShareMessage(String name) {
-    return 'Join my Miva-Fid loyalty program at $name!';
+  String merchantQrCodeWhatsappShareMessage(String name, String link) {
+    return 'Join $name\'s loyalty program on Miva-Fid: $link';
   }
 
   @override

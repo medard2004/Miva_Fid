@@ -1,15 +1,16 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 
+import '../../../core/api/config/api_constants.dart';
+import '../../../core/services/image_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../widgets/color_palette_picker.dart';
 import '../widgets/loyalty_card_preview.dart';
@@ -28,37 +29,56 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
   bool _uploadingLogo = false;
 
   Future<void> _pickLogo() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
-    if (!mounted || file == null) return;
+    try {
+      final picked = await ImageUploadService.pickAndCropImage(
+        context,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        maxWidth: 1024,
+        maxHeight: 1024,
+      );
+      if (!mounted || picked == null) return;
 
-    setState(() => _uploadingLogo = true);
-    final ok = await ref
-        .read(merchantAuthProvider.notifier)
-        .uploadLogo(File(file.path));
-    if (!mounted) return;
-    if (ok) {
-      final url = ref.read(merchantAuthProvider).restaurant?.logoUrl ?? '';
-      ref.read(onboardingNotifierProvider.notifier).setLogoUrl(url);
-    } else {
-      ToastService.showError('Impossible d\'envoyer le logo. Réessayez.');
+      if (!ref.read(merchantAuthProvider).isAuthenticated) {
+        ref
+            .read(onboardingNotifierProvider.notifier)
+            .setPendingLogoBytes(picked.bytes);
+        return;
+      }
+
+      setState(() => _uploadingLogo = true);
+      final ok = await ref
+          .read(merchantAuthProvider.notifier)
+          .uploadLogo(picked.bytes);
+      if (!mounted) return;
+      if (ok) {
+        final url = ref.read(merchantAuthProvider).restaurant?.logoUrl ?? '';
+        ref.read(onboardingNotifierProvider.notifier).setLogoUrl(url);
+      } else {
+        AppNotificationService.showError('Impossible d\'envoyer le logo. Réessayez.');
+      }
+    } on ImageValidationException catch (e) {
+      if (mounted) AppNotificationService.showError(e.message);
+    } catch (_) {
+      if (mounted) {
+        AppNotificationService.showError('Impossible d\'envoyer le logo. Réessayez.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
     }
-    setState(() => _uploadingLogo = false);
   }
 
   Future<void> _removeLogo() async {
+    if (!ref.read(merchantAuthProvider).isAuthenticated) {
+      ref.read(onboardingNotifierProvider.notifier).setPendingLogoBytes(null);
+      return;
+    }
     setState(() => _uploadingLogo = true);
     final ok = await ref.read(merchantAuthProvider.notifier).deleteLogo();
     if (!mounted) return;
     if (ok) {
       ref.read(onboardingNotifierProvider.notifier).setLogoUrl('');
     } else {
-      ToastService.showError('Impossible de retirer le logo. Réessayez.');
+      AppNotificationService.showError('Impossible de retirer le logo. Réessayez.');
     }
     setState(() => _uploadingLogo = false);
   }
@@ -78,7 +98,11 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
       body: SafeArea(
         child: Column(
           children: [
-            const OnboardingProgressBar(current: 4, total: 4),
+            OnboardingProgressBar(
+              current: 3,
+              total: 4,
+              onBack: () => context.go('/auth/merchant/step2'),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(Sp.md),
@@ -247,7 +271,16 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
               ),
               child: AppButton.merchant(
                 'Continuer',
-                onPressed: () => context.go('/auth/merchant/review'),
+                onPressed: () {
+                  final auth = ref.read(merchantAuthProvider);
+                  if (!auth.isAuthenticated) {
+                    context.go('/auth/merchant/auth?mode=signup');
+                  } else if (auth.restaurant?.hasLocation ?? false) {
+                    context.go('/auth/merchant/review');
+                  } else {
+                    context.go('/auth/merchant/location');
+                  }
+                },
                 icon: LucideIcons.arrowRight,
                 disabled: _uploadingLogo,
               ),
@@ -258,8 +291,9 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
     );
   }
 
-  Widget _buildLogoPicker(dynamic state) {
-    final hasLogo = state.logoUrl != null && state.logoUrl!.isNotEmpty;
+  Widget _buildLogoPicker(OnboardingState state) {
+    final hasBytes = state.pendingLogoBytes != null && state.pendingLogoBytes!.isNotEmpty;
+    final hasLogo = hasBytes || (state.logoUrl != null && state.logoUrl!.isNotEmpty);
     return GestureDetector(
       onTap: _pickLogo,
       child: Column(
@@ -282,27 +316,28 @@ class _MerchantStep3ScreenState extends ConsumerState<MerchantStep3Screen> {
                     children: [
                       if (!hasLogo)
                         const Icon(LucideIcons.store, color: AppColors.merchant, size: 28)
+                      else if (hasBytes)
+                        Image.memory(
+                          state.pendingLogoBytes!,
+                          width: 76,
+                          height: 76,
+                          fit: BoxFit.cover,
+                        )
                       else
                         Builder(builder: (_) {
-                          final url = state.logoUrl!;
+                          final url = ApiConstants.resolveMediaUrl(state.logoUrl);
                           Widget fallback() => const Icon(LucideIcons.store, color: AppColors.merchant, size: 28);
-                          if (url.startsWith('http')) {
+                          if (url.startsWith('http') ||
+                              url.startsWith('blob:') ||
+                              url.startsWith('data:')) {
                             return Image.network(
                               url,
+                              headers: ApiConstants.mediaHeaders(url),
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => fallback(),
                             );
                           }
-                          try {
-                            return Image.file(
-                              File(url),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => fallback(),
-                            );
-                          } catch (e) {
-                            debugPrint('[merchant_step3_screen] Erreur chargement logo local: $e');
-                            return fallback();
-                          }
+                          return fallback();
                         }),
                       if (_uploadingLogo)
                         Container(

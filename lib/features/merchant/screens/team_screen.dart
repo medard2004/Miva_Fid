@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_translator.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -110,8 +111,9 @@ class TeamScreen extends ConsumerWidget {
                       context: ErrorContext.manageTeam,
                     ).displayMessage ??
                         t.merchantTeamInviteError;
-                    ScaffoldMessenger.of(sheetContext).showSnackBar(
-                      SnackBar(content: Text(message)),
+                    AppNotificationService.showError(
+                      message,
+                      context: sheetContext,
                     );
                   }
                 },
@@ -209,8 +211,9 @@ class TeamScreen extends ConsumerWidget {
                         context: ErrorContext.manageTeam,
                       ).displayMessage ??
                           'Impossible de modifier ce membre.';
-                      ScaffoldMessenger.of(sheetContext).showSnackBar(
-                        SnackBar(content: Text(message)),
+                      AppNotificationService.showError(
+                        message,
+                        context: sheetContext,
                       );
                     }
                   },
@@ -320,8 +323,9 @@ class _TeamMemberTile extends ConsumerWidget {
                   context: ErrorContext.manageTeam,
                 ).displayMessage ??
                     t.merchantTeamToggleStatusError;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(message)),
+                AppNotificationService.showError(
+                  message,
+                  context: context,
                 );
               }
             },

@@ -12,7 +12,7 @@ import '../../../core/widgets/password_rules_checklist.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
 
@@ -59,28 +59,43 @@ class _MerchantResetPasswordScreenState
   }
 
   Future<void> _submit() async {
+    if (_loading) return;
+    if (widget.identifier.trim().isEmpty || widget.resetToken.trim().isEmpty) {
+      AppNotificationService.showError(ErrorMessages.resetSessionExpired);
+      context.go('/auth/forgot-password');
+      return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _loading = true);
 
-    final ok = await ref.read(merchantAuthProvider.notifier).resetPassword(
-          widget.identifier,
-          widget.resetToken,
-          _passwordCtrl.text,
-        );
+    try {
+      final ok = await ref.read(merchantAuthProvider.notifier).resetPassword(
+            widget.identifier,
+            widget.resetToken,
+            _passwordCtrl.text,
+          );
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+      if (!mounted) return;
 
-    if (ok) {
-      ToastService.showSuccess(ErrorMessages.resetSuccess);
-      context.go('/auth/merchant/auth');
-    } else {
-      final error = ref.read(merchantAuthProvider).lastError;
-      ToastService.showError(ErrorTranslator.translate(
-            error,
-            context: ErrorContext.resetPassword,
-          ).displayMessage ??
-          ErrorMessages.resetFailed);
+      if (ok) {
+        AppNotificationService.showSuccess(ErrorMessages.resetSuccess);
+        if (ref.read(merchantAuthProvider).isAuthenticated) {
+          context.go('/merchant');
+        } else {
+          context.go('/auth/merchant/auth');
+        }
+      } else {
+        final error = ref.read(merchantAuthProvider).lastError;
+        AppNotificationService.showError(ErrorTranslator.translate(
+              error,
+              context: ErrorContext.resetPassword,
+            ).displayMessage ??
+            ErrorMessages.resetFailed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 

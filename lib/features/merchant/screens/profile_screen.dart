@@ -1,17 +1,18 @@
-import 'dart:io';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/api/config/api_constants.dart';
 import '../../../core/api/core/api_exceptions.dart';
+import '../../../core/services/image_upload_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
+import '../../onboarding/widgets/business_sector_picker_field.dart';
 import '../models/restaurant_account.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
@@ -36,9 +37,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _isSaving = false;
   bool _uploadingLogo = false;
   bool _initialized = false;
-
-  static const _maxLogoBytes = 2 * 1024 * 1024;
-  static const _allowedLogoExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
   @override
   void initState() {
@@ -68,37 +66,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _pickLogo() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
-    if (!mounted || file == null) return;
+    try {
+      final picked = await ImageUploadService.pickAndCropImage(
+        context,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        maxWidth: 1024,
+        maxHeight: 1024,
+      );
+      if (!mounted || picked == null) return;
 
-    final extension = file.name.split('.').last.toLowerCase();
-    if (!_allowedLogoExtensions.contains(extension)) {
-      ToastService.showError('Format non supporté. Utilisez PNG ou JPG.');
-      return;
+      setState(() => _uploadingLogo = true);
+      final ok = await ref
+          .read(merchantAuthProvider.notifier)
+          .uploadLogo(picked.bytes);
+      if (!mounted) return;
+      final t = AppLocalizations.of(context)!;
+      if (ok) {
+        ref.invalidate(merchantNotifierProvider);
+        AppNotificationService.showSuccess(t.merchantProfileLogoSuccess);
+      } else {
+        AppNotificationService.showError(t.merchantProfileLogoError);
+      }
+    } on ImageValidationException catch (e) {
+      if (mounted) AppNotificationService.showError(e.message);
+    } catch (_) {
+      if (mounted) {
+        AppNotificationService.showError(
+          AppLocalizations.of(context)!.merchantProfileLogoError,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
     }
-    if (File(file.path).lengthSync() > _maxLogoBytes) {
-      ToastService.showError('Image trop lourde. Maximum 2 Mo.');
-      return;
-    }
-
-    setState(() => _uploadingLogo = true);
-    final ok = await ref
-        .read(merchantAuthProvider.notifier)
-        .uploadLogo(File(file.path));
-    if (!mounted) return;
-    final t = AppLocalizations.of(context)!;
-    if (ok) {
-      ToastService.showSuccess(t.merchantProfileLogoSuccess);
-    } else {
-      ToastService.showError(t.merchantProfileLogoError);
-    }
-    setState(() => _uploadingLogo = false);
   }
 
   Future<void> _removeLogo() async {
@@ -127,9 +126,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ok = await ref.read(merchantAuthProvider.notifier).deleteLogo();
     if (!mounted) return;
     if (ok) {
-      ToastService.showSuccess('Logo supprimé');
+      AppNotificationService.showSuccess('Logo supprimé');
     } else {
-      ToastService.showError('Impossible de supprimer le logo.');
+      AppNotificationService.showError('Impossible de supprimer le logo.');
     }
     setState(() => _uploadingLogo = false);
   }
@@ -149,13 +148,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         'address': _addressController.text.trim(),
       });
       if (mounted) {
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
             AppLocalizations.of(context)!.merchantProfileSaveSuccess);
       }
     } catch (e) {
       debugPrint('[profile_screen] Erreur enregistrement profil: $e');
       if (mounted) {
-        ToastService.showError(
+        AppNotificationService.showError(
             AppLocalizations.of(context)!.errProfileSaveFailed);
       }
     } finally {
@@ -228,13 +227,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       } on ValidationException catch (e) {
                         setDialogState(() => submitting = false);
                         if (ctx.mounted) {
-                          ToastService.showError(e.message);
+                          AppNotificationService.showError(e.message);
                         }
                       } catch (e) {
                         debugPrint('[profile_screen] Erreur changement email: $e');
                         setDialogState(() => submitting = false);
                         if (ctx.mounted) {
-                          ToastService.showError(
+                          AppNotificationService.showError(
                               "Impossible de changer l'adresse e-mail.");
                         }
                       }
@@ -253,7 +252,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     if (result?['ok'] == true && mounted) {
-      ToastService.showSuccess('Adresse e-mail mise à jour.');
+      AppNotificationService.showSuccess('Adresse e-mail mise à jour.');
     }
   }
 
@@ -308,7 +307,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           IconButton(
             icon: Icon(LucideIcons.bell,
                 size: 20, color: AppColors.textPrimary),
-            onPressed: () => context.push('/merchant/more/notifications'),
+            onPressed: () => context.go('/merchant/more/notifications'),
           ),
           const SizedBox(width: 8),
         ],
@@ -352,18 +351,52 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                             .withValues(alpha: 0.25),
                                         width: 2,
                                       ),
-                                      image: (logoUrl != null &&
-                                              logoUrl.isNotEmpty)
-                                          ? DecorationImage(
-                                              image: CachedNetworkImageProvider(
-                                                  logoUrl),
-                                              fit: BoxFit.cover,
-                                            )
-                                          : null,
                                     ),
-                                    child: (logoUrl == null ||
-                                            logoUrl.isEmpty)
-                                        ? Center(
+                                    child: (logoUrl != null &&
+                                            logoUrl.isNotEmpty)
+                                        ? ClipOval(
+                                            child: CachedNetworkImage(
+                                              imageUrl:
+                                                  ApiConstants.resolveMediaUrl(
+                                                      logoUrl),
+                                              httpHeaders:
+                                                  ApiConstants.mediaHeaders(
+                                                      ApiConstants
+                                                          .resolveMediaUrl(
+                                                              logoUrl)),
+                                              imageRenderMethodForWeb:
+                                                  ApiConstants
+                                                      .webRenderMethodFor(
+                                                          ApiConstants
+                                                              .resolveMediaUrl(
+                                                                  logoUrl)),
+                                              width: 80,
+                                              height: 80,
+                                              fit: BoxFit.cover,
+                                              placeholder: (_, __) => Center(
+                                                child: Text(
+                                                  initials,
+                                                  style: const TextStyle(
+                                                    fontSize: 28,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF5B50EC),
+                                                  ),
+                                                ),
+                                              ),
+                                              errorWidget: (_, __, ___) =>
+                                                  Center(
+                                                child: Text(
+                                                  initials,
+                                                  style: const TextStyle(
+                                                    fontSize: 28,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF5B50EC),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                        : Center(
                                             child: Text(
                                               initials,
                                               style: const TextStyle(
@@ -372,8 +405,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                                 color: Color(0xFF5B50EC),
                                               ),
                                             ),
-                                          )
-                                        : null,
+                                          ),
                                   ),
                                   Positioned(
                                     bottom: 0,
@@ -510,10 +542,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   : null,
                             ),
                             const SizedBox(height: 14),
-                            _buildModernField(
-                              label: t.merchantProfileCategoryLabel,
-                              controller: _categoryController,
-                              icon: LucideIcons.tag,
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                t.merchantProfileCategoryLabel,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            BusinessSectorPickerField(
+                              value: _categoryController.text,
+                              fillColor: AppColors.background,
+                              onChanged: (v) {
+                                setState(() {
+                                  _categoryController.text = v;
+                                });
+                              },
                               validator: (v) => (v == null || v.trim().isEmpty)
                                   ? 'La catégorie est obligatoire.'
                                   : null,

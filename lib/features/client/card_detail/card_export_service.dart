@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:miva_fid/l10n/gen/app_localizations.dart';
 import 'package:miva_fid/features/client/models/loyalty_card.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 
 class CardExportService {
   /// Capture le visuel de la carte (via [boundaryKey], qui doit pointer vers
@@ -89,13 +90,10 @@ class CardExportService {
 
   static void _showSnack(BuildContext context, String message,
       {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: isError ? AppColors.error : AppColors.inkSolid,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+    if (isError) {
+      AppNotificationService.showError(message, context: context);
+    } else {
+      AppNotificationService.showSuccess(message, context: context);
+    }
   }
 }

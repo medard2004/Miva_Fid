@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_input.dart';
@@ -56,22 +57,18 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     if (!mounted) return;
 
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.errPasswordChangeSuccess),
-          backgroundColor: AppColors.success,
-        ),
+      AppNotificationService.showSuccess(
+        t.errPasswordChangeSuccess,
+        context: context,
       );
       context.pop();
       return;
     }
 
     final error = ref.read(merchantAuthProvider).lastError;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(error?.toString() ?? t.errPasswordCurrentIncorrect),
-        backgroundColor: AppColors.danger,
-      ),
+    AppNotificationService.showError(
+      error?.toString() ?? t.errPasswordCurrentIncorrect,
+      context: context,
     );
     setState(() => _saving = false);
   }

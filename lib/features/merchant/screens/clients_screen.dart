@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/domain/loyalty_level.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
 import '../../../core/widgets/merchant_offline_error_widget.dart';
 import '../../../core/widgets/tier_level_icon.dart';
 import '../../../l10n/gen/app_localizations.dart';
@@ -17,6 +16,7 @@ import '../models/restaurant_account.dart';
 import '../providers/clients_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
+import '../widgets/merchant_notification_bell_button.dart';
 
 class _DisplayTier {
   final int position;
@@ -122,183 +122,15 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     ref.read(clientsNotifierProvider.notifier).applyFilter(applied);
   }
 
-  void _showAddClientModal(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController(text: '+228 ');
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return Container(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 16,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.border,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryTint,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          LucideIcons.userPlus,
-                          color: Color(0xFF5B50EC),
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Ajouter un client',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(LucideIcons.x,
-                            size: 20, color: AppColors.textSecondary),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  Text(
-                    'Nom complet',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: nameCtrl,
-                    style: TextStyle(fontSize: 14, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'Ex: Koffi Mensah',
-                      hintStyle: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
-                      prefixIcon: Icon(LucideIcons.user,
-                          size: 17, color: AppColors.textSecondary),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    'Numéro de téléphone',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    style: TextStyle(fontSize: 14, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: '+228 90 00 00 00',
-                      hintStyle: TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13),
-                      prefixIcon: Icon(LucideIcons.phone,
-                          size: 17, color: AppColors.textSecondary),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final name = nameCtrl.text.trim();
-                        final phone = phoneCtrl.text.trim();
-                        final digitsOnly = phone.replaceAll(RegExp(r'[^\d]'), '');
-
-                        if (name.isEmpty || name.length < 2) {
-                          ToastService.showError('Le nom doit comporter au moins 2 caractères');
-                          return;
-                        }
-                        if (digitsOnly.length < 8) {
-                          ToastService.showError('Veuillez saisir un numéro de téléphone valide (au moins 8 chiffres)');
-                          return;
-                        }
-                        Navigator.pop(ctx);
-                        ToastService.showSuccess(
-                            'Client $name ajouté avec succès');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF5B50EC),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Enregistrer le client',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(appBrightnessProvider);
     final clientsAsync = ref.watch(clientsNotifierProvider);
     final notifier = ref.read(clientsNotifierProvider.notifier);
     final currentFilter = notifier.currentFilter;
-    final merchantAsync = ref.watch(merchantNotifierProvider);
-    final stampsRequired = merchantAsync.value?.stampsRequired ?? 10;
+    final stampsRequired = ref.watch(
+      merchantNotifierProvider.select((s) => s.valueOrNull?.stampsRequired ?? 10),
+    );
     final t = AppLocalizations.of(context)!;
     final restaurant = ref.watch(merchantAuthProvider.select((s) => s.restaurant));
     final displayTiers = _getDisplayTiers(restaurant);
@@ -489,42 +321,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                         ),
                         const SizedBox(width: 8),
                         // Notifications Button in TopBar
-                        InkWell(
-                          onTap: () =>
-                              context.push('/merchant/more/notifications'),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: AppColors.surface,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: Icon(
-                                  LucideIcons.bell,
-                                  size: 18,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF59E0B),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        const MerchantNotificationBellButton(size: 36),
                       ],
                     ),
             ),
@@ -1179,9 +976,9 @@ class _ClientListItem extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Icon(
-              LucideIcons.chevronRight,
-              size: 18,
-              color: AppColors.textSecondary.withValues(alpha: 0.5),
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.textSecondary.withValues(alpha: 0.4),
             ),
           ],
         ),

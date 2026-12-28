@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'package:miva_fid/l10n/gen/app_localizations.dart';
+import '../../../core/utils/qr_link_helper.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 
 /// Fond du chrome caméra — volontairement fixe et neutre, comme n'importe
@@ -26,9 +27,11 @@ class QrScanScreen extends ConsumerStatefulWidget {
 class _QrScanScreenState extends ConsumerState<QrScanScreen>
     with TickerProviderStateMixin {
   late final AnimationController _scanController;
-  late final AnimationController _pulseController;
   late final Animation<double> _scanAnim;
+
+  late final AnimationController _pulseController;
   late final Animation<double> _pulseAnim;
+
   late final MobileScannerController _cameraController;
 
   bool _handled = false;
@@ -38,7 +41,6 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
   void initState() {
     super.initState();
 
-    // Ligne de scan : monte et descend doucement en boucle.
     _scanController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
@@ -49,18 +51,19 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
       curve: Curves.easeInOut,
     );
 
-    // Pulsation subtile du cadre : scale 1.0 → 1.015 en boucle.
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
 
-    _pulseAnim = Tween<double>(begin: 1.0, end: 1.015).animate(
+    _pulseAnim = Tween<double>(begin: 1.0, end: 1.025).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
     _cameraController = MobileScannerController(
       detectionSpeed: DetectionSpeed.noDuplicates,
+      facing: CameraFacing.back,
+      torchEnabled: false,
     );
   }
 
@@ -86,7 +89,36 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
     _handled = true;
     HapticFeedback.mediumImpact();
     _cameraController.stop();
-    context.pushReplacement('/client/onboarding/join', extra: {'code': value});
+    _navigateWithScannedValue(value);
+  }
+
+  void _navigateWithScannedValue(String rawValue) {
+    final trimmed = rawValue.trim();
+    final upper = trimmed.toUpperCase();
+    if (upper.contains('/Q/') || upper.startsWith('MVF-')) {
+      var shortCode = upper;
+      if (shortCode.contains('/Q/')) {
+        shortCode = shortCode
+            .split('/Q/')
+            .last
+            .split('?')
+            .first
+            .split('#')
+            .first
+            .replaceAll('/', '')
+            .trim();
+      }
+      if (shortCode.isNotEmpty) {
+        context.pushReplacement('/q/${Uri.encodeComponent(shortCode)}');
+        return;
+      }
+    }
+
+    final token = QrLinkHelper.extractQrToken(trimmed);
+    context.pushReplacement(
+      '/client/onboarding/join?code=${Uri.encodeComponent(token)}',
+      extra: {'code': token},
+    );
   }
 
   Future<void> _openManualEntry() async {
@@ -239,7 +271,7 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen>
         return;
       }
       _handled = true;
-      context.pushReplacement('/client/onboarding/join', extra: {'code': code});
+      _navigateWithScannedValue(code);
     }
   }
 

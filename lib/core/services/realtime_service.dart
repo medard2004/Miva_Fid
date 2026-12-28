@@ -25,6 +25,7 @@ import '../api/core/api_client.dart';
 class ReverbConfig {
   ReverbConfig._();
 
+  static const String _hostOverride = String.fromEnvironment('REVERB_HOST');
   static const int _portOverride = int.fromEnvironment('REVERB_PORT', defaultValue: -1);
   static const String appKey = String.fromEnvironment(
     'REVERB_APP_KEY',
@@ -32,6 +33,9 @@ class ReverbConfig {
   );
   static const bool _hasTlsOverride = bool.hasEnvironment('REVERB_TLS');
   static const bool _tlsOverride = bool.fromEnvironment('REVERB_TLS');
+
+  static String hostFor(Uri apiUri) =>
+      _hostOverride.isNotEmpty ? _hostOverride : apiUri.host;
 
   static int portFor(Uri apiUri) => _portOverride != -1 ? _portOverride : apiUri.port;
 
@@ -67,6 +71,15 @@ class RealtimeService {
   String? _channelName;
   ApiClient? _apiClient;
   bool _disposed = true;
+  bool _hasConnectedOnce = false;
+  int _reconnectAttempts = 0;
+
+  static const _reconnectDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+  ];
 
   final _cardUpdatedController = StreamController<Map<String, dynamic>>.broadcast();
   final _rewardUpdatedController = StreamController<Map<String, dynamic>>.broadcast();
@@ -105,6 +118,7 @@ class RealtimeService {
   void connect({required String channelName, required ApiClient apiClient}) {
     disconnect();
     _disposed = false;
+    _hasConnectedOnce = false;
     _channelName = channelName;
     _apiClient = apiClient;
     _open();
@@ -112,12 +126,22 @@ class RealtimeService {
 
   void disconnect() {
     _disposed = true;
+    _reconnectAttempts = 0;
     _pingTimer?.cancel();
     _reconnectTimer?.cancel();
     _subscription?.cancel();
     _channel?.sink.close();
     _channel = null;
     _socketId = null;
+  }
+
+  /// Force une reconnexion immédiate si le socket est tombé (ex. retour réseau).
+  void reconnectIfNeeded() {
+    if (_disposed || _channelName == null || _apiClient == null) return;
+    if (_socketId != null && _channel != null) return;
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    _open();
   }
 
   void dispose() {
@@ -134,7 +158,7 @@ class RealtimeService {
     final scheme = ReverbConfig.useTlsFor(apiUri) ? 'wss' : 'ws';
     final uri = Uri(
       scheme: scheme,
-      host: apiUri.host,
+      host: ReverbConfig.hostFor(apiUri),
       port: ReverbConfig.portFor(apiUri),
       path: '/app/${ReverbConfig.appKey}',
       queryParameters: {'protocol': '7', 'client': 'flutter', 'version': '1.0'},
@@ -157,9 +181,13 @@ class RealtimeService {
 
   void _scheduleReconnect() {
     if (_disposed) return;
+    _socketId = null;
     _pingTimer?.cancel();
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 10), _open);
+    final idx = _reconnectAttempts.clamp(0, _reconnectDelays.length - 1);
+    final delay = _reconnectDelays[idx];
+    _reconnectAttempts++;
+    _reconnectTimer = Timer(delay, _open);
   }
 
   void _send(Map<String, dynamic> payload) {
@@ -180,6 +208,7 @@ class RealtimeService {
       case 'pusher:connection_established':
         final data = _decodeData(message['data']);
         _socketId = data?['socket_id'] as String?;
+        _reconnectAttempts = 0;
         _pingTimer?.cancel();
         _pingTimer = Timer.periodic(
           const Duration(seconds: 30),
@@ -244,7 +273,11 @@ class RealtimeService {
         'event': 'pusher:subscribe',
         'data': {'channel': channelName, 'auth': auth},
       });
-      _reconnectedController.add(null);
+      if (_hasConnectedOnce) {
+        _reconnectedController.add(null);
+      } else {
+        _hasConnectedOnce = true;
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('RealtimeService: auth du canal échouée ($e)');
     }

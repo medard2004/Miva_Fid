@@ -7,7 +7,7 @@ import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 import '../../../l10n/gen/app_localizations.dart';
@@ -89,12 +89,12 @@ class _ProgrammeTiersScreenState extends ConsumerState<ProgrammeTiersScreen> {
         'tiers': tiers.map((t) => t.toJson()).toList(),
       });
       if (mounted) {
-        ToastService.showSuccess(t.merchantProgrammeTiersSaveSuccess);
+        AppNotificationService.showSuccess(t.merchantProgrammeTiersSaveSuccess);
       }
     } catch (e) {
       if (mounted) {
         final appError = ErrorTranslator.translate(e, context: ErrorContext.merchantSettings);
-        ToastService.showError(appError.displayMessage ?? t.merchantProgrammeTiersSaveError(''));
+        AppNotificationService.showError(appError.displayMessage ?? t.merchantProgrammeTiersSaveError(''));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

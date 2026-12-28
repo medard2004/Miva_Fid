@@ -32,9 +32,9 @@
   "contactWhatsApp": "Support WhatsApp",
   "contactWhatsAppSubtitle": "Discutez avec nous en direct",
   "contactEmail": "Support par Email",
-  "contactEmailSubtitle": "support@miva-fid.com",
+  "contactEmailSubtitle": "digitalvisiontg@gmail.com",
   "contactPhone": "Appel téléphonique",
-  "contactPhoneSubtitle": "+228 90 12 34 56",
+  "contactPhoneSubtitle": "+228 72 95 75 62",
   "contactHours": "Horaires d'ouverture",
   "contactHoursSubtitle": "Du lundi au samedi, de 8h00 à 20h00",
   "reportBugTitle": "Signaler un bug",
@@ -442,7 +442,7 @@
   "merchantNavClients": "Clients",
   "merchantNavStats": "Stats",
   "merchantNavValidate": "Valider",
-  "merchantNavSms": "SMS",
+  "merchantNavSms": "Notif",
   "merchantNavSettings": "Réglages",
 
   "merchantMoreBusinessProfile": "Profil du commerce",
@@ -683,9 +683,12 @@
   "merchantQrCodeTipMessage": "Placez le QR à la caisse ou sur les tables pour maximiser les scans.",
   "merchantQrCodePdfScanMessage": "Scannez pour cumuler vos points !",
   "merchantQrCodePdfPoweredBy": "Powered by Miva-Fid",
-  "merchantQrCodeWhatsappShareMessage": "Rejoignez mon programme de fidélité Miva-Fid chez {name} !",
+  "merchantQrCodeWhatsappShareMessage": "Rejoignez le programme de fidélité de {name} sur Miva-Fid : {link}",
   "@merchantQrCodeWhatsappShareMessage": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": { "type": "String" },
+      "link": { "type": "String" }
+    }
   },
 
   "merchantProgrammeTitle": "Fidélisation",

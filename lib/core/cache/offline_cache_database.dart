@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../storage/web_local_storage.dart';
+
 class OfflineCacheDatabase {
   static final OfflineCacheDatabase instance = OfflineCacheDatabase._();
   OfflineCacheDatabase._();
@@ -28,6 +30,7 @@ class OfflineCacheDatabase {
   static const String keyMerchantNotifications = 'merchant_notifications';
   static const String keyMerchantProgramme = 'merchant_programme';
   static const String keyMerchantCampaigns = 'merchant_campaigns';
+  static const String keyMerchantArchivedCampaigns = 'merchant_archived_campaigns';
   static const String keyMerchantReviews = 'merchant_reviews';
 
   static String keyMerchantClientDetail(String cardId) =>
@@ -86,12 +89,30 @@ class OfflineCacheDatabase {
     );
   }
 
+  static const String _webPrefix = 'miva_cache_';
+  static const String _webTsPrefix = 'miva_cache_ts_';
+
   /// Sauvegarde une entrée JSON brute associée à une clé
   Future<void> put(String key, dynamic value) async {
     if (kIsWeb) {
       final jsonString = jsonEncode(value);
+      final now = DateTime.now().millisecondsSinceEpoch;
       _webCache[key] = jsonString;
-      _webTimestamps[key] = DateTime.now().millisecondsSinceEpoch;
+      _webTimestamps[key] = now;
+      final ok = webStorageSet('$_webPrefix$key', jsonString);
+      if (!ok) {
+        // Quota localStorage atteint : libérer les caches secondaires en
+        // préservant les profils de session (`client_user` / `merchant_account`).
+        const protected = {
+          '$_webPrefix$keyClientUser',
+          '$_webPrefix$keyMerchantAccount',
+          '$_webTsPrefix$keyClientUser',
+          '$_webTsPrefix$keyMerchantAccount',
+        };
+        webStorageRemoveByPrefix(_webPrefix, excludeKeys: protected);
+        webStorageSet('$_webPrefix$key', jsonString);
+      }
+      webStorageSet('$_webTsPrefix$key', now.toString());
       return;
     }
 
@@ -113,8 +134,9 @@ class OfflineCacheDatabase {
   /// Récupère et décode une entrée JSON brute
   Future<dynamic> get(String key) async {
     if (kIsWeb) {
-      final raw = _webCache[key];
+      final raw = _webCache[key] ?? webStorageGet('$_webPrefix$key');
       if (raw == null || raw.isEmpty) return null;
+      _webCache[key] = raw;
       try {
         return jsonDecode(raw);
       } catch (e) {
@@ -147,8 +169,13 @@ class OfflineCacheDatabase {
   /// Récupère la date de dernière mise à jour d'une clé
   Future<DateTime?> getLastUpdated(String key) async {
     if (kIsWeb) {
-      final timestamp = _webTimestamps[key];
+      var timestamp = _webTimestamps[key];
+      if (timestamp == null) {
+        final rawTs = webStorageGet('$_webTsPrefix$key');
+        if (rawTs != null) timestamp = int.tryParse(rawTs);
+      }
       if (timestamp == null) return null;
+      _webTimestamps[key] = timestamp;
       return DateTime.fromMillisecondsSinceEpoch(timestamp);
     }
 
@@ -172,6 +199,8 @@ class OfflineCacheDatabase {
     if (kIsWeb) {
       _webCache.remove(key);
       _webTimestamps.remove(key);
+      webStorageRemove('$_webPrefix$key');
+      webStorageRemove('$_webTsPrefix$key');
       return;
     }
 
@@ -189,6 +218,8 @@ class OfflineCacheDatabase {
       _webCache.clear();
       _webTimestamps.clear();
       _webMutations.clear();
+      webStorageRemoveByPrefix(_webPrefix);
+      webStorageRemoveByPrefix(_webTsPrefix);
       return;
     }
 
@@ -199,12 +230,12 @@ class OfflineCacheDatabase {
   /// Purge les données du client (profil, cartes, récompenses)
   Future<void> clearClientData() async {
     if (kIsWeb) {
-      _webCache.remove(keyClientUser);
-      _webCache.remove(keyClientWallet);
-      _webCache.remove(keyClientRewards);
-      _webTimestamps.remove(keyClientUser);
-      _webTimestamps.remove(keyClientWallet);
-      _webTimestamps.remove(keyClientRewards);
+      for (final k in [keyClientUser, keyClientWallet, keyClientRewards]) {
+        _webCache.remove(k);
+        _webTimestamps.remove(k);
+        webStorageRemove('$_webPrefix$k');
+        webStorageRemove('$_webTsPrefix$k');
+      }
       return;
     }
 
@@ -221,6 +252,8 @@ class OfflineCacheDatabase {
     if (kIsWeb) {
       _webCache.removeWhere((k, _) => k.startsWith('merchant_'));
       _webTimestamps.removeWhere((k, _) => k.startsWith('merchant_'));
+      webStorageRemoveByPrefix('${_webPrefix}merchant_');
+      webStorageRemoveByPrefix('${_webTsPrefix}merchant_');
       return;
     }
 
@@ -364,6 +397,21 @@ class OfflineCacheDatabase {
 
   Future<List<Map<String, dynamic>>?> getMerchantCampaigns() async {
     final res = await get(keyMerchantCampaigns);
+    if (res is List) {
+      return res
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    }
+    return null;
+  }
+
+  Future<void> saveMerchantArchivedCampaigns(List<dynamic> list) async {
+    await put(keyMerchantArchivedCampaigns, list);
+  }
+
+  Future<List<Map<String, dynamic>>?> getMerchantArchivedCampaigns() async {
+    final res = await get(keyMerchantArchivedCampaigns);
     if (res is List) {
       return res
           .whereType<Map>()

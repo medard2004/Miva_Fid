@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,8 +9,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/api/config/api_constants.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../models/campaign_model.dart';
 import '../providers/merchant_auth_provider.dart';
@@ -86,7 +90,7 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
         notifier.setImageUrl(null);
       }
     } catch (e) {
-      ToastService.showError('Impossible de charger l\'image: $e');
+      AppNotificationService.showError('Impossible de charger l\'image: $e');
     }
   }
 
@@ -449,7 +453,7 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
   Future<void> _submit() async {
     final restaurant = ref.read(merchantAuthProvider).restaurant;
     if (restaurant?.isFcmSuspended == true) {
-      ToastService.showError(
+      AppNotificationService.showError(
         restaurant?.fcmSuspensionReason != null && restaurant!.fcmSuspensionReason!.isNotEmpty
             ? 'Service suspendu : ${restaurant.fcmSuspensionReason}'
             : 'Le service de notifications FCM est temporairement suspendu par l\'administrateur.',
@@ -462,14 +466,14 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
     final draft = ref.read(campaignDraftProvider(widget.editingCampaign));
 
     if (draft.message.trim().isEmpty) {
-      ToastService.showError('Veuillez saisir un message pour la campagne');
+      AppNotificationService.showError('Veuillez saisir un message pour la campagne');
       return;
     }
 
     final isScheduled = draft.scheduledAt != null;
     if (isScheduled &&
         draft.scheduledAt!.isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation est déjà passée. Veuillez choisir une date future.',
       );
       return;
@@ -512,7 +516,7 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
     try {
       await notifier.submit();
       if (mounted) {
-        ToastService.showSuccess(isEditingExistingScheduled
+        AppNotificationService.showSuccess(isEditingExistingScheduled
             ? 'Campagne modifiée avec succès'
             : (isScheduled
                 ? 'Campagne programmée avec succès'
@@ -520,7 +524,10 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
         context.go('/merchant/sms');
       }
     } catch (e) {
-      if (mounted) ToastService.showError('Erreur: $e');
+      if (mounted) {
+        final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+        AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'envoyer la campagne.');
+      }
     }
   }
 
@@ -571,11 +578,14 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
               try {
                 await notifier.saveAsDraft(1);
                 if (context.mounted) {
-                  ToastService.showSuccess('Brouillon sauvegardé');
+                  AppNotificationService.showSuccess('Brouillon sauvegardé');
                   context.go('/merchant/sms');
                 }
               } catch (e) {
-                if (context.mounted) ToastService.showError('$e');
+                if (context.mounted) {
+                  final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+                  AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
+                }
               }
             },
           ),
@@ -724,12 +734,21 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
                                 child: draft.localImagePath != null
-                                    ? Image.file(
-                                        File(draft.localImagePath!),
-                                        fit: BoxFit.cover,
-                                      )
+                                    ? (kIsWeb
+                                        ? Image.network(
+                                            draft.localImagePath!,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Image.file(
+                                            File(draft.localImagePath!),
+                                            fit: BoxFit.cover,
+                                          ))
                                     : Image.network(
-                                        draft.imageUrl!,
+                                        ApiConstants.resolveMediaUrl(
+                                            draft.imageUrl),
+                                        headers: ApiConstants.mediaHeaders(
+                                            ApiConstants.resolveMediaUrl(
+                                                draft.imageUrl)),
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, __, ___) =>
                                             const Center(
@@ -1070,7 +1089,7 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
                                 activeTrackColor: const Color(0xFF5B50EC),
                                 onChanged: isFcmSuspended
                                     ? (val) {
-                                        ToastService.showError(
+                                        AppNotificationService.showError(
                                           fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                                               ? 'Service suspendu : $fcmSuspensionReason'
                                               : 'La programmation est désactivée car le service FCM est temporairement suspendu.',
@@ -1097,7 +1116,7 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
                             InkWell(
                               onTap: isFcmSuspended
                                   ? () {
-                                      ToastService.showError(
+                                      AppNotificationService.showError(
                                         'La programmation est désactivée car le service FCM est temporairement suspendu.',
                                       );
                                     }
@@ -1154,7 +1173,7 @@ class _CampaignTypeScreenState extends ConsumerState<CampaignTypeScreen> {
                 child: ElevatedButton(
                   onPressed: isFcmSuspended
                       ? () {
-                          ToastService.showError(
+                          AppNotificationService.showError(
                             fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                                 ? 'Service suspendu : $fcmSuspensionReason'
                                 : 'Le service de notifications FCM est temporairement indisponible.',
@@ -1438,7 +1457,7 @@ class _ModernDateTimePickerSheetState
               child: ElevatedButton(
                 onPressed: () {
                   if (_selectedDateTime.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
-                    ToastService.showError(
+                    AppNotificationService.showError(
                       'La date de programmation doit être au moins 5 minutes dans le futur.',
                     );
                     return;

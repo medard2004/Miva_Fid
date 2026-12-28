@@ -1,29 +1,42 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-
+import '../../../core/services/app_notification_service.dart';
+import '../../../core/widgets/miva_qr_code.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/qr_link_helper.dart';
 import '../../../l10n/gen/app_localizations.dart';
 
 import '../providers/merchant_provider.dart';
 import '../providers/merchant_auth_provider.dart';
+import '../providers/dashboard_stats_provider.dart';
 import '../../client/providers/settings_provider.dart';
 
-class QrCodeScreen extends ConsumerWidget {
+class QrCodeScreen extends ConsumerStatefulWidget {
   const QrCodeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QrCodeScreen> createState() => _QrCodeScreenState();
+}
+
+class _QrCodeScreenState extends ConsumerState<QrCodeScreen> {
+  final GlobalKey _qrBoundaryKey = GlobalKey();
+  bool _isProcessing = false;
+
+  @override
+  Widget build(BuildContext context) {
     // Ces ecrans peignent via les tokens statiques d'AppColors,
     // invisibles pour le systeme de dependances de Flutter : observer
     // la luminosite effective est leur seul declencheur de rebuild sur
@@ -60,11 +73,13 @@ class QrCodeScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => Center(child: Text(t.merchantQrCodeLoadError)),
         data: (merchant) {
-          // Le QR encode le `qr_token` Laravel réel (celui que
-          // `joinByQrToken` vérifie côté client) — jamais un identifiant
-          // Supabase, obsolète depuis la migration de l'auth marchand.
+          // Le QR encode l'URL web intelligente contenant le `qr_token` Laravel
+          // (`https://<domaine>/#/client/onboarding/join?code=<qr_token>`), afin
+          // qu'un scan depuis l'appareil photo ouvre le web client tout en
+          // restant compatible avec le scanner intégré.
           final restaurant = ref.watch(merchantAuthProvider).restaurant;
-          final qrData = restaurant?.qrToken ?? '';
+          final qrToken = restaurant?.qrToken ?? '';
+          final qrData = QrLinkHelper.buildJoinUrl(qrToken);
           final shortCode = restaurant?.shortCode ?? '';
           final merchantName = merchant?.name ?? 'Votre Commerce';
           final merchantAddress = merchant?.address ?? '';
@@ -101,48 +116,14 @@ class QrCodeScreen extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: AppColors.merchant, width: 3),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: qrData.isEmpty
-                                ? const SizedBox(
-                                    width: 200,
-                                    height: 200,
-                                    child: Center(child: CircularProgressIndicator()),
-                                  )
-                                : QrImageView(
-                                    data: qrData,
-                                    size: 200,
-                                    eyeStyle: QrEyeStyle(
-                                      eyeShape: QrEyeShape.square,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    dataModuleStyle: QrDataModuleStyle(
-                                      dataModuleShape: QrDataModuleShape.square,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                          ),
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.merchant,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              LucideIcons.scanLine,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ],
+                      RepaintBoundary(
+                        key: _qrBoundaryKey,
+                        child: MivaQrCode(
+                          data: qrData,
+                          size: 210,
+                          type: MivaQrType.merchant,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
                       ),
                       const SizedBox(height: Sp.md),
                       Text(
@@ -172,21 +153,27 @@ class QrCodeScreen extends ConsumerWidget {
                     _buildActionButton(
                       icon: LucideIcons.fileDown,
                       label: 'PNG',
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(t.merchantQrCodePngSavedToast)),
-                        );
-                      },
+                      isLoading: _isProcessing,
+                      onTap: () => _downloadPng(t, merchantName),
                     ),
                     _buildActionButton(
                       icon: LucideIcons.printer,
                       label: 'A4',
-                      onTap: () => _generatePdf(t, merchantName, merchantAddress, merchantPhone, qrData),
+                      isLoading: _isProcessing,
+                      onTap: () => _generatePdf(
+                        t,
+                        merchantName,
+                        merchantAddress,
+                        merchantPhone,
+                        qrData,
+                        shortCode,
+                      ),
                     ),
                     _buildActionButton(
                       icon: LucideIcons.share,
                       label: t.merchantQrCodeShareButton,
-                      onTap: () => _shareWhatsApp(t, merchantName),
+                      isLoading: _isProcessing,
+                      onTap: () => _shareQrWithImage(t, merchantName, qrData),
                     ),
                   ],
                 ),
@@ -221,8 +208,9 @@ class QrCodeScreen extends ConsumerWidget {
                               ? null
                               : () {
                                   Clipboard.setData(ClipboardData(text: shortCode));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(t.merchantQrCodeCodeCopiedToast)),
+                                  AppNotificationService.showSuccess(
+                                    t.merchantQrCodeCodeCopiedToast,
+                                    context: context,
                                   );
                                 },
                           constraints: const BoxConstraints(),
@@ -237,15 +225,44 @@ class QrCodeScreen extends ConsumerWidget {
                 // Statistiques Section Card
                 _buildSectionContainer(
                   title: t.merchantDashboardTitle,
-                  child: Row(
-                    children: [
-                      _buildStatBox(value: '43', label: t.merchantQrCodeThisWeekLabel),
-                      const SizedBox(width: Sp.xs),
-                      _buildStatBox(value: '183', label: t.merchantQrCodeThisMonthLabel),
-                      const SizedBox(width: Sp.xs),
-                      _buildStatBox(value: '12', label: t.merchantQrCodeNewLabel),
-                    ],
-                  ),
+                  child: ref.watch(dashboardStatsProvider).when(
+                        loading: () => Row(
+                          children: [
+                            _buildStatBox(value: '—', label: t.merchantQrCodeThisWeekLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '—', label: t.merchantQrCodeThisMonthLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '—', label: t.merchantQrCodeNewLabel),
+                          ],
+                        ),
+                        error: (_, __) => Row(
+                          children: [
+                            _buildStatBox(value: '0', label: t.merchantQrCodeThisWeekLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '0', label: t.merchantQrCodeThisMonthLabel),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(value: '0', label: t.merchantQrCodeNewLabel),
+                          ],
+                        ),
+                        data: (stats) => Row(
+                          children: [
+                            _buildStatBox(
+                              value: stats.qrWeekCount.toString(),
+                              label: t.merchantQrCodeThisWeekLabel,
+                            ),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(
+                              value: stats.qrMonthCount.toString(),
+                              label: t.merchantQrCodeThisMonthLabel,
+                            ),
+                            const SizedBox(width: Sp.xs),
+                            _buildStatBox(
+                              value: stats.qrNewClientsCount.toString(),
+                              label: t.merchantQrCodeNewLabel,
+                            ),
+                          ],
+                        ),
+                      ),
                 ),
                 const SizedBox(height: Sp.md),
 
@@ -310,6 +327,7 @@ class QrCodeScreen extends ConsumerWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    bool isLoading = false,
   }) {
     return Expanded(
       child: Container(
@@ -326,19 +344,23 @@ class QrCodeScreen extends ConsumerWidget {
           ],
         ),
         child: InkWell(
-          onTap: onTap,
+          onTap: isLoading ? null : onTap,
           borderRadius: Rd.card,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: AppColors.merchant, size: 24),
+                Icon(
+                  icon,
+                  color: isLoading ? AppColors.textSecondary : AppColors.merchant,
+                  size: 24,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   label,
                   style: AppTextStyles.labelBold().copyWith(
-                    color: AppColors.textPrimary,
+                    color: isLoading ? AppColors.textSecondary : AppColors.textPrimary,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -423,32 +445,260 @@ class QrCodeScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _generatePdf(AppLocalizations t, String name, String address, String phone, String qrData) async {
-    final doc = pw.Document();
-    doc.addPage(pw.Page(
-      pageFormat: PdfPageFormat.a5,
-      build: (ctx) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          pw.Text(name, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 20),
-          pw.Text(t.merchantQrCodePdfScanMessage, style: const pw.TextStyle(fontSize: 18)),
-          pw.SizedBox(height: 20),
-          pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: qrData, width: 200, height: 200),
-          pw.SizedBox(height: 20),
-          if (address.isNotEmpty) pw.Text(address, style: const pw.TextStyle(fontSize: 12)),
-          if (phone.isNotEmpty) pw.Text(phone, style: const pw.TextStyle(fontSize: 12)),
-          pw.SizedBox(height: 12),
-          pw.Text(t.merchantQrCodePdfPoweredBy, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey)),
-        ],
-      ),
-    ));
-    await Printing.sharePdf(bytes: await doc.save(), filename: 'mivafid-comptoir.pdf');
+  /// Capture optique ultra-nette du QR code affiché à l'écran en haute résolution (PNG).
+  Future<Uint8List?> _captureQrImage() async {
+    try {
+      final boundary = _qrBoundaryKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return null;
+      // pixelRatio 4.0 pour une netteté d'impression haute définition
+      final image = await boundary.toImage(pixelRatio: 4.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      return byteData?.buffer.asUint8List();
+    } catch (e) {
+      debugPrint('[QrCodeScreen] Erreur capture image QR: $e');
+      return null;
+    }
   }
 
-  Future<void> _shareWhatsApp(AppLocalizations t, String name) async {
-    final msg = Uri.encodeComponent(t.merchantQrCodeWhatsappShareMessage(name));
-    final url = Uri.parse('https://wa.me/?text=$msg');
-    if (await canLaunchUrl(url)) await launchUrl(url);
+  /// Téléchargement / sauvegarde du QR code stylisé en fichier PNG haute résolution.
+  Future<void> _downloadPng(AppLocalizations t, String merchantName) async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final bytes = await _captureQrImage();
+      if (bytes == null) {
+        if (mounted) {
+          AppNotificationService.showError(
+            t.exportFailedGeneric,
+            context: context,
+          );
+        }
+        return;
+      }
+
+      final safeName = merchantName.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+      final fileName = 'mivafid_qrcode_$safeName.png';
+
+      final xFile = XFile.fromData(
+        bytes,
+        mimeType: 'image/png',
+        name: fileName,
+      );
+
+      final result = await Share.shareXFiles(
+        [xFile],
+        subject: 'QR Code $merchantName',
+      );
+
+      if (!mounted) return;
+      if (result.status == ShareResultStatus.success ||
+          result.status == ShareResultStatus.dismissed) {
+        AppNotificationService.showSuccess(
+          t.merchantQrCodePngSavedToast,
+          context: context,
+        );
+      }
+    } catch (e) {
+      debugPrint('[QrCodeScreen] Erreur export PNG: $e');
+      if (mounted) {
+        AppNotificationService.showError(
+          t.exportFailedGeneric,
+          context: context,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  /// Génération d'une affiche comptoir au format A4 avec le QR code MivaFid stylisé "tel quel".
+  Future<void> _generatePdf(
+    AppLocalizations t,
+    String name,
+    String address,
+    String phone,
+    String qrData,
+    String shortCode,
+  ) async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final pngBytes = await _captureQrImage();
+      final doc = pw.Document();
+
+      final pw.Widget qrWidget = pngBytes != null
+          ? pw.Container(
+              padding: const pw.EdgeInsets.all(16),
+              decoration: pw.BoxDecoration(
+                color: PdfColors.white,
+                borderRadius: pw.BorderRadius.circular(22),
+                border: pw.Border.all(color: PdfColors.grey300, width: 1.5),
+              ),
+              child: pw.Image(
+                pw.MemoryImage(pngBytes),
+                width: 270,
+                height: 270,
+              ),
+            )
+          : pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: qrData,
+              width: 230,
+              height: 230,
+            );
+
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.symmetric(horizontal: 48, vertical: 56),
+          build: (ctx) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              // Haut de page : Marque & Enseigne
+              pw.Column(
+                children: [
+                  pw.Text(
+                    'MivaFid',
+                    style: pw.TextStyle(
+                      fontSize: 22,
+                      fontWeight: pw.FontWeight.bold,
+                      color: const PdfColor.fromInt(0xFF7C3AED),
+                    ),
+                  ),
+                  pw.SizedBox(height: 18),
+                  pw.Text(
+                    name,
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(
+                      fontSize: 30,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.black,
+                    ),
+                  ),
+                  pw.SizedBox(height: 10),
+                  pw.Text(
+                    t.merchantQrCodePdfScanMessage,
+                    textAlign: pw.TextAlign.center,
+                    style: const pw.TextStyle(
+                      fontSize: 16,
+                      color: PdfColors.grey700,
+                    ),
+                  ),
+                ],
+              ),
+
+              // Centre : QR Code stylisé "tel quel"
+              pw.Column(
+                children: [
+                  qrWidget,
+                  if (shortCode.isNotEmpty) ...[
+                    pw.SizedBox(height: 18),
+                    pw.Text(
+                      'Code direct : $shortCode',
+                      style: pw.TextStyle(
+                        fontSize: 15,
+                        fontWeight: pw.FontWeight.bold,
+                        letterSpacing: 2,
+                        color: PdfColors.grey800,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+
+              // Bas de page : Coordonnées & signature
+              pw.Column(
+                children: [
+                  if (address.isNotEmpty || phone.isNotEmpty) ...[
+                    pw.Divider(color: PdfColors.grey300),
+                    pw.SizedBox(height: 8),
+                    if (address.isNotEmpty)
+                      pw.Text(
+                        address,
+                        style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
+                      ),
+                    if (phone.isNotEmpty)
+                      pw.Text(
+                        phone,
+                        style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
+                      ),
+                    pw.SizedBox(height: 10),
+                  ],
+                  pw.Text(
+                    t.merchantQrCodePdfPoweredBy,
+                    style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey500),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final safeName = name.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+      try {
+        await Printing.layoutPdf(
+          onLayout: (PdfPageFormat format) async => doc.save(),
+          name: 'mivafid-comptoir-$safeName-a4.pdf',
+          format: PdfPageFormat.a4,
+        );
+      } catch (_) {
+        await Printing.sharePdf(
+          bytes: await doc.save(),
+          filename: 'mivafid-comptoir-$safeName-a4.pdf',
+        );
+      }
+    } catch (e) {
+      debugPrint('[QrCodeScreen] Erreur génération PDF A4: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  /// Partage du QR code avec l'image PNG directement attachée et le message d'invitation.
+  Future<void> _shareQrWithImage(AppLocalizations t, String name, String qrData) async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    final text = t.merchantQrCodeWhatsappShareMessage(name, qrData);
+    final safeName = name.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+
+    try {
+      final bytes = await _captureQrImage();
+      if (bytes != null) {
+        final xFile = XFile.fromData(
+          bytes,
+          mimeType: 'image/png',
+          name: 'qrcode_${safeName}_mivafid.png',
+        );
+
+        await Share.shareXFiles(
+          [xFile],
+          text: text,
+          subject: 'QR Code $name - MivaFid',
+        );
+        return;
+      }
+
+      // Si capture non disponible, partage texte direct
+      await Share.share(text);
+    } catch (e) {
+      debugPrint('[QrCodeScreen] Erreur partage QR: $e');
+      final msg = Uri.encodeComponent(text);
+      final url = Uri.parse('https://wa.me/?text=$msg');
+      if (await canLaunchUrl(url)) await launchUrl(url);
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 }

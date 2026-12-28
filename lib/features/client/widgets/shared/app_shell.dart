@@ -2,36 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:miva_fid/core/services/web_back_guard.dart';
 import 'package:miva_fid/core/widgets/offline_banner.dart';
+import 'package:miva_fid/core/widgets/web_push_prompt_banner.dart';
 import 'package:miva_fid/features/client/core/router/tab_transition_direction.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/providers/settings_provider.dart';
 import 'bottom_nav_bar.dart';
 
-const _shellRoutes = [
-  '/client/wallet',
-  '/client/rewards',
-  '/client/referral',
-  '/client/settings',
-];
-
 /// Coquille avec bottom tab bar. Le device frame desktop (fond neutre
 /// assombri) est appliqué ici pour détacher l'app du chrome du navigateur
 /// sur les grands écrans.
 class AppShell extends ConsumerStatefulWidget {
-  final Widget child;
-  const AppShell({super.key, required this.child});
+  final StatefulNavigationShell navigationShell;
+  const AppShell({super.key, required this.navigationShell});
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  DateTime? _lastBackPressTime;
+  @override
+  void initState() {
+    super.initState();
+    BackNavigationCoordinator.registerShellHandler(_handleBack);
+  }
 
-  int _indexForLocation(String location) {
-    final i = _shellRoutes.indexWhere((r) => location.startsWith(r));
-    return i == -1 ? 0 : i;
+  @override
+  void dispose() {
+    BackNavigationCoordinator.unregisterShellHandler(_handleBack);
+    super.dispose();
+  }
+
+  Future<bool> _handleBack() async {
+    if (!mounted) return false;
+    final currentIndex = widget.navigationShell.currentIndex;
+    if (currentIndex != 0) {
+      tabSlideDirection = -1;
+      Router.neglect(context, () => widget.navigationShell.goBranch(0));
+      return true;
+    }
+    return BackNavigationCoordinator.handleDoubleTapExit(context);
   }
 
   @override
@@ -40,37 +51,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     // rien ne force naturellement ce widget à se reconstruire quand le
     // thème change ailleurs dans l'app. On observe explicitement le thème.
     ref.watch(appBrightnessProvider);
-    final location = GoRouterState.of(context).uri.toString();
-    final currentIndex = _indexForLocation(location);
+    final currentIndex = widget.navigationShell.currentIndex;
     final isWide = MediaQuery.of(context).size.width > 620;
 
     final scaffold = PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
+      onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        // Si l'utilisateur n'est pas sur l'onglet principal (Wallet / Cartes = index 0),
-        // on retourne d'abord sur la page Cartes.
-        if (currentIndex != 0) {
-          tabSlideDirection = -1;
-          context.go('/client/wallet');
-          return;
+        final handled = await _handleBack();
+        if (!handled) {
+          SystemNavigator.pop();
         }
-        // Sur la page Cartes : double tap requis dans les 2 secondes pour quitter
-        final now = DateTime.now();
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Appuyez à nouveau pour quitter l\'application'),
-              duration: Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-          return;
-        }
-        // Quitter l'application proprement
-        SystemNavigator.pop();
       },
       child: Scaffold(
         backgroundColor: AppColors.surface,
@@ -82,7 +73,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                 child: Column(
                   children: [
                     const OfflineBanner(),
-                    Expanded(child: widget.child),
+                    const WebPushPromptBanner(),
+                    Expanded(child: widget.navigationShell),
                   ],
                 ),
               ),
@@ -95,7 +87,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                 currentIndex: currentIndex,
                 onTap: (i) {
                   tabSlideDirection = i >= currentIndex ? 1 : -1;
-                  context.go(_shellRoutes[i]);
+                  Router.neglect(context, () {
+                    widget.navigationShell.goBranch(
+                      i,
+                      initialLocation: i == currentIndex,
+                    );
+                  });
                 },
               ),
             ),

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/client/providers/app_startup_provider.dart';
 import '../../features/merchant/providers/merchant_auth_provider.dart';
+import '../../features/merchant/widgets/validation_success_overlay.dart';
 import '../../features/merchant/screens/clients_screen.dart';
 import '../../features/merchant/screens/client_detail_screen.dart';
 import '../../features/merchant/screens/dashboard_screen.dart';
@@ -42,6 +44,10 @@ import '../../features/merchant/screens/change_password_screen.dart';
 import '../../features/merchant/screens/merchant_legal_screen.dart';
 import '../../features/merchant/screens/reviews_screen.dart';
 import '../../features/merchant/screens/proximity_notification_screen.dart';
+import '../../features/qr_manager/providers/qr_admin_auth_provider.dart';
+import '../../features/qr_manager/screens/qr_admin_login_screen.dart';
+import '../../features/qr_manager/screens/qr_admin_shell_screen.dart';
+import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/onboarding/screens/forgot_password_screen.dart';
 import '../../features/onboarding/screens/merchant_auth_screen.dart';
 import '../../features/onboarding/screens/merchant_location_map_screen.dart';
@@ -54,16 +60,30 @@ import '../../features/onboarding/screens/merchant_verify_otp_screen.dart';
 import '../../features/onboarding/screens/merchant_reset_password_screen.dart';
 import '../../features/onboarding/screens/qr_success_screen.dart';
 import '../../features/onboarding/screens/profile_onboarding_screen.dart';
+import '../../features/onboarding/providers/onboarding_provider.dart';
 import '../../models/campaign_model.dart';
 
 final GlobalKey<NavigatorState> merchantNavigatorKey = GlobalKey<NavigatorState>();
 
 class _MerchantAuthRefreshNotifier extends ChangeNotifier {
   _MerchantAuthRefreshNotifier(Ref ref) {
+    ref.listen<AsyncValue<AppStartupState>>(
+      appStartupProvider,
+      (_, __) => notifyListeners(),
+    );
     ref.listen<MerchantAuthState>(
       merchantAuthProvider,
       (previous, next) {
         if (previous?.isAuthenticated != next.isAuthenticated) {
+          notifyListeners();
+        }
+      },
+    );
+    ref.listen<QrAdminAuthState>(
+      qrAdminAuthProvider,
+      (previous, next) {
+        if (previous?.isAuthenticated != next.isAuthenticated ||
+            previous?.isInitialized != next.isInitialized) {
           notifyListeners();
         }
       },
@@ -81,6 +101,18 @@ const _merchantPublicRoutes = {
   '/merchant/legal/privacy',
 };
 
+const _merchantPasswordResetRoutes = {
+  '/auth/forgot-password',
+  '/auth/merchant/verify-otp',
+  '/auth/merchant/reset-password',
+};
+
+const _merchantPreAuthSteps = {
+  '/auth/merchant/step1',
+  '/auth/merchant/step2',
+  '/auth/merchant/step3',
+};
+
 const _merchantOnboardingRoutes = {
   '/auth/merchant/step1',
   '/auth/merchant/location',
@@ -95,15 +127,44 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: merchantNavigatorKey,
     initialLocation: '/merchant',
+    routerNeglect: true,
     refreshListenable: _MerchantAuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      // Espace indépendant de gestion des QR codes
+      if (location.startsWith('/qr-admin')) {
+        final qrAuth = ref.read(qrAdminAuthProvider);
+        if (!qrAuth.isInitialized) return null;
+        if (!qrAuth.isAuthenticated && location != '/qr-admin/login') {
+          return '/qr-admin/login';
+        }
+        if (qrAuth.isAuthenticated && location == '/qr-admin/login') {
+          return '/qr-admin';
+        }
+        return null;
+      }
+      if (location.startsWith('/q/')) {
+        return null;
+      }
+
+      // Attendre la fin de l'hydratation au démarrage (F5 / Reload) pour
+      // préserver l'URL exacte sans renvoyer vers /auth/merchant/auth par erreur.
+      if (ref.read(appStartupProvider).isLoading) {
+        return null;
+      }
+
       final merchantAuth = ref.read(merchantAuthProvider);
       final isAuthenticated = merchantAuth.isAuthenticated;
 
       // 1. Accès racine
       if (location == '/') {
-        if (!isAuthenticated) return '/auth/merchant/auth';
+        if (!isAuthenticated) {
+          final qrAuth = ref.read(qrAdminAuthProvider);
+          if (!qrAuth.isInitialized) return null;
+          if (qrAuth.isAuthenticated) return '/qr-admin';
+          return '/auth/merchant/auth';
+        }
         final restaurant = merchantAuth.restaurant;
         if (!(restaurant?.hasBusinessInfo ?? false)) return '/auth/merchant/step1';
         if (!(restaurant?.hasLocation ?? false)) return '/auth/merchant/location';
@@ -113,17 +174,38 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // 2. Gestion des non-authentifiés
       if (!isAuthenticated) {
-        if (_merchantPublicRoutes.contains(location)) return null;
+        final qrAuth = ref.read(qrAdminAuthProvider);
+        if (qrAuth.isInitialized &&
+            qrAuth.isAuthenticated &&
+            location == '/merchant') {
+          return '/qr-admin';
+        }
+        if (_merchantPublicRoutes.contains(location) ||
+            _merchantPreAuthSteps.contains(location)) {
+          return null;
+        }
         return '/auth/merchant/auth';
       }
 
       // 3. Marchand connecté accédant aux routes d'authentification publique
       if (_merchantPublicRoutes.contains(location)) {
+        // La réinitialisation de mot de passe par OTP est légitime même en
+        // session (ex. depuis Paramètres -> Changer mot de passe -> Oublié).
+        if (_merchantPasswordResetRoutes.contains(location)) {
+          return null;
+        }
+        // Laisser MerchantAuthScreen terminer commitPreAuthData() avant de rediriger.
+        if (location == '/auth/merchant/auth' &&
+            ref.read(onboardingNotifierProvider).isLoading) {
+          return null;
+        }
         final restaurant = merchantAuth.restaurant;
         if (restaurant?.hasLoyaltyProgram ?? false) {
           return '/merchant';
         }
-        return '/auth/merchant/step1';
+        if (!(restaurant?.hasBusinessInfo ?? false)) return '/auth/merchant/step1';
+        if (!(restaurant?.hasLocation ?? false)) return '/auth/merchant/location';
+        return '/auth/merchant/step2';
       }
 
       // 4. Protection des étapes d'onboarding pour marchand déjà configuré
@@ -161,14 +243,18 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/auth/merchant/auth',
-        pageBuilder: (_, __) => _slide(const MerchantAuthScreen()),
+        pageBuilder: (_, state) {
+          final isSignup = state.uri.queryParameters['mode'] == 'signup';
+          return _slide(MerchantAuthScreen(initialIsLogin: !isSignup));
+        },
       ),
       GoRoute(
         path: '/auth/forgot-password',
         pageBuilder: (_, state) {
           final extra = state.extra as Map<String, dynamic>?;
           return _slide(ForgotPasswordScreen(
-            initialIdentifier: extra?['identifier'] as String?,
+            initialIdentifier: extra?['identifier'] as String? ??
+                state.uri.queryParameters['identifier'],
           ));
         },
       ),
@@ -177,7 +263,9 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) {
           final extra = state.extra as Map<String, dynamic>?;
           return _slide(MerchantVerifyOtpScreen(
-            identifier: extra?['identifier'] as String? ?? '',
+            identifier: extra?['identifier'] as String? ??
+                state.uri.queryParameters['identifier'] ??
+                '',
           ));
         },
       ),
@@ -186,8 +274,12 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) {
           final extra = state.extra as Map<String, dynamic>?;
           return _slide(MerchantResetPasswordScreen(
-            identifier: extra?['identifier'] as String? ?? '',
-            resetToken: extra?['reset_token'] as String? ?? '',
+            identifier: extra?['identifier'] as String? ??
+                state.uri.queryParameters['identifier'] ??
+                '',
+            resetToken: extra?['reset_token'] as String? ??
+                state.uri.queryParameters['token'] ??
+                '',
           ));
         },
       ),
@@ -201,7 +293,19 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/auth/merchant/location/map',
-        pageBuilder: (_, __) => _slide(const MerchantLocationMapScreen()),
+        pageBuilder: (_, state) {
+          final extra = state.extra;
+          double? lat;
+          double? lng;
+          if (extra is Map) {
+            lat = (extra['latitude'] as num?)?.toDouble();
+            lng = (extra['longitude'] as num?)?.toDouble();
+          }
+          return _slide(MerchantLocationMapScreen(
+            initialLatitude: lat,
+            initialLongitude: lng,
+          ));
+        },
       ),
       GoRoute(
         path: '/auth/merchant/step2',
@@ -267,6 +371,22 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
 
       // Routes hors coquille
       GoRoute(
+        path: '/merchant/validate/success',
+        pageBuilder: (_, state) {
+          final q = state.uri.queryParameters;
+          return _fade(ValidationSuccessOverlay(
+            clientName: q['clientName'] ?? 'Client',
+            mechanic: q['mechanic'] ?? 'stamps',
+            stampCount: int.tryParse(q['stampCount'] ?? '') ?? 1,
+            goal: int.tryParse(q['goal'] ?? '') ?? 10,
+            pointsEarned: int.tryParse(q['pointsEarned'] ?? '') ?? 1,
+            rewardUnlocked: q['rewardUnlocked'] == 'true',
+            cashbackEarned: double.tryParse(q['cashbackEarned'] ?? ''),
+            isOfflineSaved: q['isOfflineSaved'] == 'true',
+          ));
+        },
+      ),
+      GoRoute(
         path: '/merchant/offline',
         pageBuilder: (_, __) => _slide(const MerchantOfflineScreen()),
       ),
@@ -280,10 +400,13 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
         path: '/merchant/sms/conversation',
         pageBuilder: (_, state) {
           final extra = state.extra as Map<String, dynamic>?;
+          final q = state.uri.queryParameters;
           return _slide(SmsConversationScreen(
-            clientName: extra?['clientName'] as String? ?? 'Client',
-            clientPhone: extra?['clientPhone'] as String? ?? '',
-            clientInitials: extra?['clientInitials'] as String? ?? 'C',
+            clientName:
+                extra?['clientName'] as String? ?? q['name'] ?? 'Client',
+            clientPhone: extra?['clientPhone'] as String? ?? q['phone'] ?? '',
+            clientInitials:
+                extra?['clientInitials'] as String? ?? q['initials'] ?? 'C',
           ));
         },
       ),
@@ -442,6 +565,21 @@ final merchantRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/merchant/qrcode',
         pageBuilder: (_, __) => _fade(const QrCodeScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin/login',
+        pageBuilder: (_, __) => _fade(const QrAdminLoginScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin',
+        pageBuilder: (_, __) => _slide(const QrAdminShellScreen()),
+      ),
+      GoRoute(
+        path: '/q/:code',
+        pageBuilder: (_, state) {
+          final code = state.pathParameters['code'] ?? '';
+          return _fade(QrRedirectScreen(code: code));
+        },
       ),
       GoRoute(
         path: '/merchant/legal/terms',

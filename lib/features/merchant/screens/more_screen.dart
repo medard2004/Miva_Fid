@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/core/api_exceptions.dart';
-import '../../../core/services/connectivity_service.dart';
-import '../../../core/services/offline_sync_service.dart';
+import '../../../core/config/legal_constants.dart';
+import '../../../core/config/support_constants.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/api/config/api_constants.dart';
 import '../../../core/widgets/app_dialog.dart';
+import '../../../core/widgets/app_download_section.dart';
 import '../../../core/widgets/header_mode_switcher.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
@@ -18,16 +20,14 @@ import '../models/restaurant_account.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/proximity_settings_provider.dart';
 import '../providers/team_provider.dart';
+import '../widgets/merchant_notification_bell_button.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
-  Future<void> _launchWhatsApp() async {
-    final uri = Uri.parse('https://wa.me/22890123456?text=Bonjour%20Miva-Fid,%20j\'ai%20besoin%20d\'aide.');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _launchWhatsApp() => SupportConstants.openWhatsApp(
+        message: "Bonjour Miva-Fid, je suis commerçant et j'ai besoin d'aide.",
+      );
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final t = AppLocalizations.of(context)!;
@@ -95,12 +95,12 @@ class MoreScreen extends ConsumerWidget {
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
                       } on ValidationException catch (e) {
                         setDialogState(() => submitting = false);
-                        if (ctx.mounted) ToastService.showError(e.message);
+                        if (ctx.mounted) AppNotificationService.showError(e.message);
                       } catch (e) {
                         debugPrint('[more_screen] Erreur suppression compte: $e');
                         setDialogState(() => submitting = false);
                         if (ctx.mounted) {
-                          ToastService.showError(
+                          AppNotificationService.showError(
                               'Impossible de supprimer le compte. Réessayez.');
                         }
                       }
@@ -120,7 +120,7 @@ class MoreScreen extends ConsumerWidget {
     );
 
     if (done == true && context.mounted) {
-      ToastService.showInfo('Compte supprimé.');
+      AppNotificationService.showInfo('Compte supprimé.');
       context.go('/auth/merchant/auth');
     }
   }
@@ -135,8 +135,6 @@ class MoreScreen extends ConsumerWidget {
     final teamAsync = ref.watch(teamNotifierProvider);
     final proximitySettingsAsync = ref.watch(proximitySettingsProvider);
     final proximityActive = proximitySettingsAsync.value?.enabled ?? false;
-    final isOffline = ref.watch(isOfflineProvider);
-    final syncState = ref.watch(offlineSyncProvider);
 
     final merchantName =
         (account?.name?.isNotEmpty ?? false) ? account!.name! : 'Votre Commerce';
@@ -187,41 +185,7 @@ class MoreScreen extends ConsumerWidget {
                   ),
                   const HeaderModeSwitcher(isMerchant: true),
                   const SizedBox(width: 10),
-                  InkWell(
-                    onTap: () => context.push('/merchant/more/notifications'),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Icon(
-                            LucideIcons.bell,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF59E0B),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const MerchantNotificationBellButton(),
                 ],
               ),
             ),
@@ -233,7 +197,7 @@ class MoreScreen extends ConsumerWidget {
                   children: [
                     // ── 1. PROFIL DU COMMERCE CARD ──────────────────────────────
               InkWell(
-                onTap: () => context.push('/merchant/more/profile'),
+                onTap: () => context.go('/merchant/more/profile'),
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -250,15 +214,34 @@ class MoreScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: AppColors.primaryTint,
                           shape: BoxShape.circle,
-                          image: (logoUrl != null && logoUrl.isNotEmpty)
-                              ? DecorationImage(
-                                  image: NetworkImage(logoUrl),
-                                  fit: BoxFit.cover,
-                                )
-                              : null,
                         ),
-                        child: (logoUrl == null || logoUrl.isEmpty)
-                            ? Center(
+                        child: (logoUrl != null && logoUrl.isNotEmpty)
+                            ? ClipOval(
+                                child: CachedNetworkImage(
+                                  imageUrl:
+                                      ApiConstants.resolveMediaUrl(logoUrl),
+                                  httpHeaders: ApiConstants.mediaHeaders(
+                                      ApiConstants.resolveMediaUrl(logoUrl)),
+                                  imageRenderMethodForWeb:
+                                      ApiConstants.webRenderMethodFor(
+                                          ApiConstants.resolveMediaUrl(
+                                              logoUrl)),
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, __, ___) => Center(
+                                    child: Text(
+                                      initials,
+                                      style: const TextStyle(
+                                        color: Color(0xFF5B50EC),
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Center(
                                 child: Text(
                                   initials,
                                   style: const TextStyle(
@@ -267,8 +250,7 @@ class MoreScreen extends ConsumerWidget {
                                     fontSize: 15,
                                   ),
                                 ),
-                              )
-                            : null,
+                              ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -382,43 +364,25 @@ class MoreScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.user,
                   label: t.merchantMoreBusinessProfile,
-                  onTap: () => context.push('/merchant/more/profile'),
-                ),
-                _buildMenuItem(
-                  icon: LucideIcons.clock,
-                  label: t.merchantMoreHours,
-                  tag: completion.hoursDone ? 'Configuré' : null,
-                  tagDone: completion.hoursDone,
-                  onTap: () => context.push('/merchant/more/hours'),
+                  onTap: () => context.go('/merchant/more/profile'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.link,
                   label: t.merchantMoreSocials,
                   tag: completion.socialsDone ? 'Configuré' : t.merchantMoreToComplete,
                   tagDone: completion.socialsDone,
-                  onTap: () => context.push('/merchant/more/socials'),
+                  onTap: () => context.go('/merchant/more/socials'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.creditCard,
                   label: t.merchantMoreSubscription,
                   tag: 'Bientôt disponible',
-                  onTap: () => context.push('/merchant/more/subscription'),
+                  onTap: () => context.go('/merchant/more/subscription'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.sliders,
                   label: t.settingsPreferences,
-                  onTap: () => context.push('/merchant/more/preferences'),
-                ),
-                _buildMenuItem(
-                  icon: LucideIcons.database,
-                  label: 'Mode hors ligne & Synchronisation',
-                  tag: isOffline
-                      ? 'Hors ligne'
-                      : (syncState.pendingCount > 0
-                          ? '${syncState.pendingCount} en attente'
-                          : 'Synchronisé'),
-                  tagDone: !isOffline && syncState.pendingCount == 0,
-                  onTap: () => context.push('/merchant/offline'),
+                  onTap: () => context.go('/merchant/more/preferences'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.globe,
@@ -426,19 +390,21 @@ class MoreScreen extends ConsumerWidget {
                   tag: locale.languageCode == 'en'
                       ? t.settingsLanguageEnglish
                       : t.settingsLanguageFrench,
-                  onTap: () => context.push('/merchant/more/language'),
+                  onTap: () => context.go('/merchant/more/language'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.users,
                   label: t.merchantMoreTeam,
                   tag: teamAsync.value?.length.toString(),
-                  onTap: () => context.push('/merchant/more/team'),
+                  onTap: () => context.go('/merchant/more/team'),
                 ),
-                _buildMenuItem(
-                  icon: LucideIcons.lock,
-                  label: 'Changer le mot de passe',
-                  onTap: () => context.push('/merchant/more/change-password'),
-                ),
+                if (!ref.watch(merchantAuthProvider
+                    .select((s) => s.restaurant?.isOAuthUser ?? false)))
+                  _buildMenuItem(
+                    icon: LucideIcons.lock,
+                    label: 'Changer le mot de passe',
+                    onTap: () => context.go('/merchant/more/change-password'),
+                  ),
               ]),
               const SizedBox(height: 20),
 
@@ -449,61 +415,61 @@ class MoreScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.creditCard,
                   label: t.merchantMoreCustomizeCard,
-                  onTap: () => context.push('/merchant/more/programme/design'),
+                  onTap: () => context.go('/merchant/more/programme/design'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.radar,
                   label: 'Notifications de proximité',
                   tag: proximityActive ? 'Activée' : 'Désactivée',
                   tagDone: proximityActive,
-                  onTap: () => context.push('/merchant/more/proximity-notification'),
+                  onTap: () => context.go('/merchant/more/proximity-notification'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.gift,
                   label: t.merchantMoreGoalReward,
-                  onTap: () => context.push('/merchant/more/programme/tiers'),
+                  onTap: () => context.go('/merchant/more/programme/tiers'),
                 ),
                 if (display.isAchats)
                   _buildMenuItem(
                     icon: LucideIcons.calculator,
                     label: t.merchantProgrammeRulesTitle,
-                    onTap: () => context.push('/merchant/more/programme/rules'),
+                    onTap: () => context.go('/merchant/more/programme/rules'),
                   ),
                 if (display.isCashback)
                   _buildMenuItem(
                     icon: LucideIcons.percent,
                     label: 'Paramètres cashback',
-                    onTap: () => context.push('/merchant/more/programme/cashback'),
+                    onTap: () => context.go('/merchant/more/programme/cashback'),
                   ),
                 _buildMenuItem(
                   icon: LucideIcons.cake,
                   label: 'Récompense anniversaire',
-                  onTap: () => context.push('/merchant/more/birthday-reward'),
+                  onTap: () => context.go('/merchant/more/birthday-reward'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.userPlus,
                   label: 'Récompense de parrainage',
-                  onTap: () => context.push('/merchant/more/referral-reward'),
+                  onTap: () => context.go('/merchant/more/referral-reward'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.partyPopper,
                   label: 'Cadeau de bienvenue',
-                  onTap: () => context.push('/merchant/more/welcome-reward'),
+                  onTap: () => context.go('/merchant/more/welcome-reward'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.users,
                   label: 'Parrainages',
-                  onTap: () => context.push('/merchant/more/referrals'),
+                  onTap: () => context.go('/merchant/more/referrals'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.qrCode,
                   label: t.merchantMoreMyQrCode,
-                  onTap: () => context.push('/merchant/more/account/qrcode'),
+                  onTap: () => context.go('/merchant/more/account/qrcode'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.star,
                   label: 'Avis clients',
-                  onTap: () => context.push('/merchant/more/reviews'),
+                  onTap: () => context.go('/merchant/more/reviews'),
                 ),
               ]),
               const SizedBox(height: 20),
@@ -515,12 +481,12 @@ class MoreScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.shieldCheck,
                   label: t.merchantMoreLegalPrivacy,
-                  onTap: () => context.push('/merchant/legal/privacy'),
+                  onTap: LegalConstants.openPrivacyPolicy,
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.fileText,
                   label: t.merchantMoreLegalTerms,
-                  onTap: () => context.push('/merchant/legal/terms'),
+                  onTap: LegalConstants.openTermsOfUse,
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.messageCircle,
@@ -528,6 +494,13 @@ class MoreScreen extends ConsumerWidget {
                   onTap: _launchWhatsApp,
                 ),
               ]),
+              const SizedBox(height: 20),
+
+              // ── TÉLÉCHARGER LES APPLICATIONS ──────────────────────────────
+              const AppDownloadSection(
+                primaryTarget: AppDownloadTarget.merchant,
+                showBoth: true,
+              ),
               const SizedBox(height: 20),
 
               // ── 6. ZONE DANGEREUX ────────────────────────────────────────
@@ -606,36 +579,29 @@ class MoreScreen extends ConsumerWidget {
     BuildContext context,
     RestaurantAccount? account,
   ) {
-    final hoursDone = account?.hasOpeningHours ?? false;
     final socialsDone = account?.hasSocials ?? false;
 
     final tasks = [
       _CompletionTask(
         label: 'Logo du commerce',
         done: (account?.logoUrl?.isNotEmpty ?? false),
-        onTap: () => context.push('/merchant/more/profile'),
+        onTap: () => context.go('/merchant/more/profile'),
       ),
       _CompletionTask(
         label: 'Description du commerce',
         done: (account?.description?.isNotEmpty ?? false),
-        onTap: () => context.push('/merchant/more/profile'),
-      ),
-      _CompletionTask(
-        label: "Horaires d'ouverture",
-        done: hoursDone,
-        onTap: () => context.push('/merchant/more/hours'),
+        onTap: () => context.go('/merchant/more/profile'),
       ),
       _CompletionTask(
         label: 'Réseaux sociaux',
         done: socialsDone,
-        onTap: () => context.push('/merchant/more/socials'),
+        onTap: () => context.go('/merchant/more/socials'),
       ),
     ];
 
     return _ProfileCompletion(
       tasks: tasks,
       total: tasks.length,
-      hoursDone: hoursDone,
       socialsDone: socialsDone,
     );
   }
@@ -792,13 +758,11 @@ class _ProfileCompletion {
   const _ProfileCompletion({
     required this.tasks,
     required this.total,
-    required this.hoursDone,
     required this.socialsDone,
   });
 
   final List<_CompletionTask> tasks;
   final int total;
-  final bool hoursDone;
   final bool socialsDone;
 
   int get done => tasks.where((t) => t.done).length;

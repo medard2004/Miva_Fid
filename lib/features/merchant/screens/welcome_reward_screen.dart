@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../client/providers/settings_provider.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/merchant_provider.dart';
@@ -46,7 +46,7 @@ class _WelcomeRewardScreenState extends ConsumerState<WelcomeRewardScreen> {
 
   Future<void> _save() async {
     if (_enabled && _titleCtrl.text.trim().isEmpty) {
-      ToastService.showError('Donnez un titre à la récompense de bienvenue.');
+      AppNotificationService.showError('Donnez un titre à la récompense de bienvenue.');
       return;
     }
     setState(() => _isSaving = true);
@@ -64,12 +64,12 @@ class _WelcomeRewardScreenState extends ConsumerState<WelcomeRewardScreen> {
         'welcome_reward_surprise': _surprise,
       });
       if (mounted) {
-        ToastService.showSuccess('Cadeau de bienvenue enregistré !');
+        AppNotificationService.showSuccess('Cadeau de bienvenue enregistré !');
       }
     } catch (e) {
       debugPrint('[welcome_reward_screen] Erreur sauvegarde welcome reward: $e');
       if (mounted) {
-        ToastService.showError(
+        AppNotificationService.showError(
             'Impossible d\'enregistrer le cadeau de bienvenue.');
       }
     } finally {

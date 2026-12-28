@@ -5,7 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/widgets/miva_qr_code.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -13,6 +13,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/qr_link_helper.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_button.dart';
 import '../providers/onboarding_provider.dart';
@@ -42,11 +43,11 @@ class _QrSuccessScreenState extends ConsumerState<QrSuccessScreen> {
     super.dispose();
   }
 
-  /// Le QR encode directement le `qr_token` du restaurant — c'est ce que
-  /// `POST /loyalty-cards/join` attend côté client (scan ou saisie manuelle).
+  /// Le QR encode l'URL web intelligente contenant le `qr_token` du
+  /// restaurant (`https://<domaine>/#/client/onboarding/join?code=<qr_token>`).
   String _buildQrPayload() {
     final restaurant = ref.read(merchantAuthProvider).restaurant;
-    return restaurant?.qrToken ?? '';
+    return QrLinkHelper.buildJoinUrl(restaurant?.qrToken ?? '');
   }
 
   Future<void> _generatePdf() async {
@@ -193,20 +194,11 @@ class _QrSuccessScreenState extends ConsumerState<QrSuccessScreen> {
                     ),
                     child: Column(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: QrImageView(
-                            data: qrPayload,
-                            size: 200,
-                            eyeStyle: const QrEyeStyle(
-                              eyeShape: QrEyeShape.square,
-                              color: AppColors.merchant,
-                            ),
-                          ),
+                        MivaQrCode(
+                          data: qrPayload,
+                          size: 210,
+                          type: MivaQrType.merchant,
+                          borderRadius: BorderRadius.circular(22),
                         ),
                         const SizedBox(height: Sp.sm),
                         Text(state.commerceName, style: AppTextStyles.h3()),

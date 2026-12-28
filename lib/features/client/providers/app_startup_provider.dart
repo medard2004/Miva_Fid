@@ -8,6 +8,7 @@ import '../../../core/api/storage/local_preferences.dart';
 import '../../../core/cache/offline_cache_service.dart';
 import '../../merchant/models/restaurant_account.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
+import '../../qr_manager/providers/qr_admin_auth_provider.dart';
 import '../models/user.dart';
 import 'app_providers.dart';
 import 'device_token_provider.dart';
@@ -27,6 +28,15 @@ class AppStartupState {
   const AppStartupState({required this.hasSeenOnboarding, this.lastRole});
 }
 
+Future<T> _safeRead<T>(Future<T> future, T fallback, String label) async {
+  try {
+    return await future;
+  } catch (e) {
+    debugPrint('[app_startup_provider] Erreur lecture $label: $e');
+    return fallback;
+  }
+}
+
 /// Restaure la session avant le premier rendu.
 ///
 /// Approche « Cache-First, Network-Refresh » :
@@ -40,97 +50,130 @@ class AppStartupState {
 ///    avec les données locales.
 final appStartupProvider = FutureProvider<AppStartupState>((ref) async {
   final prefs = ref.read(localPreferencesProvider);
-  final hasSeenOnboarding = await prefs.hasSeenOnboarding();
-  ref.read(hasSeenOnboardingProvider.notifier).state = hasSeenOnboarding;
-  final lastRole = await prefs.getLastRole();
-
-  // Attache le listener avant toute restauration de session, pour capter
-  // aussi bien un login frais qu'une session déjà valide au démarrage.
-  ref.read(deviceTokenProvider);
-
   final authRepository = ref.read(authRepositoryProvider);
   final merchantAuthRepository = ref.read(merchantAuthRepositoryProvider);
   final cache = ref.read(offlineCacheServiceProvider);
 
+  // Lectures locales parallèles (isolées individuellement pour qu'une erreur de
+  // préférence n'empêche jamais la restauration de session).
+  final results = await Future.wait<dynamic>([
+    _safeRead(prefs.hasSeenOnboarding(), false, 'hasSeenOnboarding'),
+    _safeRead<String?>(prefs.getLastRole(), null, 'lastRole'),
+    _safeRead<String?>(prefs.getPendingJoinCode(), null, 'pendingJoinCode'),
+    _safeRead(authRepository.isLoggedIn(), false, 'clientIsLoggedIn'),
+    _safeRead(merchantAuthRepository.isLoggedIn(), false, 'merchantIsLoggedIn'),
+    _safeRead(
+      ref.read(qrAdminAuthProvider.notifier).ensureRestored(),
+      null,
+      'qrAdminRestore',
+    ),
+  ]);
+
+  final hasSeenOnboarding = results[0] as bool;
+  final lastRole = results[1] as String?;
+  final storedPendingCode = results[2] as String?;
+  final isClientLoggedIn = results[3] as bool;
+  final isMerchantLoggedIn = results[4] as bool;
+
+  ref.read(hasSeenOnboardingProvider.notifier).state = hasSeenOnboarding;
+
+  if (ref.read(pendingJoinCodeProvider) == null &&
+      storedPendingCode != null &&
+      storedPendingCode.isNotEmpty) {
+    ref.read(pendingJoinCodeProvider.notifier).state = storedPendingCode;
+  }
+
+  // Attache le listener avant toute restauration de session, pour capter
+  // aussi bien un login frais qu'une session déjà valide au démarrage.
+  try {
+    ref.read(deviceTokenProvider);
+  } catch (e) {
+    debugPrint('[app_startup_provider] Erreur init deviceTokenProvider: $e');
+  }
+
   // ───────────────────────────────────────────────────────────────────────────
-  // CLIENT : Restauration Cache-First
+  // CLIENT : Restauration Cache-First (non-bloquante si cache disponible)
   // ───────────────────────────────────────────────────────────────────────────
-  if (await authRepository.isLoggedIn()) {
-    // 1. Restauration immédiate depuis le cache local (si disponible)
+  if (isClientLoggedIn) {
     final cachedUserJson = await cache.getClientUser();
+    var restoredFromCache = false;
     if (cachedUserJson != null) {
       try {
         ref.read(authProvider.notifier).setAuthenticated(
               AppUser.fromJson(cachedUserJson),
             );
-        try {
-          await ref.read(walletProvider.notifier).loadFromCache();
-        } catch (e) {
+        restoredFromCache = true;
+        unawaited(ref.read(walletProvider.notifier).loadFromCache().catchError((e) {
           debugPrint('[app_startup_provider] Erreur chargement wallet cache: $e');
-        }
+        }));
       } catch (e) {
         debugPrint('[app_startup_provider] Erreur parsing client user cache: $e');
       }
     }
 
-    // 2. Validation / rafraîchissement réseau (court timeout pour ne jamais bloquer le démarrage)
-    try {
-      final freshUser = await authRepository.getMe().timeout(const Duration(seconds: 3));
-      ref.read(authProvider.notifier).setAuthenticated(freshUser);
-
-      // Repeuple le wallet avec les données fraîches en arrière-plan
-      unawaited(ref.read(walletProvider.notifier).loadMine().catchError((e) {
-        debugPrint('[app_startup_provider] Erreur rafraîchissement wallet réseau: $e');
-      }));
-    } on TimeoutException {
-      debugPrint('[app_startup_provider] Timeout validation réseau client -> conservation session cache');
-    } on UnauthorizedException {
-      // Token réellement rejeté par le serveur (401) : purge et déconnexion
-      await cache.clearClientData();
-      await ref.read(authProvider.notifier).signOut();
-    } catch (e) {
-      debugPrint('[app_startup_provider] Erreur validation réseau client: $e');
-      // Erreur réseau (hors-ligne, timeout) :
-      // On conserve la session restaurée depuis le cache !
-      if (ref.read(authProvider).isAuthenticated) {
-        try {
-          await ref.read(walletProvider.notifier).loadFromCache();
-        } catch (e2) {
-          debugPrint('[app_startup_provider] Erreur fallback wallet cache: $e2');
-        }
+    Future<void> refreshClientSession() async {
+      try {
+        final freshUser = await authRepository
+            .getMe()
+            .timeout(Duration(seconds: restoredFromCache ? 10 : 15));
+        ref.read(authProvider.notifier).setAuthenticated(freshUser);
+        unawaited(ref.read(walletProvider.notifier).loadMine().catchError((e) {
+          debugPrint('[app_startup_provider] Erreur rafraîchissement wallet réseau: $e');
+        }));
+      } on TimeoutException {
+        debugPrint('[app_startup_provider] Timeout validation réseau client -> conservation session cache');
+      } on UnauthorizedException {
+        await cache.clearClientData();
+        ref.read(authProvider.notifier).clearSession();
+      } catch (e) {
+        debugPrint('[app_startup_provider] Erreur validation réseau client: $e');
       }
+    }
+
+    if (restoredFromCache) {
+      unawaited(refreshClientSession());
+    } else {
+      await refreshClientSession();
     }
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // MARCHAND : Restauration Cache-First
+  // MARCHAND : Restauration Cache-First (non-bloquante si cache disponible)
   // ───────────────────────────────────────────────────────────────────────────
-  if (await merchantAuthRepository.isLoggedIn()) {
-    // 1. Restauration immédiate depuis le cache local (si disponible)
+  if (isMerchantLoggedIn) {
     final cachedMerchantJson = await cache.getMerchantAccount();
+    var restoredFromCache = false;
     if (cachedMerchantJson != null) {
       try {
         ref.read(merchantAuthProvider.notifier).setAuthenticated(
               RestaurantAccount.fromJson(cachedMerchantJson),
             );
+        restoredFromCache = true;
       } catch (e) {
         debugPrint('[app_startup_provider] Erreur parsing merchant account cache: $e');
       }
     }
 
-    // 2. Validation / rafraîchissement réseau (court timeout)
-    try {
-      final freshMerchant = await merchantAuthRepository.getMe().timeout(const Duration(seconds: 3));
-      ref.read(merchantAuthProvider.notifier).setAuthenticated(freshMerchant);
-    } on TimeoutException {
-      debugPrint('[app_startup_provider] Timeout validation réseau merchant -> conservation session cache');
-    } on UnauthorizedException {
-      // Token réellement rejeté (401)
-      await cache.clearMerchantData();
-      await ref.read(merchantAuthProvider.notifier).signOut();
-    } catch (e) {
-      debugPrint('[app_startup_provider] Erreur validation réseau merchant: $e');
-      // Erreur réseau : on conserve la session restaurée depuis le cache !
+    Future<void> refreshMerchantSession() async {
+      try {
+        final freshMerchant = await merchantAuthRepository
+            .getMe()
+            .timeout(Duration(seconds: restoredFromCache ? 10 : 15));
+        ref.read(merchantAuthProvider.notifier).setAuthenticated(freshMerchant);
+      } on TimeoutException {
+        debugPrint('[app_startup_provider] Timeout validation réseau merchant -> conservation session cache');
+      } on UnauthorizedException {
+        await cache.clearMerchantData();
+        ref.read(merchantAuthProvider.notifier).clearSession();
+      } catch (e) {
+        debugPrint('[app_startup_provider] Erreur validation réseau merchant: $e');
+      }
+    }
+
+    if (restoredFromCache) {
+      unawaited(refreshMerchantSession());
+    } else {
+      await refreshMerchantSession();
     }
   }
 

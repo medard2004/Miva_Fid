@@ -4,6 +4,8 @@ import '../services/merchant_auth_service.dart';
 import '../storage/token_storage.dart' show TokenStorageBase;
 import '../core/api_exceptions.dart';
 import '../../cache/offline_cache_service.dart';
+import '../../services/social_auth_service.dart';
+import '../../storage/form_draft_storage.dart';
 import '../../../features/merchant/models/restaurant_account.dart';
 
 /// Normalise la charge `restaurant` de la réponse `staffLogin`.
@@ -33,14 +35,36 @@ class MerchantAuthRepository {
 
   MerchantAuthRepository(this._authService, this._tokenStorage, [this._cache]);
 
-  Future<RestaurantAccount> register(String email, String password) async {
-    final response = await _authService.register(email, password);
+  Future<bool> validateStep1(Map<String, dynamic> data) async {
+    await _authService.validateStep1(data);
+    return true;
+  }
+
+  Future<RestaurantAccount> register(
+    String email,
+    String password, {
+    Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
+  }) async {
+    final response = await _authService.register(
+      email,
+      password,
+      businessInfo: businessInfo,
+      termsAccepted: termsAccepted,
+      termsVersion: termsVersion,
+      marketingOptIn: marketingOptIn,
+    );
     final token = response['access_token'];
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final restaurantData = response['restaurant'] ?? {};
-    if (restaurantData is Map<String, dynamic>) {
+    final rawRestaurant = response['restaurant'];
+    final restaurantData = rawRestaurant is Map
+        ? Map<String, dynamic>.from(rawRestaurant)
+        : <String, dynamic>{};
+    if (restaurantData.isNotEmpty) {
       await _cache?.saveMerchantAccount(restaurantData);
     }
     return RestaurantAccount.fromJson(restaurantData);
@@ -52,8 +76,11 @@ class MerchantAuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final restaurantData = response['restaurant'] ?? {};
-    if (restaurantData is Map<String, dynamic>) {
+    final rawRestaurant = response['restaurant'];
+    final restaurantData = rawRestaurant is Map
+        ? Map<String, dynamic>.from(rawRestaurant)
+        : <String, dynamic>{};
+    if (restaurantData.isNotEmpty) {
       await _cache?.saveMerchantAccount(restaurantData);
     }
     return RestaurantAccount.fromJson(restaurantData);
@@ -74,16 +101,34 @@ class MerchantAuthRepository {
     String provider,
     String idToken, {
     String action = 'login',
+    Map<String, dynamic>? businessInfo,
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
   }) async {
-    final response =
-        await _authService.socialLogin(provider, idToken, action: action);
+    final response = await _authService.socialLogin(
+      provider,
+      idToken,
+      action: action,
+      businessInfo: businessInfo,
+      termsAccepted: termsAccepted,
+      termsVersion: termsVersion,
+      marketingOptIn: marketingOptIn,
+    );
     final token = response['access_token'];
+    final rawRestaurant = response['restaurant'];
+    final restaurantData = rawRestaurant is Map
+        ? Map<String, dynamic>.from(rawRestaurant)
+        : <String, dynamic>{};
+    final writes = <Future<void>>[];
     if (token != null) {
-      await _tokenStorage.saveToken(token);
+      writes.add(_tokenStorage.saveToken(token));
     }
-    final restaurantData = response['restaurant'] ?? {};
-    if (restaurantData is Map<String, dynamic>) {
-      await _cache?.saveMerchantAccount(restaurantData);
+    if (restaurantData.isNotEmpty && _cache != null) {
+      writes.add(_cache.saveMerchantAccount(restaurantData));
+    }
+    if (writes.isNotEmpty) {
+      await Future.wait(writes);
     }
     return RestaurantAccount.fromJson(restaurantData);
   }
@@ -164,8 +209,11 @@ class MerchantAuthRepository {
   Future<RestaurantAccount> getMe() async {
     try {
       final response = await _authService.getMe();
-      final restaurantData = response['restaurant'] ?? {};
-      if (restaurantData is Map<String, dynamic>) {
+      final rawRestaurant = response['restaurant'];
+      final restaurantData = rawRestaurant is Map
+          ? Map<String, dynamic>.from(rawRestaurant)
+          : <String, dynamic>{};
+      if (restaurantData.isNotEmpty) {
         await _cache?.saveMerchantAccount(restaurantData);
       }
       return RestaurantAccount.fromJson(restaurantData);
@@ -189,6 +237,9 @@ class MerchantAuthRepository {
     } finally {
       await _tokenStorage.deleteToken();
       await _cache?.clearMerchantData();
+      await FormDraftStorage.clear('merchant_onboarding');
+      await FormDraftStorage.clear('merchant_sms_campaign');
+      await SocialAuthService.signOut();
       unawaited(Future.delayed(const Duration(seconds: 2), () {
         _authService.suppressUnauthorized = false;
       }));
@@ -210,10 +261,18 @@ class MerchantAuthRepository {
     return response['reset_token'] as String;
   }
 
-  Future<String> resetPassword(
+  Future<RestaurantAccount?> resetPassword(
       String identifier, String resetToken, String password) async {
     final response =
         await _authService.resetPassword(identifier, resetToken, password);
-    return response['message'] ?? 'Mot de passe réinitialisé';
+    final token = response['token'] as String?;
+    final restaurantRaw = response['restaurant'];
+    if (token != null && token.isNotEmpty && restaurantRaw is Map) {
+      final restaurantData = Map<String, dynamic>.from(restaurantRaw);
+      await _tokenStorage.saveToken(token);
+      await _cache?.saveMerchantAccount(restaurantData);
+      return RestaurantAccount.fromJson(restaurantData);
+    }
+    return null;
   }
 }

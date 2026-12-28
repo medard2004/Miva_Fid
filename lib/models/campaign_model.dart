@@ -42,8 +42,50 @@ class CampaignModel {
   final int draftStep;
 
   bool get isDraft => status == 'draft';
+  bool get isQueued => status == 'queued';
+  bool get isSending => status == 'sending';
+  bool get isFailed => status == 'failed';
+  bool get isPendingDelivery => isQueued || isSending;
   bool get isSent => status == 'sent';
   bool get isScheduled => status == 'scheduled';
+
+  CampaignModel copyWith({
+    String? id,
+    String? merchantId,
+    String? type,
+    String? title,
+    String? message,
+    String? imageUrl,
+    String? recipientType,
+    List<String>? recipientIds,
+    int? recipientsCount,
+    int? deliveredCount,
+    int? failedCount,
+    String? status,
+    DateTime? scheduledAt,
+    DateTime? sentAt,
+    DateTime? createdAt,
+    int? draftStep,
+  }) {
+    return CampaignModel(
+      id: id ?? this.id,
+      merchantId: merchantId ?? this.merchantId,
+      type: type ?? this.type,
+      title: title ?? this.title,
+      message: message ?? this.message,
+      imageUrl: imageUrl ?? this.imageUrl,
+      recipientType: recipientType ?? this.recipientType,
+      recipientIds: recipientIds ?? this.recipientIds,
+      recipientsCount: recipientsCount ?? this.recipientsCount,
+      deliveredCount: deliveredCount ?? this.deliveredCount,
+      failedCount: failedCount ?? this.failedCount,
+      status: status ?? this.status,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      sentAt: sentAt ?? this.sentAt,
+      createdAt: createdAt ?? this.createdAt,
+      draftStep: draftStep ?? this.draftStep,
+    );
+  }
 
   /// Construit une campagne depuis `GET /merchant/campaigns`. Les dates y
   /// arrivent au format SQL comme ISO selon l'origine (colonne brute ou
@@ -54,25 +96,32 @@ class CampaignModel {
       return parsed?.toLocal();
     }
 
+    int asInt(String key, [int fallback = 0]) {
+      final v = json[key];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return int.tryParse(v?.toString() ?? '') ?? fallback;
+    }
+
     return CampaignModel(
-      id: json['id'].toString(),
+      id: (json['id'] ?? '').toString(),
       merchantId: json['merchant_id']?.toString() ?? '',
-      type: json['type'] as String? ?? 'promotion',
-      title: json['title'] as String? ?? '',
-      message: json['message'] as String? ?? '',
-      imageUrl: json['image_url'] as String?,
-      recipientType: json['recipient_type'] as String?,
+      type: json['type']?.toString() ?? 'promotion',
+      title: json['title']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      imageUrl: json['image_url']?.toString(),
+      recipientType: json['recipient_type']?.toString(),
       recipientIds: json['recipient_ids'] is List
           ? (json['recipient_ids'] as List).map((e) => e.toString()).toList()
           : null,
-      recipientsCount: json['recipients_count'] as int? ?? 0,
-      deliveredCount: json['delivered_count'] as int? ?? 0,
-      failedCount: json['failed_count'] as int? ?? 0,
-      status: json['status'] as String? ?? 'draft',
+      recipientsCount: asInt('recipients_count'),
+      deliveredCount: asInt('delivered_count'),
+      failedCount: asInt('failed_count'),
+      status: json['status']?.toString() ?? 'draft',
       scheduledAt: date('scheduled_at'),
       sentAt: date('sent_at'),
       createdAt: date('created_at') ?? DateTime.now(),
-      draftStep: json['draft_step'] as int? ?? 1,
+      draftStep: asInt('draft_step', 1),
     );
   }
 
@@ -87,6 +136,8 @@ class CampaignModel {
       'recipient_type': recipientType,
       'recipient_ids': recipientIds,
       'recipients_count': recipientsCount,
+      'delivered_count': deliveredCount,
+      'failed_count': failedCount,
       'status': status,
       'scheduled_at': scheduledAt?.toUtc().toIso8601String(),
       'sent_at': sentAt?.toUtc().toIso8601String(),

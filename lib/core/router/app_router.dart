@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../api/storage/local_preferences.dart';
+import '../utils/qr_link_helper.dart';
 import '../../features/client/core/router/app_route_observer.dart' as client_router;
 import '../../features/client/core/router/tab_transition_direction.dart';
 import '../../features/client/core/theme/app_motion.dart' as client_motion;
@@ -11,6 +13,7 @@ import '../../features/client/auth/forgot_password_screen.dart' as client_forgot
 import '../../features/client/auth/reset_password_screen.dart';
 import '../../features/client/splash/splash_screen.dart';
 import '../../features/client/providers/app_providers.dart';
+import '../../features/client/providers/app_startup_provider.dart';
 import '../../features/merchant/providers/merchant_auth_provider.dart';
 import '../../features/client/auth/otp_screen.dart';
 import '../../features/client/auth/signup_screen.dart';
@@ -85,6 +88,10 @@ import '../../features/merchant/screens/cashback_settings_screen.dart';
 import '../../features/merchant/screens/change_password_screen.dart';
 import '../../features/merchant/screens/reviews_screen.dart';
 import '../../features/merchant/screens/proximity_notification_screen.dart';
+import '../../features/qr_manager/providers/qr_admin_auth_provider.dart';
+import '../../features/qr_manager/screens/qr_admin_login_screen.dart';
+import '../../features/qr_manager/screens/qr_admin_shell_screen.dart';
+import '../../features/qr_manager/screens/qr_redirect_screen.dart';
 import '../../features/onboarding/screens/forgot_password_screen.dart';
 import '../../features/onboarding/screens/merchant_auth_screen.dart';
 import '../../features/onboarding/screens/merchant_location_map_screen.dart';
@@ -131,6 +138,24 @@ CustomTransitionPage<void> _clientTabFadePage(GoRouterState state, Widget child)
   );
 }
 
+/// Extrait le `code` (ou `qr_token`) d'adhésion depuis les query params de
+/// l'URL (scan appareil photo) ou depuis `state.extra` (scanner intégré).
+String? _extractJoinCode(GoRouterState state) {
+  final queryCode = state.uri.queryParameters['code'];
+  if (queryCode != null && queryCode.trim().isNotEmpty) {
+    return QrLinkHelper.extractQrToken(queryCode);
+  }
+  final extra = state.extra;
+  String? raw;
+  if (extra is Map<String, dynamic>) {
+    raw = extra['code'] as String?;
+  } else if (extra is String) {
+    raw = extra;
+  }
+  if (raw == null || raw.trim().isEmpty) return null;
+  return QrLinkHelper.extractQrToken(raw);
+}
+
 /// Construit l'écran OTP depuis les données `extra` du router.
 ///
 /// L'OTP ne sert plus qu'à la réinitialisation du mot de passe : le seul
@@ -164,7 +189,7 @@ Widget _buildClientResetPasswordScreen(GoRouterState state) {
 
 /// Clé du navigateur racine.
 ///
-/// Nécessaire à [ToastService] et [LoadingOverlayService], qui doivent insérer
+/// Nécessaire à [AppNotificationService] et [LoadingOverlayService], qui doivent insérer
 /// une entrée d'overlay depuis en dehors de l'arbre de widgets (typiquement
 /// depuis un provider, en réponse à une erreur réseau).
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -173,6 +198,10 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 /// en notification que le routeur sait écouter.
 class _AuthRefreshNotifier extends ChangeNotifier {
   _AuthRefreshNotifier(AppRouterRef ref) {
+    ref.listen<AsyncValue<AppStartupState>>(
+      appStartupProvider,
+      (_, __) => notifyListeners(),
+    );
     ref.listen<AuthState>(
       authProvider,
       (previous, next) {
@@ -185,6 +214,15 @@ class _AuthRefreshNotifier extends ChangeNotifier {
       merchantAuthProvider,
       (previous, next) {
         if (previous?.isAuthenticated != next.isAuthenticated) {
+          notifyListeners();
+        }
+      },
+    );
+    ref.listen<QrAdminAuthState>(
+      qrAdminAuthProvider,
+      (previous, next) {
+        if (previous?.isAuthenticated != next.isAuthenticated ||
+            previous?.isInitialized != next.isInitialized) {
           notifyListeners();
         }
       },
@@ -233,6 +271,28 @@ GoRouter appRouter(AppRouterRef ref) {
     refreshListenable: _AuthRefreshNotifier(ref),
     redirect: (context, state) {
       final location = state.matchedLocation;
+
+      // Espace indépendant de gestion des QR codes
+      if (location.startsWith('/qr-admin')) {
+        final qrAuth = ref.read(qrAdminAuthProvider);
+        if (!qrAuth.isInitialized) return null;
+        if (!qrAuth.isAuthenticated && location != '/qr-admin/login') {
+          return '/qr-admin/login';
+        }
+        if (qrAuth.isAuthenticated && location == '/qr-admin/login') {
+          return '/qr-admin';
+        }
+        return null;
+      }
+
+      // Les liens courts de QR codes (/q/:code) gèrent leur propre logique (public vs staff)
+      if (location.startsWith('/q/')) {
+        return null;
+      }
+
+      if (location != '/splash' && ref.read(appStartupProvider).isLoading) {
+        return null;
+      }
 
       // Dashboard marchand : accès protégé par le token Sanctum obtenu à
       // l'inscription/connexion (voir `/auth/merchant/*`), et par la
@@ -298,6 +358,20 @@ GoRouter appRouter(AppRouterRef ref) {
           location.startsWith('/client/legal');
 
       if (!isAuthenticated) {
+        if (location == '/client/onboarding/join') {
+          final rawCode = _extractJoinCode(state);
+          if (rawCode != null && rawCode.isNotEmpty) {
+            ref.read(pendingJoinCodeProvider.notifier).state = rawCode;
+            ref.read(localPreferencesProvider).setPendingJoinCode(rawCode);
+          }
+          // Si le démarrage est encore en cours (lien direct dans la PWA ou le
+          // navigateur), on passe par `/splash` pour restaurer l'éventuelle
+          // session client existante avant de demander une connexion.
+          if (ref.read(appStartupProvider).isLoading) {
+            return '/splash';
+          }
+          return '/client/auth';
+        }
         return isPublicRoute ? null : '/client/auth';
       }
 
@@ -315,7 +389,7 @@ GoRouter appRouter(AppRouterRef ref) {
           location != '/client/reset-password' &&
           location != '/client/otp' &&
           location != '/client/forgot-password') {
-        return '/client/wallet';
+        return postClientAuthRoute(ref);
       }
 
       return null;
@@ -371,7 +445,19 @@ GoRouter appRouter(AppRouterRef ref) {
       ),
       GoRoute(
         path: '/auth/merchant/location/map',
-        pageBuilder: (_, __) => _slide(const MerchantLocationMapScreen()),
+        pageBuilder: (_, state) {
+          final extra = state.extra;
+          double? lat;
+          double? lng;
+          if (extra is Map) {
+            lat = (extra['latitude'] as num?)?.toDouble();
+            lng = (extra['longitude'] as num?)?.toDouble();
+          }
+          return _slide(MerchantLocationMapScreen(
+            initialLatitude: lat,
+            initialLongitude: lng,
+          ));
+        },
       ),
       GoRoute(
         path: '/auth/merchant/step2',
@@ -406,14 +492,7 @@ GoRouter appRouter(AppRouterRef ref) {
       GoRoute(
         path: '/client/onboarding/join',
         builder: (_, state) {
-          final extra = state.extra;
-          String? code;
-          if (extra is Map<String, dynamic>) {
-            code = extra['code'] as String?;
-          } else if (extra is String) {
-            code = extra;
-          }
-          return JoinRestaurantScreen(scannedCode: code);
+          return JoinRestaurantScreen(scannedCode: _extractJoinCode(state));
         },
       ),
 
@@ -460,34 +539,43 @@ GoRouter appRouter(AppRouterRef ref) {
       ),
 
       // ── Client: coquille principale (bottom tab bar) ─────────────────────
-      ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
-        routes: [
-          GoRoute(
-            path: '/client/wallet',
-            pageBuilder: (_, state) => _clientTabFadePage(state, const WalletDashboardScreen()),
-          ),
-          GoRoute(
-            path: '/client/rewards',
-            pageBuilder: (_, state) => _clientTabFadePage(
-              state,
-              RewardsScreen(openRewardId: state.uri.queryParameters['openReward']),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => AppShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/wallet',
+              pageBuilder: (_, state) => _clientTabFadePage(state, const WalletDashboardScreen()),
             ),
-          ),
-          GoRoute(
-            path: '/client/referral',
-            pageBuilder: (_, state) => _clientTabFadePage(state, ReferralScreen(initialCardId: state.uri.queryParameters['cardId'])),
-          ),
-          GoRoute(
-            path: '/client/profile',
-            pageBuilder: (_, state) => _clientTabFadePage(state, const ProfileScreen()),
-          ),
-          GoRoute(
-            path: '/client/settings',
-            pageBuilder: (_, state) =>
-                _clientTabFadePage(state, const client_settings.SettingsScreen()),
-          ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/rewards',
+              pageBuilder: (_, state) => _clientTabFadePage(
+                state,
+                RewardsScreen(openRewardId: state.uri.queryParameters['openReward']),
+              ),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/referral',
+              pageBuilder: (_, state) => _clientTabFadePage(state, ReferralScreen(initialCardId: state.uri.queryParameters['cardId'])),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/client/settings',
+              pageBuilder: (_, state) =>
+                  _clientTabFadePage(state, const client_settings.SettingsScreen()),
+            ),
+          ]),
         ],
+      ),
+
+      GoRoute(
+        path: '/client/profile',
+        pageBuilder: (_, state) => _clientTabFadePage(state, const ProfileScreen()),
       ),
 
       // Détail de carte — fondu + agrandissement depuis son point d'ancrage.
@@ -896,6 +984,21 @@ GoRouter appRouter(AppRouterRef ref) {
       GoRoute(
         path: '/merchant/qrcode',
         pageBuilder: (_, __) => _fade(const QrCodeScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin/login',
+        pageBuilder: (_, __) => _fade(const QrAdminLoginScreen()),
+      ),
+      GoRoute(
+        path: '/qr-admin',
+        pageBuilder: (_, __) => _slide(const QrAdminShellScreen()),
+      ),
+      GoRoute(
+        path: '/q/:code',
+        pageBuilder: (_, state) {
+          final code = state.pathParameters['code'] ?? '';
+          return _fade(QrRedirectScreen(code: code));
+        },
       ),
 
     ],

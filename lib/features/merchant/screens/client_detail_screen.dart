@@ -9,12 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/core/api_exceptions.dart';
 import '../../../core/api/providers/api_providers.dart';
 import '../../../core/cache/offline_cache_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/services/realtime_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_dialog.dart';
-import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/merchant_offline_error_widget.dart';
 import '../../../core/widgets/offline_action_guard.dart';
 import '../../../core/widgets/tier_level_icon.dart';
@@ -133,14 +133,24 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
     final cleanPhone = phone.replaceAll(RegExp(r'[\s\-]'), '');
     final digitsOnly = cleanPhone.replaceAll(RegExp(r'[^\d]'), '');
     if (digitsOnly.length < 8) {
-      if (mounted) AppToast.error(context, 'Numéro de téléphone invalide ou absent');
+      if (mounted) {
+        AppNotificationService.showError(
+          'Numéro de téléphone invalide ou absent',
+          context: context,
+        );
+      }
       return;
     }
     final uri = Uri.parse('tel:$cleanPhone');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else {
-      if (mounted) AppToast.error(context, 'Impossible de passer l\'appel');
+      if (mounted) {
+        AppNotificationService.showError(
+          'Impossible de passer l\'appel',
+          context: context,
+        );
+      }
     }
   }
 
@@ -151,7 +161,10 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
     }
     final currentStamps = (data['stamps_current'] as int?) ?? 0;
     if (currentStamps <= 0) {
-      AppToast.error(context, 'Ce client n\'a aucun tampon à retirer');
+      AppNotificationService.showError(
+        'Ce client n\'a aucun tampon à retirer',
+        context: context,
+      );
       return;
     }
     final confirmed = await AppDialog.confirm(
@@ -168,10 +181,12 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
           .read(clientsNotifierProvider.notifier)
           .removeBonusStamp(data['id'].toString());
       if (!mounted) return;
-      AppToast.success(context, 'Tampon retiré');
+      AppNotificationService.showSuccess('Tampon retiré', context: context);
       _reload();
     } on ApiException catch (e) {
-      if (mounted) AppToast.error(context, e.message);
+      if (mounted) {
+        AppNotificationService.showError(e.message, context: context);
+      }
     }
   }
 
@@ -185,7 +200,12 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
       destructive: true,
     );
     if (!confirmed) return;
-    if (mounted) AppToast.info(context, 'Suspension bientôt disponible');
+    if (mounted) {
+      AppNotificationService.showInfo(
+        'Suspension bientôt disponible',
+        context: context,
+      );
+    }
   }
 
   @override
@@ -408,29 +428,53 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                         ),
                         const SizedBox(height: 12),
 
-                        // 2. ACTION BUTTON: APPELER LE CLIENT
-                        SizedBox(
+                        // 2. ACTION CALL BUTTON (REDESIGNED)
+                        Container(
                           width: double.infinity,
-                          height: 46,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
                           child: ElevatedButton.icon(
                             onPressed: () => _makeCall(clientPhone),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               elevation: 0,
+                              minimumSize: const Size.fromHeight(50),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            icon: const Icon(LucideIcons.phone,
-                                size: 16, color: Colors.white),
-                            label: Text(
-                              clientPhone.isNotEmpty ? 'Appeler ($clientPhone)' : 'Appeler le client',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                            icon: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                LucideIcons.phone,
+                                size: 16,
                                 color: Colors.white,
                               ),
+                            ),
+                            label: Text(
+                              clientPhone.isNotEmpty
+                                  ? 'Appeler le client ($clientPhone)'
+                                  : 'Appeler le client',
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                                color: Colors.white,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
@@ -672,7 +716,10 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
         setState(() {
           _isHistoryLoadingMore = false;
         });
-        AppToast.error(context, "Impossible de charger la suite de l'historique");
+        AppNotificationService.showError(
+          "Impossible de charger la suite de l'historique",
+          context: context,
+        );
       }
     }
   }

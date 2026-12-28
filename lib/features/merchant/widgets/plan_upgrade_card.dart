@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_toast.dart';
 import '../../../l10n/gen/app_localizations.dart';
 
 class PlanUpgradeCard extends StatelessWidget {
@@ -42,7 +42,10 @@ class PlanUpgradeCard extends StatelessWidget {
               backgroundColor: Colors.white,
               textColor: AppColors.merchant,
               icon: LucideIcons.arrowRight,
-              onPressed: () => AppToast.info(context, t.merchantPlanUpgradeToast)),
+              onPressed: () => AppNotificationService.showInfo(
+                    t.merchantPlanUpgradeToast,
+                    context: context,
+                  )),
         ],
       ),
     );

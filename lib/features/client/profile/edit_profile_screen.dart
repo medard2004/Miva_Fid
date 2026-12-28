@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:miva_fid/core/errors/app_error.dart';
 import 'package:miva_fid/core/errors/error_messages.dart';
 import 'package:miva_fid/core/errors/form_error_handler.dart';
+import 'package:miva_fid/core/services/image_upload_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/core/widgets/offline_action_guard.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -32,17 +35,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
     with FormErrorHandler {
   Future<void> _pickAvatar() async {
     if (!OfflineActionGuard.checkCanPerform(context, ref)) return;
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
+    PickedImageData? picked;
+    try {
+      picked = await ImageUploadService.pickAndCropImage(
+        context,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+    } on ImageValidationException catch (e) {
+      if (mounted) AppNotificationService.showError(e.message);
+      return;
+    }
     if (picked == null || !mounted) return;
 
     try {
+      final xFile = XFile.fromData(
+        picked.bytes,
+        name: picked.filename,
+        path: picked.path,
+      );
       await runGuarded(
-        () => ref.read(authProvider.notifier).updateAvatar(picked),
+        () => ref.read(authProvider.notifier).updateAvatar(xFile),
         useOverlay: true,
       );
       if (mounted) showSuccessToast(ErrorMessages.avatarUpdateSuccess);
@@ -237,7 +252,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileFullName,
                       value: user?.fullName ?? t.editProfileNotSet,
                       isIncomplete: user?.fullName == null || user!.fullName.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/name'),
+                      onTap: () => context.go('/client/profile/edit/name'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -245,7 +260,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileBirthDate,
                       value: birthDateLabel,
                       isIncomplete: user?.birthDate == null,
-                      onTap: () => context.push('/client/profile/edit/birthdate'),
+                      onTap: () => context.go('/client/profile/edit/birthdate'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -253,7 +268,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileEmail,
                       value: user?.email ?? t.editProfileNotSet,
                       isIncomplete: user?.email == null || user!.email!.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/email'),
+                      onTap: () => context.go('/client/profile/edit/email'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -261,7 +276,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileCountry,
                       value: user?.country ?? t.editProfileNotSet,
                       isIncomplete: user?.country == null || user!.country!.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/country'),
+                      onTap: () => context.go('/client/profile/edit/country'),
                     ),
                     Divider(height: 1, color: AppColors.border),
                     _ModernInfoRow(
@@ -269,7 +284,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
                       label: t.editProfileCity,
                       value: user?.city ?? t.editProfileNotSet,
                       isIncomplete: user?.city == null || user!.city!.isEmpty,
-                      onTap: () => context.push('/client/profile/edit/city'),
+                      onTap: () => context.go('/client/profile/edit/city'),
                     ),
                   ],
                 ),

@@ -535,7 +535,7 @@ class _LockedRewardCard extends StatelessWidget {
     final unitLabel = item.mechanic == LoyaltyMechanic.stamps ? 'tampons' : 'points';
 
     return AppTapScale(
-      onTap: () => context.push('/client/card/${item.cardId}'),
+      onTap: () => context.go('/client/card/${item.cardId}'),
       scaleDown: 0.98,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),

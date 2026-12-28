@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:miva_fid/core/utils/loading_overlay_service.dart';
 import 'package:miva_fid/core/widgets/app_dialog.dart';
+import 'package:miva_fid/core/widgets/app_download_section.dart';
 import 'package:miva_fid/core/widgets/header_mode_switcher.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -37,6 +38,38 @@ class SettingsScreen extends ConsumerWidget {
       await ref.read(authProvider.notifier).signOut();
       await LoadingOverlayService.hide();
       if (context.mounted) context.go('/client/auth');
+    }
+  }
+
+  Future<void> _confirmDeleteAccount(
+      BuildContext context, WidgetRef ref) async {
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: 'Supprimer mon compte',
+      message:
+          'Cette action est définitive : vos cartes de fidélité, points, récompenses et données personnelles seront supprimés.',
+      confirmLabel: 'Supprimer définitivement',
+      cancelLabel: 'Annuler',
+      destructive: true,
+      icon: LucideIcons.trash2,
+    );
+
+    if (confirmed && context.mounted) {
+      LoadingOverlayService.show(message: 'Suppression du compte...');
+      final ok = await ref.read(authProvider.notifier).deleteAccount();
+      await LoadingOverlayService.hide();
+      if (!context.mounted) return;
+      if (ok) {
+        context.go('/client/auth');
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Impossible de supprimer le compte pour le moment. Réessayez ou contactez digitalvisiontg@gmail.com.',
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -81,7 +114,7 @@ class SettingsScreen extends ConsumerWidget {
                   // ── Carte Profil Utilisateur ──────────────────────────
                   if (user != null) ...[
                     GestureDetector(
-                      onTap: () => context.push('/client/profile/edit'),
+                      onTap: () => context.go('/client/profile/edit'),
                       child: Container(
                         decoration: BoxDecoration(
                           color: AppColors.surfaceCard,
@@ -212,16 +245,18 @@ class SettingsScreen extends ConsumerWidget {
                         icon: LucideIcons.userRoundPen,
                         iconColor: const Color(0xFF3B82F6),
                         title: t.profileEditProfile,
-                        onTap: () => context.push('/client/profile/edit'),
-                      ),
-                      _SettingNavigationRow(
-                        icon: LucideIcons.shieldCheck,
-                        iconColor: const Color(0xFF10B981),
-                        title: t.editProfileSecurity,
-                        onTap: () =>
-                            context.push('/client/profile/verify-password'),
+                        onTap: () => context.go('/client/profile/edit'),
                         isLast: true,
                       ),
+                      // Auth client uniquement OAuth (Google / Apple) : pas de mot de passe à modifier.
+                      // _SettingNavigationRow(
+                      //   icon: LucideIcons.shieldCheck,
+                      //   iconColor: const Color(0xFF10B981),
+                      //   title: t.editProfileSecurity,
+                      //   onTap: () =>
+                      //       context.push('/client/profile/verify-password'),
+                      //   isLast: true,
+                      // ),
                     ],
                   ),
 
@@ -237,14 +272,14 @@ class SettingsScreen extends ConsumerWidget {
                         iconColor: const Color(0xFFF59E0B),
                         title: t.settingsNotifications,
                         onTap: () =>
-                            context.push('/client/settings/notifications'),
+                            context.go('/client/settings/notifications'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.languages,
                         iconColor: const Color(0xFF6366F1),
                         title: t.settingsLanguage,
                         valueBadge: languageLabel,
-                        onTap: () => context.push('/client/settings/language'),
+                        onTap: () => context.go('/client/settings/language'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.palette,
@@ -252,7 +287,7 @@ class SettingsScreen extends ConsumerWidget {
                         title: t.settingsAppearance,
                         valueBadge: themeModeLabel,
                         onTap: () =>
-                            context.push('/client/settings/appearance'),
+                            context.go('/client/settings/appearance'),
                         isLast: true,
                       ),
                     ],
@@ -269,31 +304,39 @@ class SettingsScreen extends ConsumerWidget {
                         icon: LucideIcons.helpCircle,
                         iconColor: const Color(0xFF8B5CF6),
                         title: 'Centre d\'aide',
-                        onTap: () => context.push('/client/settings/help'),
+                        onTap: () => context.go('/client/settings/help'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.headset,
                         iconColor: const Color(0xFF06B6D4),
                         title: t.settingsContactUs,
-                        onTap: () => context.push('/client/support/contact'),
+                        onTap: () => context.go('/client/support/contact'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.bug,
                         iconColor: const Color(0xFFEF4444),
                         title: t.settingsReportBug,
-                        onTap: () => context.push('/client/support/report-bug'),
+                        onTap: () => context.go('/client/support/report-bug'),
                       ),
                       _SettingNavigationRow(
                         icon: LucideIcons.info,
                         iconColor: const Color(0xFF64748B),
                         title: 'À propos de MivaFid',
-                        onTap: () => context.push('/client/settings/about'),
+                        onTap: () => context.go('/client/settings/about'),
                         isLast: true,
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+
+                  // ── TÉLÉCHARGER LES APPLICATIONS ──────────────────────
+                  const AppDownloadSection(
+                    primaryTarget: AppDownloadTarget.client,
+                    showBoth: true,
+                  ),
+
+                  const SizedBox(height: 28),
 
                   // ── BOUTON DÉCONNEXION ────────────────────────────────
                   AppButton(
@@ -303,6 +346,24 @@ class SettingsScreen extends ConsumerWidget {
                     fullWidth: true,
                     height: 50,
                     onTap: () => _confirmSignOut(context, ref, t),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => _confirmDeleteAccount(context, ref),
+                      icon: const Icon(
+                        LucideIcons.trash2,
+                        size: 16,
+                        color: AppColors.error,
+                      ),
+                      label: Text(
+                        'Supprimer mon compte',
+                        style: AppTextStyles.bodySmall(color: AppColors.error)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
                 ],
               ),

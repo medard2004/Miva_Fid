@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config/legal_constants.dart';
+import '../../../core/config/support_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
@@ -11,12 +12,13 @@ import '../../client/providers/settings_provider.dart';
 class SupportHubScreen extends ConsumerWidget {
   const SupportHubScreen({super.key});
 
-  Future<void> _launchWhatsApp() async {
-    final uri = Uri.parse('https://wa.me/22890123456?text=Bonjour%20Miva-Fid,%20j\'ai%20besoin%20d\'aide.');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
+  Future<void> _launchWhatsApp() => SupportConstants.openWhatsApp(
+        message: "Bonjour Miva-Fid, je suis commerçant et j'ai besoin d'aide.",
+      );
+
+  Future<void> _launchEmail() => SupportConstants.openEmail(
+        subject: "Support commerçant MivaFid",
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,14 +57,19 @@ class SupportHubScreen extends ConsumerWidget {
                   onTap: _launchWhatsApp,
                 ),
                 _buildMenuItem(
+                  icon: LucideIcons.mail,
+                  label: 'Support par Email',
+                  onTap: _launchEmail,
+                ),
+                _buildMenuItem(
                   icon: LucideIcons.shieldCheck,
                   label: t.merchantMoreLegalPrivacy,
-                  onTap: () => context.push('/merchant/legal/privacy'),
+                  onTap: LegalConstants.openPrivacyPolicy,
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.fileText,
                   label: t.merchantMoreLegalTerms,
-                  onTap: () => context.push('/merchant/legal/terms'),
+                  onTap: LegalConstants.openTermsOfUse,
                 ),
               ]),
             ],

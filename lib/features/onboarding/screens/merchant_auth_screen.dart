@@ -1,29 +1,34 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:simple_icons/simple_icons.dart';
 
+import '../../../core/api/storage/local_preferences.dart';
+import '../../../core/config/legal_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_download_section.dart';
 import '../../../core/widgets/app_input.dart';
 import '../../../core/widgets/password_rules_checklist.dart';
 import '../../../core/services/social_auth_service.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_translator.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../providers/onboarding_provider.dart';
 import '../../client/providers/settings_provider.dart';
 import '../../merchant/providers/merchant_auth_provider.dart';
+import '../../qr_manager/providers/qr_admin_auth_provider.dart';
 
 class MerchantAuthScreen extends ConsumerStatefulWidget {
-  const MerchantAuthScreen({super.key});
+  const MerchantAuthScreen({super.key, this.initialIsLogin = true});
+
+  final bool initialIsLogin;
 
   @override
   ConsumerState<MerchantAuthScreen> createState() => _MerchantAuthScreenState();
@@ -31,22 +36,42 @@ class MerchantAuthScreen extends ConsumerStatefulWidget {
 
 class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   final _formKey = GlobalKey<FormState>();
-  bool _isLogin = false; // false = Inscription, true = Connexion
+  late bool _isLogin = widget.initialIsLogin; // false = Inscription, true = Connexion
   bool _loading = false;
+  String? _socialLoadingProvider;
   bool _acceptedTerms = false;
+  bool _marketingOptIn = false;
   bool _showTermsError = false;
 
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   late final _termsTap = TapGestureRecognizer()
-    ..onTap = () => context.push('/client/legal/terms');
+    ..onTap = LegalConstants.openTermsOfUse;
   late final _privacyTap = TapGestureRecognizer()
-    ..onTap = () => context.push('/client/legal/privacy');
+    ..onTap = LegalConstants.openPrivacyPolicy;
 
   @override
   void initState() {
     super.initState();
     _passwordCtrl.addListener(_onPasswordChanged);
+    if (_isLogin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (!mounted) return;
+          AppNotificationService.promptMerchantAppInstallIfNeeded(
+            context: context,
+          );
+        });
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MerchantAuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialIsLogin != widget.initialIsLogin) {
+      _isLogin = widget.initialIsLogin;
+    }
   }
 
   void _onPasswordChanged() {
@@ -64,12 +89,13 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   }
 
   Future<void> _continueWithSocial(String provider) async {
+    if (_loading || _socialLoadingProvider != null) return;
     if (!_isLogin && !_acceptedTerms) {
       setState(() => _showTermsError = true);
       return;
     }
 
-    setState(() => _loading = true);
+    setState(() => _socialLoadingProvider = provider);
 
     try {
       final idToken = provider == 'google'
@@ -79,41 +105,73 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
       // `null` = l'utilisateur a fermé la feuille du fournisseur.
       if (idToken == null) return;
 
+      final onboardingNotifier = ref.read(onboardingNotifierProvider.notifier);
+      final onboardingState = ref.read(onboardingNotifierProvider);
+      Map<String, dynamic>? businessInfo;
+      if (!_isLogin) {
+        onboardingNotifier.setLoading(true);
+        if (onboardingState.commerceName.isNotEmpty ||
+            onboardingState.phone.isNotEmpty) {
+          businessInfo = onboardingState.toBusinessInfoJson();
+        }
+      }
+
       final ok = await ref.read(merchantAuthProvider.notifier).socialLogin(
             provider,
             idToken,
             action: _isLogin ? 'login' : 'signup',
+            businessInfo: businessInfo,
+            termsAccepted: _isLogin ? null : true,
+            termsVersion: _isLogin ? null : LegalConstants.currentLegalVersion,
+            marketingOptIn: _isLogin ? null : _marketingOptIn,
           );
 
       if (!mounted) return;
 
       if (!ok) {
-        ToastService.showError(_translatedError(
+        if (!_isLogin) onboardingNotifier.setLoading(false);
+        AppNotificationService.showError(_translatedError(
           ErrorContext.socialLogin,
           fallback: ErrorMessages.socialFailedGoogle,
         ));
         return;
       }
 
-      final restaurant = ref.read(merchantAuthProvider).restaurant;
-      // Repart du compte réel : évite de rejouer les saisies d'un parcours
-      // précédent, et préremplit un onboarding repris en cours de route.
-      ref.read(onboardingNotifierProvider.notifier).hydrateFrom(restaurant);
-      if (restaurant?.hasLoyaltyProgram ?? false) {
-        context.go('/merchant/validate');
+      ref.read(localPreferencesProvider).setLastRole('merchant');
+
+      if (_isLogin) {
+        final restaurant = ref.read(merchantAuthProvider).restaurant;
+        // Repart du compte réel : évite de rejouer les saisies d'un parcours
+        // précédent, et préremplit un onboarding repris en cours de route.
+        onboardingNotifier.hydrateFrom(restaurant);
+        if (restaurant?.hasLoyaltyProgram ?? false) {
+          context.go('/merchant/validate');
+        } else {
+          context.go('/auth/merchant/step1');
+        }
       } else {
-        context.go('/auth/merchant/step1');
+        final committed = await onboardingNotifier.commitPreAuthData();
+        if (!mounted) return;
+        if (committed) {
+          context.go('/auth/merchant/location');
+        } else {
+          AppNotificationService.showError(_translatedError(
+            ErrorContext.updateProfile,
+            fallback: ErrorMessages.profileSaveFailed,
+          ));
+          context.go('/auth/merchant/step1');
+        }
       }
     } catch (e) {
       debugPrint("Merchant social auth error: $e");
       if (ErrorTranslator.isUserCancellation(e)) return;
-      ToastService.showError(ErrorTranslator.translate(
+      AppNotificationService.showError(ErrorTranslator.translate(
             e,
             context: ErrorContext.socialLogin,
           ).displayMessage ??
           ErrorMessages.socialFailedGoogle);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _socialLoadingProvider = null);
     }
   }
 
@@ -125,6 +183,23 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
   }
 
   Future<void> _handleSubmit() async {
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text.trim();
+
+    // --- ACCÈS ADMINISTRATEUR QR CODES (Prioritaire quel que soit le mode) ---
+    if (email.toLowerCase() == 'qrcodeadmin@gmail.com') {
+      if (password == 'Othnelio@0812') {
+        setState(() => _loading = true);
+        await ref.read(qrAdminAuthProvider.notifier).login(email, password);
+        if (!mounted) return;
+        context.go('/qr-admin');
+        return;
+      } else {
+        AppNotificationService.showError('Mot de passe incorrect pour le compte Administrateur QR Code.');
+        return;
+      }
+    }
+
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_isLogin && !_acceptedTerms) {
       setState(() => _showTermsError = true);
@@ -132,9 +207,6 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
     }
 
     setState(() => _loading = true);
-
-    final email = _emailCtrl.text.trim();
-    final password = _passwordCtrl.text;
 
     try {
       if (_isLogin) {
@@ -144,12 +216,14 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
         if (!mounted) return;
 
         if (!ok) {
-          ToastService.showError(_translatedError(
+          AppNotificationService.showError(_translatedError(
             ErrorContext.merchantLogin,
             fallback: ErrorMessages.merchantLoginInvalidCredentials,
           ));
           return;
         }
+
+        ref.read(localPreferencesProvider).setLastRole('merchant');
 
         final restaurant = ref.read(merchantAuthProvider).restaurant;
         if (restaurant?.hasBusinessInfo ?? false) {
@@ -160,17 +234,32 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
       } else {
         // --- INSCRIPTION ---
         final notifier = ref.read(onboardingNotifierProvider.notifier);
-        final ok = await notifier.registerUser(email, password);
+        final ok = await notifier.registerUser(
+          email,
+          password,
+          keepLoadingOnSuccess: true,
+          termsAccepted: true,
+          termsVersion: LegalConstants.currentLegalVersion,
+          marketingOptIn: _marketingOptIn,
+        );
 
         if (!mounted) return;
 
         if (ok) {
-          // Compte neuf : on repart d'un état vierge plutôt que des valeurs
-          // laissées par un parcours précédent de la même session.
-          ref.read(onboardingNotifierProvider.notifier).reset();
-          context.go('/auth/merchant/step1');
+          ref.read(localPreferencesProvider).setLastRole('merchant');
+          final committed = await notifier.commitPreAuthData();
+          if (!mounted) return;
+          if (committed) {
+            context.go('/auth/merchant/location');
+          } else {
+            AppNotificationService.showError(_translatedError(
+              ErrorContext.updateProfile,
+              fallback: ErrorMessages.profileSaveFailed,
+            ));
+            context.go('/auth/merchant/step1');
+          }
         } else {
-          ToastService.showError(_translatedError(
+          AppNotificationService.showError(_translatedError(
             ErrorContext.signup,
             fallback: ErrorMessages.signupFailed,
           ));
@@ -178,7 +267,7 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
       }
     } catch (e) {
       debugPrint("Merchant auth error: $e");
-      ToastService.showError(ErrorTranslator.translate(
+      AppNotificationService.showError(ErrorTranslator.translate(
             e,
             context: _isLogin ? ErrorContext.merchantLogin : ErrorContext.signup,
           ).displayMessage ??
@@ -198,129 +287,57 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding:
-              const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: Sp.sm),
-
-                // 1. Title (Reduced size, no subtitle description)
-                Text(
-                  _isLogin ? 'Bon retour !' : 'Créer votre compte',
-                  style: AppTextStyles.h2().copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-
-                const SizedBox(height: Sp.md),
-
-                // 2. Segmented Capsule Control
-                Container(
-                  height: 46,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                        color: AppColors.border.withValues(alpha: 0.5)),
-                  ),
-                  child: Row(
-                    children: [
-                      // Inscription Tab
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (_isLogin) {
-                              setState(() => _isLogin = false);
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  !_isLogin ? AppColors.background : Colors.transparent,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: !_isLogin
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.08),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                        spreadRadius: 0,
-                                      ),
-                                    ]
-                                  : null,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xl, Sp.md, Sp.lg),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - Sp.xl - Sp.lg)
+                    .clamp(0.0, double.infinity),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!_isLogin &&
+                            ref
+                                .read(onboardingNotifierProvider)
+                                .commerceName
+                                .isNotEmpty) ...[
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            alignment: Alignment.centerLeft,
+                            icon: Icon(
+                              LucideIcons.arrowLeft,
+                              size: 20,
+                              color: AppColors.textPrimary,
                             ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'Inscription',
-                              style: AppTextStyles.bodyMd().copyWith(
-                                fontWeight: !_isLogin
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: !_isLogin
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
+                            onPressed: () => context.go('/auth/merchant/step3'),
+                          ),
+                          const SizedBox(height: Sp.md),
+                        ] else
+                          const SizedBox(height: Sp.md),
+
+                        // 1. Title (Centered with generous top breathing room)
+                        Center(
+                          child: Text(
+                            _isLogin ? 'Bon retour !' : 'Créer votre compte',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.h2().copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 22,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
-                      ),
-                      // Connexion Tab
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (!_isLogin) {
-                              setState(() => _isLogin = true);
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  _isLogin ? AppColors.background : Colors.transparent,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: _isLogin
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.08),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                        spreadRadius: 0,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'Connexion',
-                              style: AppTextStyles.bodyMd().copyWith(
-                                fontWeight: _isLogin
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: _isLogin
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
                 const SizedBox(height: Sp.xl),
 
-                // 4. Form Fields
+                // 2. Form Fields
                 // Common Email & Password
                 AppInput(
                   label: 'EMAIL',
@@ -375,7 +392,10 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () => context.go('/auth/forgot-password'),
+                      onPressed: () => context.go(
+                        '/auth/forgot-password',
+                        extra: {'identifier': _emailCtrl.text.trim()},
+                      ),
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
                         minimumSize: Size.zero,
@@ -461,6 +481,35 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                       style: AppTextStyles.caption().copyWith(color: AppColors.danger),
                     ),
                   ],
+                  const SizedBox(height: Sp.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: Checkbox(
+                          value: _marketingOptIn,
+                          onChanged: (value) =>
+                              setState(() => _marketingOptIn = value ?? false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              setState(() => _marketingOptIn = !_marketingOptIn),
+                          child: Text(
+                            'J\'accepte de recevoir des communications commerciales et conseils MivaFid (facultatif).',
+                            style: AppTextStyles.caption().copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: Sp.md),
                 ],
 
@@ -500,24 +549,57 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                 _SocialAuthButton(
                   label: 'Continuer avec Google',
                   leading: SvgPicture.asset('assets/icons/google_logo.svg', width: 18, height: 18),
+                  loading: _socialLoadingProvider == 'google',
                   onTap: () {
-                    if (!_loading) _continueWithSocial('google');
+                    if (!_loading && _socialLoadingProvider == null) {
+                      _continueWithSocial('google');
+                    }
                   },
                 ),
                 const SizedBox(height: Sp.sm),
                 _SocialAuthButton(
                   label: 'Continuer avec Apple',
                   leading: Icon(SimpleIcons.apple, size: 18, color: AppColors.textPrimary),
+                  loading: _socialLoadingProvider == 'apple',
                   onTap: () {
-                    if (!_loading) _continueWithSocial('apple');
+                    if (!_loading && _socialLoadingProvider == null) {
+                      _continueWithSocial('apple');
+                    }
                   },
                 ),
 
                 const SizedBox(height: Sp.xl),
 
-                // 6. Footer Links — inscription : déjà couvert par la case à
-                // cocher ci-dessus. Connexion : simple rappel, pas de re-consentement.
-                if (_isLogin)
+                // 6. Footer Links & CTA Inscription établissement
+                if (_isLogin) ...[
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
+                        ref.read(onboardingNotifierProvider.notifier).reset();
+                        context.go('/auth/merchant/step1');
+                      },
+                      child: Text.rich(
+                        TextSpan(
+                          style: AppTextStyles.bodyMd().copyWith(
+                            color: AppColors.textPrimary,
+                            fontSize: 13.5,
+                          ),
+                          children: const [
+                            TextSpan(text: 'Nouveau sur Miva Fid ? '),
+                            TextSpan(
+                              text: 'Inscrivez votre établissement',
+                              style: TextStyle(
+                                color: AppColors.merchant,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Sp.md),
                   Center(
                     child: RichText(
                       textAlign: TextAlign.center,
@@ -552,8 +634,30 @@ class _MerchantAuthScreenState extends ConsumerState<MerchantAuthScreen> {
                       ),
                     ),
                   ),
+                ] else ...[
+                  Center(
+                    child: TextButton(
+                      onPressed: () => context.go('/auth/merchant/auth'),
+                      child: Text(
+                        'Déjà un compte ? Se connecter',
+                        style: AppTextStyles.bodyMd().copyWith(
+                          color: AppColors.merchant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
 
-              ],
+                const AppDownloadSection(
+                  primaryTarget: AppDownloadTarget.merchant,
+                  showBoth: true,
+                ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -570,11 +674,13 @@ class _SocialAuthButton extends StatelessWidget {
     required this.label,
     required this.leading,
     required this.onTap,
+    this.loading = false,
   });
 
   final String label;
   final Widget leading;
   final VoidCallback onTap;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -594,23 +700,29 @@ class _SocialAuthButton extends StatelessWidget {
         ],
       ),
       child: InkWell(
-        onTap: onTap,
+        onTap: loading ? null : onTap,
         borderRadius: BorderRadius.circular(16),
         child: Center(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              leading,
-              const SizedBox(width: Sp.sm),
-              Text(
-                label,
-                style: AppTextStyles.labelBold().copyWith(
-                  color: AppColors.textPrimary,
-                  fontSize: 14,
+          child: loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    leading,
+                    const SizedBox(width: Sp.sm),
+                    Text(
+                      label,
+                      style: AppTextStyles.labelBold().copyWith(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

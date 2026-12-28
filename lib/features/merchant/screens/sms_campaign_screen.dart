@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import 'dart:async';
 
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../core/services/realtime_service.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/merchant_offline_error_widget.dart';
@@ -15,8 +17,9 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../../models/campaign_model.dart';
 import '../../client/providers/settings_provider.dart';
 import '../providers/merchant_auth_provider.dart';
-import '../providers/merchant_provider.dart';
 import '../providers/sms_provider.dart';
+import '../widgets/merchant_notification_bell_button.dart';
+import 'merchant_shell.dart';
 
 /// Libellé affiché pour un `recipient_type` de campagne — partagé entre la
 /// liste ([SmsCampaignScreen]) et le détail (`SmsCampaignDetailScreen`) pour
@@ -47,12 +50,26 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
   bool _showArchived = false;
   int _visibleLimit = 15;
   StreamSubscription? _campaignSub;
+  Timer? _realtimeDebounce;
 
   @override
   void initState() {
     super.initState();
     _campaignSub = RealtimeService.instance.onCampaignUpdated.listen((_) {
-      if (mounted) {
+      if (!mounted) return;
+      _realtimeDebounce?.cancel();
+      _realtimeDebounce = Timer(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
+        unawaited(
+          ref.read(smsNotifierProvider.notifier).refresh().catchError((Object e) {
+            debugPrint('[sms_campaign_screen] Refresh realtime ignoré: $e');
+          }),
+        );
+      });
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(smsNotifierProvider).hasError) {
         ref.invalidate(smsNotifierProvider);
       }
     });
@@ -60,17 +77,28 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 
   @override
   void dispose() {
+    _realtimeDebounce?.cancel();
     _campaignSub?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = ref.watch(merchantAuthProvider).restaurant;
-    final isFcmSuspended = restaurant?.isFcmSuspended ?? false;
-    final fcmSuspensionReason = restaurant?.fcmSuspensionReason;
+    ref.listen<int>(merchantTabIndexProvider, (previous, next) {
+      if (next == 3 && previous != 3 && ref.read(smsNotifierProvider).hasError) {
+        ref.invalidate(smsNotifierProvider);
+      }
+    });
 
-    final merchant = ref.watch(merchantNotifierProvider).value;
+    final (isFcmSuspended, fcmSuspensionReason) = ref.watch(
+      merchantAuthProvider.select(
+        (s) => (
+          s.restaurant?.isFcmSuspended ?? false,
+          s.restaurant?.fcmSuspensionReason,
+        ),
+      ),
+    );
+
     final smsAsync = _showArchived
         ? ref.watch(archivedCampaignsProvider)
         : ref.watch(smsNotifierProvider);
@@ -114,7 +142,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   InkWell(
                     onTap: isFcmSuspended
                         ? () {
-                            ToastService.showError(
+                            AppNotificationService.showError(
                               fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                                   ? 'Service suspendu : $fcmSuspensionReason'
                                   : 'Le service de notifications FCM est temporairement indisponible.',
@@ -139,41 +167,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => context.push('/merchant/more/notifications'),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Icon(
-                            LucideIcons.bell,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF59E0B),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const MerchantNotificationBellButton(size: 36),
                 ],
               ),
             ),
@@ -184,7 +178,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   if (_showArchived) {
                     return ref.refresh(archivedCampaignsProvider.future);
                   }
-                  return ref.refresh(smsNotifierProvider.future);
+                  return ref.read(smsNotifierProvider.notifier).refresh();
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -253,7 +247,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                       ],
 
                       // ── 3 KPI STAT CARDS ROW ─────────────────────────────────────
-                      _buildKpiRow(smsAsync, merchant?.smsRemaining),
+                      _buildKpiRow(smsAsync),
                 const SizedBox(height: 20),
 
                 // ── SECTION HISTORIQUE ───────────────────────────────────────
@@ -374,7 +368,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                   error: (err, _) => MerchantOfflineErrorWidget(
                     error: err,
                     title: 'Campagnes indisponibles',
-                    onRetry: () => ref.invalidate(smsNotifierProvider),
+                    onRetry: () => ref.invalidate(
+                      _showArchived
+                          ? archivedCampaignsProvider
+                          : smsNotifierProvider,
+                    ),
                   ),
                   data: (campaigns) {
                     if (campaigns.isEmpty) {
@@ -431,10 +429,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                         await ref
                                             .read(smsNotifierProvider.notifier)
                                             .deleteCampaign(visibleCampaigns[i].id);
-                                        ToastService.showSuccess('Campagne supprimée');
+                                        AppNotificationService.showSuccess('Campagne supprimée');
                                         return true;
                                       } catch (e) {
-                                        ToastService.showError('Erreur: $e');
+                                        final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+                                        AppNotificationService.showError(err.displayMessage ?? 'Impossible de supprimer la campagne.');
                                         return false;
                                       }
                                     }
@@ -476,10 +475,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                         await ref
                                             .read(smsNotifierProvider.notifier)
                                             .archive(visibleCampaigns[i].id);
-                                        ToastService.showSuccess('Campagne archivée');
+                                        AppNotificationService.showSuccess('Campagne archivée');
                                         return true;
                                       } catch (e) {
-                                        ToastService.showError('Erreur: $e');
+                                        final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+                                        AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'archiver la campagne.');
                                         return false;
                                       }
                                     } else {
@@ -496,10 +496,11 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                           await ref
                                               .read(smsNotifierProvider.notifier)
                                               .deleteCampaign(visibleCampaigns[i].id);
-                                          ToastService.showSuccess('Campagne supprimée');
+                                          AppNotificationService.showSuccess('Campagne supprimée');
                                           return true;
                                         } catch (e) {
-                                          ToastService.showError('Erreur: $e');
+                                          final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+                                          AppNotificationService.showError(err.displayMessage ?? 'Impossible de supprimer la campagne.');
                                           return false;
                                         }
                                       }
@@ -558,12 +559,24 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                   child: _buildCampaignCard(visibleCampaigns[i]),
                                 ),
                         ],
-                        if (campaigns.length > _visibleLimit)
+                        if (campaigns.length > _visibleLimit ||
+                            (!_showArchived &&
+                                ref.read(smsNotifierProvider.notifier).hasMore))
                           Padding(
                             padding: const EdgeInsets.only(top: 14, bottom: 6),
                             child: Center(
                               child: InkWell(
-                                onTap: () => setState(() => _visibleLimit += 15),
+                                onTap: () {
+                                  setState(() => _visibleLimit += 15);
+                                  if (!_showArchived) {
+                                    final notifier =
+                                        ref.read(smsNotifierProvider.notifier);
+                                    if (_visibleLimit >= campaigns.length &&
+                                        notifier.hasMore) {
+                                      unawaited(notifier.loadMore());
+                                    }
+                                  }
+                                },
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -580,7 +593,9 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                                           size: 15, color: Color(0xFF5B50EC)),
                                       const SizedBox(width: 6),
                                       Text(
-                                        'Voir plus (${campaigns.length - _visibleLimit} restante${campaigns.length - _visibleLimit > 1 ? 's' : ''})',
+                                        campaigns.length > _visibleLimit
+                                            ? 'Voir plus (${campaigns.length - _visibleLimit} restante${campaigns.length - _visibleLimit > 1 ? 's' : ''})'
+                                            : 'Charger plus',
                                         style: const TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w700,
@@ -608,9 +623,8 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 );
   }
 
-  Widget _buildKpiRow(
-      AsyncValue<List<CampaignModel>> smsAsync, int? smsRemaining) {
-    final campaigns = smsAsync.value ?? const <CampaignModel>[];
+  Widget _buildKpiRow(AsyncValue<List<CampaignModel>> smsAsync) {
+    final campaigns = smsAsync.valueOrNull ?? const <CampaignModel>[];
     final sentCount = campaigns.where((c) => c.isSent).length;
     final reached = campaigns.fold<int>(0, (sum, c) => sum + c.recipientsCount);
 
@@ -626,8 +640,8 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: _buildKpiBox(
-            value: '${smsRemaining ?? 0}',
-            label: 'Solde SMS',
+            value: '∞',
+            label: 'Quota SMS',
           ),
         ),
       ],
@@ -635,11 +649,31 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
   }
 
   Widget _buildCampaignCard(CampaignModel camp) {
-    final isPlanned = !camp.isSent && !camp.isDraft;
+    final isLocal = camp.id.startsWith('local_');
+    final isPlanned = camp.isScheduled;
     final isDraft = camp.isDraft;
-    final status = isDraft 
-        ? 'Brouillon' 
-        : (camp.isScheduled ? 'Planifiée' : 'Envoyée');
+    final isPending = camp.isPendingDelivery;
+    final isFailed = camp.isFailed;
+
+    final String status;
+    final Color statusColor;
+    if (isFailed) {
+      status = 'Échec • Réessayer';
+      statusColor = const Color(0xFFDC2626);
+    } else if (isPending) {
+      status = 'En file';
+      statusColor = const Color(0xFF5B50EC);
+    } else if (isDraft) {
+      status = 'Brouillon';
+      statusColor = AppColors.textSecondary;
+    } else if (isPlanned) {
+      status = 'Planifiée';
+      statusColor = const Color(0xFFD97706);
+    } else {
+      status = 'Envoyée';
+      statusColor = const Color(0xFF16A34A);
+    }
+
     final date = camp.sentAt ?? camp.createdAt;
     final time = isPlanned && camp.scheduledAt != null
         ? 'Prévue ${DateFormatter.short(camp.scheduledAt!)}'
@@ -652,10 +686,16 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
 
     return InkWell(
       onTap: () {
+        if (isFailed) {
+          ref.read(campaignDispatchQueueProvider).retry(camp.id);
+          AppNotificationService.showInfo('Nouvelle tentative d\'envoi...');
+          return;
+        }
+        if (isLocal) return;
         if (camp.isDraft) {
           context.push('/merchant/campaigns/new', extra: camp);
         } else {
-          context.push('/merchant/sms/campaign/${camp.id}');
+          context.go('/merchant/sms/campaign/${camp.id}');
         }
       },
       borderRadius: BorderRadius.circular(12),
@@ -697,11 +737,7 @@ class _SmsCampaignScreenState extends ConsumerState<SmsCampaignScreen> {
                       Text(
                         status,
                         style: TextStyle(
-                          color: isDraft
-                              ? AppColors.textSecondary
-                              : (isPlanned
-                                  ? const Color(0xFFD97706)
-                                  : const Color(0xFF16A34A)),
+                          color: statusColor,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),

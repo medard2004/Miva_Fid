@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../client/providers/settings_provider.dart';
 
@@ -71,7 +71,7 @@ class _SmsConversationScreenState extends ConsumerState<SmsConversationScreen> {
       ));
       _textController.clear();
     });
-    ToastService.showSuccess(AppLocalizations.of(context)!.merchantSmsConversationSentToast);
+    AppNotificationService.showSuccess(AppLocalizations.of(context)!.merchantSmsConversationSentToast);
   }
 
   @override

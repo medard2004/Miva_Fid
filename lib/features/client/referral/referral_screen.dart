@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:miva_fid/core/widgets/miva_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:miva_fid/core/constants/referral_qr.dart';
-import 'package:miva_fid/core/utils/toast_service.dart';
+import 'package:miva_fid/core/services/app_notification_service.dart';
 import 'package:miva_fid/features/client/core/theme/app_colors.dart';
 import 'package:miva_fid/features/client/core/theme/app_shadows.dart';
 import 'package:miva_fid/features/client/core/theme/app_text_styles.dart';
@@ -59,7 +59,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
   void _copyCode(String code) {
     Clipboard.setData(ClipboardData(text: code));
     HapticFeedback.lightImpact();
-    ToastService.showSuccess('Code copié dans le presse-papier !');
+    AppNotificationService.showSuccess('Code copié dans le presse-papier !');
   }
 
   void _showQrBottomSheet(BuildContext context, LoyaltyCard card) {
@@ -105,26 +105,11 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: AppShadows.resting,
-                ),
-                child: QrImageView(
-                  data: '$referralQrPrefix${card.referralQrToken}',
-                  size: 200,
-                  backgroundColor: Colors.white,
-                  eyeStyle: const QrEyeStyle(
-                    eyeShape: QrEyeShape.square,
-                    color: Color(0xFF1E293B),
-                  ),
-                  dataModuleStyle: const QrDataModuleStyle(
-                    dataModuleShape: QrDataModuleShape.square,
-                    color: Color(0xFF1E293B),
-                  ),
-                ),
+              MivaQrCode(
+                data: '$referralQrPrefix${card.referralQrToken}',
+                size: 200,
+                type: MivaQrType.referral,
+                borderRadius: const BorderRadius.all(Radius.circular(20)),
               ),
               const SizedBox(height: 18),
               Text(

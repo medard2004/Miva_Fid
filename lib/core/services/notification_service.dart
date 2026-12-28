@@ -1,31 +1,62 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../notifications/notification_destination.dart';
 import '../router/app_router.dart';
-import '../utils/toast_service.dart';
+import 'app_notification_service.dart';
+import 'web_push_interop.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._();
   factory NotificationService() => _instance;
   NotificationService._();
 
-  final _localNotifications = FlutterLocalNotificationsPlugin();
-  final _messaging = FirebaseMessaging.instance;
+  static const String webVapidKey = String.fromEnvironment('FIREBASE_VAPID_KEY');
 
-  Future<void> init() async {
-    // Request permissions
-    await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+  static const String _androidChannelId = 'high_importance_channel';
+  static const String _androidChannelName = 'Notifications Miva-Fid';
+
+  final _localNotifications = FlutterLocalNotificationsPlugin();
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+  final _tokenRefreshController = StreamController<String>.broadcast();
+  StreamSubscription<String>? _messagingTokenRefreshSub;
+  bool _isMerchantApp = false;
+  GlobalKey<NavigatorState> _navigatorKey = rootNavigatorKey;
+
+  Future<void> init({
+    bool isMerchantApp = false,
+    GlobalKey<NavigatorState>? navigatorKey,
+  }) async {
+    _isMerchantApp = isMerchantApp;
+    if (navigatorKey != null) {
+      _navigatorKey = navigatorKey;
+    }
+
+    // Sur mobile natif, on demande la permission dès le boot. Sur le Web/PWA,
+    // les navigateurs exigent une action utilisateur (clic) pour afficher
+    // la fenêtre d'autorisation — gérée par `WebPushPromptBanner`.
+    if (!kIsWeb) {
+      await _messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    }
 
     // Local notifications setup (uniquement sur plateformes mobiles natives)
     if (!kIsWeb) {
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      const androidSettings = AndroidInitializationSettings('@drawable/ic_stat_notification');
       const iosSettings = DarwinInitializationSettings();
       const initSettings = InitializationSettings(
         android: androidSettings,
@@ -40,10 +71,30 @@ class NotificationService {
           _routeFromPayload(response.payload);
         },
       );
+
+      final androidPlugin = _localNotifications
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        await androidPlugin.createNotificationChannel(
+          const AndroidNotificationChannel(
+            _androidChannelId,
+            _androidChannelName,
+            description: 'Notifications push et alertes Miva-Fid',
+            importance: Importance.max,
+            playSound: true,
+            enableVibration: true,
+          ),
+        );
+        await androidPlugin.requestNotificationsPermission();
+      }
     }
 
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+
+    // Relais sécurisé de rotation du token FCM une fois Firebase initialisé
+    _messagingTokenRefreshSub ??=
+        _messaging.onTokenRefresh.listen(_tokenRefreshController.add);
 
     // App en arrière-plan, ramenée au premier plan par un tap sur le push.
     FirebaseMessaging.onMessageOpenedApp.listen(_routeForMessage);
@@ -77,15 +128,27 @@ class NotificationService {
       'admin_broadcast',
     };
 
-    if (merchantTypes.contains(type)) return;
+    if (!_isMerchantApp && merchantTypes.contains(type)) return;
 
-    if (notificationId != null && ToastService.hasBeenSeen(notificationId)) {
+    if (notificationId != null &&
+        AppNotificationService.hasBeenSeen(notificationId)) {
       return;
     }
 
-    final title = notification?.title ?? '';
-    final body = notification?.body ?? '';
+    final title = notification?.title ?? data['title']?.toString() ?? '';
+    final body = notification?.body ?? data['body']?.toString() ?? '';
     if (body.isEmpty && title.isEmpty) return;
+
+    // Affiche toujours une notification push système (même au premier plan),
+    // tout en conservant les notifications in-app ci-dessous.
+    await _showForegroundPushNotification(
+      title: title.isNotEmpty ? title : 'Miva-Fid',
+      body: body.isNotEmpty ? body : title,
+      data: data,
+    );
+
+    final restaurantName = data['restaurant_name']?.toString();
+    final restaurantLogo = data['restaurant_logo']?.toString();
 
     // Cas spéciaux : campagnes marchandes — toast façon vignette Instagram
     if (campaignTypes.contains(type)) {
@@ -95,11 +158,13 @@ class NotificationService {
               .trim();
       final imageUrl = data['image_url'] as String?;
       if (campaignId.isNotEmpty) {
-        ToastService.showCampaign(
+        AppNotificationService.showCampaign(
           title: title.isEmpty ? 'Nouvelle offre' : title,
           body: body.isNotEmpty ? body : title,
           campaignId: campaignId,
           imageUrl: imageUrl,
+          restaurantName: restaurantName,
+          restaurantLogo: restaurantLogo,
           notificationId: notificationId,
           notificationData: data,
         );
@@ -107,13 +172,61 @@ class NotificationService {
       }
     }
 
-    ToastService.markSeen(notificationId);
+    AppNotificationService.markSeen(notificationId);
+
+    final isWarning = warningTypes.contains(type);
+    if ((restaurantName != null && restaurantName.isNotEmpty) ||
+        (restaurantLogo != null && restaurantLogo.isNotEmpty)) {
+      AppNotificationService.showEstablishmentNotification(
+        title: title,
+        body: body.isNotEmpty ? body : title,
+        restaurantName: restaurantName,
+        restaurantLogo: restaurantLogo,
+        isWarning: isWarning,
+        notificationData: data,
+      );
+      return;
+    }
 
     final messageText = body.isNotEmpty ? body : title;
-    if (warningTypes.contains(type)) {
-      ToastService.showWarning(messageText);
+    if (isWarning) {
+      AppNotificationService.showWarning(messageText);
     } else {
-      ToastService.showSuccess(messageText);
+      AppNotificationService.showSuccess(messageText);
+    }
+  }
+
+  Future<void> _showForegroundPushNotification({
+    required String title,
+    required String body,
+    required Map<String, dynamic> data,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      final id = DateTime.now().millisecondsSinceEpoch.remainder(1 << 31);
+      final payload = jsonEncode({...data, 'title': title, 'body': body});
+
+      await _localNotifications.show(
+        id,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _androidChannelId,
+            _androidChannelName,
+            channelDescription: 'Notifications push et alertes Miva-Fid',
+            importance: Importance.max,
+            priority: Priority.high,
+            icon: '@drawable/ic_stat_notification',
+            playSound: true,
+            enableVibration: true,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint('[notification_service] Erreur affichage push foreground: $e');
     }
   }
 
@@ -141,7 +254,7 @@ class NotificationService {
   /// `resolveNotificationDestination`, seule source de vérité pour la
   /// politique de navigation (partagée avec le tap dans la boîte in-app).
   void _route({required Map<String, dynamic> data, required String title, required String body}) {
-    final context = rootNavigatorKey.currentContext;
+    final context = _navigatorKey.currentContext;
     if (context == null) return;
 
     final type = data['type'] as String? ?? '';
@@ -154,9 +267,83 @@ class NotificationService {
     navigateToNotificationDestination(context, destination);
   }
 
-  Future<String?> getToken() => _messaging.getToken();
+  Future<WebPushPermissionState> getWebPermissionState() async {
+    if (!kIsWeb) return WebPushPermissionState.unsupported;
+    // Lire directement le statut réel du navigateur (synchrone via JS interop)
+    // sans attendre le chargement complet de Firebase SDK.
+    final jsState = await getWebPushState();
+    if (jsState != WebPushPermissionState.unsupported) {
+      return jsState;
+    }
+    if (Firebase.apps.isEmpty) return WebPushPermissionState.unsupported;
+    try {
+      final settings = await _messaging.getNotificationSettings();
+      return switch (settings.authorizationStatus) {
+        AuthorizationStatus.authorized ||
+        AuthorizationStatus.provisional =>
+          WebPushPermissionState.granted,
+        AuthorizationStatus.denied => WebPushPermissionState.denied,
+        AuthorizationStatus.notDetermined => WebPushPermissionState.promptable,
+      };
+    } catch (e) {
+      debugPrint('[notification_service] Erreur check permission web: $e');
+      return WebPushPermissionState.unsupported;
+    }
+  }
 
-  Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
+  Future<bool> hasPromptableWebPermission() async {
+    final state = await getWebPermissionState();
+    return state == WebPushPermissionState.promptable;
+  }
+
+  Future<bool> requestPermissionFromUserGesture() async {
+    if (kIsWeb) {
+      final res = await requestWebPushPermission();
+      if (res != 'unsupported') {
+        if (res == 'granted') {
+          unawaited(ensureMessagingServiceWorkerReady());
+          return true;
+        }
+        return false;
+      }
+    }
+    if (Firebase.apps.isEmpty) return false;
+    try {
+      final settings = await _messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (e) {
+      debugPrint('[notification_service] Erreur requestPermission web: $e');
+      return false;
+    }
+  }
+
+  Future<String?> getToken() async {
+    if (Firebase.apps.isEmpty) return null;
+    if (kIsWeb) {
+      if (webVapidKey.isEmpty) {
+        debugPrint(
+          '[notification_service] FIREBASE_VAPID_KEY non défini : le push Web/PWA nécessite --dart-define=FIREBASE_VAPID_KEY=...',
+        );
+      }
+      return _messaging.getToken(
+        vapidKey: webVapidKey.isNotEmpty ? webVapidKey : null,
+      );
+    }
+    return _messaging.getToken();
+  }
+
+  Stream<String> get onTokenRefresh => _tokenRefreshController.stream;
+
+  Future<void> dispose() async {
+    await _messagingTokenRefreshSub?.cancel();
+    _messagingTokenRefreshSub = null;
+    await _tokenRefreshController.close();
+  }
 
   Future<void> showLocalNotification({
     required String title,

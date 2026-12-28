@@ -22,6 +22,14 @@ class ErrorTranslator {
       return AppError.general(_unauthorizedMessage(context, error.message));
     }
     if (error is NetworkException) {
+      if (error.isTimeout) {
+        return AppError.general(
+          context == ErrorContext.merchantForgotPassword ||
+                  context == ErrorContext.forgotPassword
+              ? ErrorMessages.forgotSendFailed
+              : ErrorMessages.serverUnreachable,
+        );
+      }
       return AppError.general(ErrorMessages.noInternet);
     }
     if (error is ServerException) {
@@ -38,9 +46,32 @@ class ErrorTranslator {
       return AppError.general(ErrorMessages.tooManyAttempts);
     }
 
+    // Détection prioritaire des conflits de méthode d'authentification (ex. OAuth
+    // sur un compte déjà inscrit par mot de passe), même en réponse 422.
+    final flatRaw = _normalize(e.message);
+    if (_has(flatRaw, ['utilise un mot de passe'])) {
+      return AppError.general(ErrorMessages.socialEmailUsesPassword);
+    }
+    if (_has(flatRaw, ['connexion google', 'utilise google'])) {
+      return AppError.general(ErrorMessages.accountUsesGoogle);
+    }
+    if (_has(flatRaw, ['connexion apple', 'utilise apple'])) {
+      return AppError.general(ErrorMessages.accountUsesApple);
+    }
+
     final fields = <String, String>{};
     for (final entry in e.fieldErrors.entries) {
       final raw = entry.value.isNotEmpty ? entry.value.first : '';
+      final norm = _normalize(raw);
+      if (_has(norm, ['utilise un mot de passe'])) {
+        return AppError.general(ErrorMessages.socialEmailUsesPassword);
+      }
+      if (_has(norm, ['connexion google', 'utilise google'])) {
+        return AppError.general(ErrorMessages.accountUsesGoogle);
+      }
+      if (_has(norm, ['connexion apple', 'utilise apple'])) {
+        return AppError.general(ErrorMessages.accountUsesApple);
+      }
       final translated = _translateField(entry.key, raw, context);
       if (translated != null) fields[entry.key] = translated;
     }
@@ -56,6 +87,18 @@ class ErrorTranslator {
       }
       if (_has(raw, ['doit etre different'])) {
         return AppError.general(ErrorMessages.passwordMustDiffer);
+      }
+      if (_has(raw, ['aucun destinataire'])) {
+        return AppError.general(ErrorMessages.campaignNoRecipients);
+      }
+      if (_has(raw, ['plafond quotidien', 'destinataires atteint'])) {
+        return AppError.general(ErrorMessages.campaignCapReached);
+      }
+      if (_has(raw, ['moins de 5 minutes', 'patientez un court instant'])) {
+        return AppError.general(ErrorMessages.campaignWaitResend);
+      }
+      if (_has(raw, ['suspendu'])) {
+        return AppError.general(ErrorMessages.campaignSuspended);
       }
       return AppError.general(_fallbackMessage(context));
     }
@@ -98,6 +141,9 @@ class ErrorTranslator {
     }
     if (_has(raw, ['obligatoire', 'required', 'est requis'])) {
       return _requiredMessage(field);
+    }
+    if (context == ErrorContext.verifyOtp && _has(raw, ['incorrect'])) {
+      return ErrorMessages.otpInvalid;
     }
     if (_has(raw, ['expire', 'expired'])) {
       return field == 'otp'
@@ -204,7 +250,24 @@ class ErrorTranslator {
 
   static AppError _fromServer(ServerException e, ErrorContext context) {
     final status = e.statusCode ?? 0;
+    final code = e.code;
     final raw = _normalize(e.message);
+
+    if (code == 'otp_invalid') {
+      return AppError.general(ErrorMessages.otpInvalid);
+    }
+    if (code == 'otp_expired') {
+      return AppError.general(ErrorMessages.otpExpired);
+    }
+    if (code == 'otp_too_many_attempts') {
+      return AppError.general(ErrorMessages.tooManyAttempts);
+    }
+    if (code == 'otp_delivery_failed') {
+      return AppError.general(ErrorMessages.forgotSendFailed);
+    }
+    if (code == 'reset_session_expired') {
+      return AppError.general(ErrorMessages.resetSessionExpired);
+    }
 
     if (status == 429 || _has(raw, ['trop de tentatives', 'too many'])) {
       return AppError.general(ErrorMessages.tooManyAttempts);
@@ -217,6 +280,18 @@ class ErrorTranslator {
     }
     if (_has(raw, ['utilise un mot de passe'])) {
       return AppError.general(ErrorMessages.socialEmailUsesPassword);
+    }
+    if (_has(raw, ['aucun destinataire'])) {
+      return AppError.general(ErrorMessages.campaignNoRecipients);
+    }
+    if (_has(raw, ['plafond quotidien', 'destinataires atteint'])) {
+      return AppError.general(ErrorMessages.campaignCapReached);
+    }
+    if (_has(raw, ['moins de 5 minutes', 'patientez un court instant'])) {
+      return AppError.general(ErrorMessages.campaignWaitResend);
+    }
+    if (_has(raw, ['suspendu'])) {
+      return AppError.general(ErrorMessages.campaignSuspended);
     }
     if (status == 401 || status == 403) {
       return AppError.general(_unauthorizedMessage(context, e.message));
@@ -243,6 +318,9 @@ class ErrorTranslator {
             : ErrorMessages.loginInvalidCredentials,
       );
     }
+    if (context == ErrorContext.verifyOtp && _has(raw, ['incorrect'])) {
+      return AppError.general(ErrorMessages.otpInvalid);
+    }
     if (_has(raw, ['expire', 'expired'])) {
       switch (context) {
         case ErrorContext.verifyOtp:
@@ -257,6 +335,10 @@ class ErrorTranslator {
       return AppError.general(ErrorMessages.passwordCurrentIncorrect);
     }
     if (status >= 500) {
+      if (context == ErrorContext.merchantForgotPassword ||
+          context == ErrorContext.forgotPassword) {
+        return AppError.general(ErrorMessages.forgotSendFailed);
+      }
       return AppError.general(ErrorMessages.serverError);
     }
 
@@ -268,12 +350,38 @@ class ErrorTranslator {
   static AppError _fromUnknown(Object? error, ErrorContext context) {
     final raw = _normalize(error?.toString() ?? '');
 
-    if (_has(raw,
-        ['socket', 'connection refused', 'network', 'failed host lookup'])) {
+    if (_has(raw, [
+      'socket',
+      'connection refused',
+      'network',
+      'network-request-failed',
+      'failed host lookup',
+    ])) {
       return AppError.general(ErrorMessages.serverUnreachable);
     }
     if (_has(raw, ['timeout', 'timed out'])) {
       return AppError.general(ErrorMessages.serverUnreachable);
+    }
+    if (_has(raw, ['too-many-requests', 'trop de tentatives'])) {
+      return AppError.general(ErrorMessages.tooManyAttempts);
+    }
+    if (_has(raw, ['unauthorized-domain', 'unauthorized_domain'])) {
+      return const AppError.general(
+        'Domaine non autorisé dans Firebase Authentication. Ajoutez ce domaine dans la console Firebase.',
+      );
+    }
+    if (_has(raw, ['popup-blocked', 'popup_blocked'])) {
+      return const AppError.general(
+        'La fenêtre de connexion Google a été bloquée par le navigateur. Sur iPhone : Réglages → Safari → désactivez « Bloquer les pop-ups », puis réessayez.',
+      );
+    }
+    if (_has(raw, ['operation-not-allowed'])) {
+      return const AppError.general(
+        'La connexion Google n\'est pas activée dans Firebase Authentication.',
+      );
+    }
+    if (_has(raw, ['account-exists-with-different-credential'])) {
+      return AppError.general(ErrorMessages.socialEmailUsesPassword);
     }
     return AppError.general(_fallbackMessage(context));
   }
@@ -310,6 +418,8 @@ class ErrorTranslator {
         return ErrorMessages.teamActionFailed;
       case ErrorContext.merchantSettings:
         return ErrorMessages.merchantSettingsFailed;
+      case ErrorContext.merchantCampaign:
+        return ErrorMessages.campaignFailed;
     }
   }
 
@@ -322,10 +432,15 @@ class ErrorTranslator {
       'canceled',
       'cancelled',
       'sign_in_canceled',
+      'user_cancelled',
+      'user_canceled',
       'popup-closed-by-user',
       'popup_closed_by_user',
       'annule',
       'aborted',
+      'dismissed',
+      'interrupted',
+      '12501',
     ]);
   }
 

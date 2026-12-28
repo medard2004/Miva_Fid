@@ -1,14 +1,31 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../router/app_router.dart';
+import '../router/client_router.dart';
+import '../router/merchant_router.dart';
 import '../../features/client/core/theme/app_colors.dart';
 import '../../features/client/core/theme/app_text_styles.dart';
 import '../../features/client/widgets/shared/loading_dots.dart';
 
 /// Voile de chargement plein écran premium, avec effet glassmorphism et animations.
 class LoadingOverlayService {
+  static GlobalKey<NavigatorState> navigatorKey = rootNavigatorKey;
   static OverlayEntry? _overlayEntry;
   static _LoadingOverlayWidgetState? _currentState;
+
+  static OverlayState? get _activeOverlay {
+    for (final candidate in [
+      navigatorKey,
+      clientNavigatorKey,
+      merchantNavigatorKey,
+      rootNavigatorKey,
+    ]) {
+      final overlay = candidate.currentState?.overlay;
+      if (overlay != null) return overlay;
+    }
+    return null;
+  }
 
   /// Affiche le voile. Si déjà affiché, met à jour le message.
   static void show({String? message}) {
@@ -17,7 +34,7 @@ class LoadingOverlayService {
       return;
     }
 
-    final overlay = rootNavigatorKey.currentState?.overlay;
+    final overlay = _activeOverlay;
     if (overlay == null) return;
 
     _overlayEntry = OverlayEntry(
@@ -37,7 +54,20 @@ class LoadingOverlayService {
       await _currentState?.hideAnimation();
     }
 
-    _overlayEntry?.remove();
+    try {
+      _overlayEntry?.remove();
+    } catch (_) {}
+    _overlayEntry = null;
+    _currentState = null;
+  }
+
+  /// Masque le voile immédiatement sans attendre l'animation de sortie
+  /// (utile en cas d'erreur pour afficher le toast dans la même frame).
+  static void hideImmediate() {
+    if (_overlayEntry == null) return;
+    try {
+      _overlayEntry?.remove();
+    } catch (_) {}
     _overlayEntry = null;
     _currentState = null;
   }
@@ -70,10 +100,10 @@ class _LoadingOverlayWidgetState extends State<_LoadingOverlayWidget>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 120),
     );
     _fadeAnimation =
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
 
     _controller.forward();
   }
@@ -100,57 +130,63 @@ class _LoadingOverlayWidgetState extends State<_LoadingOverlayWidget>
 
   @override
   Widget build(BuildContext context) {
+    final content = Container(
+      color: AppColors.surfaceCard.withValues(alpha: kIsWeb ? 0.88 : 0.55),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted.withValues(alpha: 0.9),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.ink.withValues(alpha: 0.06),
+                    blurRadius: 24,
+                    spreadRadius: 8,
+                  ),
+                ],
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                  width: 1,
+                ),
+              ),
+              child: const LoadingDots(
+                  color: AppColors.primary, dotSize: 10),
+            ),
+            if (_message != null) ...[
+              const SizedBox(height: 32),
+              Text(
+                _message!,
+                style: AppTextStyles.bodyMedium(
+                  color: AppColors.ink.withValues(alpha: 0.85),
+                ).copyWith(
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.5,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
     return Positioned.fill(
       child: FadeTransition(
         opacity: _fadeAnimation,
         child: Material(
           color: Colors.transparent,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
-            child: Container(
-              color: AppColors.surfaceCard.withValues(alpha: 0.5),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(28),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted.withValues(alpha: 0.85),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.ink.withValues(alpha: 0.06),
-                            blurRadius: 24,
-                            spreadRadius: 8,
-                          ),
-                        ],
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          width: 1,
-                        ),
-                      ),
-                      child: const LoadingDots(
-                          color: AppColors.primary, dotSize: 10),
-                    ),
-                    if (_message != null) ...[
-                      const SizedBox(height: 32),
-                      Text(
-                        _message!,
-                        style: AppTextStyles.bodyMedium(
-                          color: AppColors.ink.withValues(alpha: 0.85),
-                        ).copyWith(
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.5,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ],
+          // Sur Web/CanvasKit, le flou plein écran coûte cher à chaque frame
+          // d'animation ; un voile translucide garde l'effet fluide et rapide.
+          child: kIsWeb
+              ? content
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+                  child: content,
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );

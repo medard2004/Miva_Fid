@@ -275,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @contactEmailSubtitle.
   ///
   /// In fr, this message translates to:
-  /// **'support@miva-fid.com'**
+  /// **'digitalvisiontg@gmail.com'**
   String get contactEmailSubtitle;
 
   /// No description provided for @contactPhone.
@@ -287,7 +287,7 @@ abstract class AppLocalizations {
   /// No description provided for @contactPhoneSubtitle.
   ///
   /// In fr, this message translates to:
-  /// **'+228 90 12 34 56'**
+  /// **'+228 72 95 75 62'**
   String get contactPhoneSubtitle;
 
   /// No description provided for @contactHours.
@@ -2183,7 +2183,7 @@ abstract class AppLocalizations {
   /// No description provided for @merchantNavSms.
   ///
   /// In fr, this message translates to:
-  /// **'SMS'**
+  /// **'Notif'**
   String get merchantNavSms;
 
   /// No description provided for @merchantNavSettings.
@@ -3335,8 +3335,8 @@ abstract class AppLocalizations {
   /// No description provided for @merchantQrCodeWhatsappShareMessage.
   ///
   /// In fr, this message translates to:
-  /// **'Rejoignez mon programme de fidélité Miva-Fid chez {name} !'**
-  String merchantQrCodeWhatsappShareMessage(String name);
+  /// **'Rejoignez le programme de fidélité de {name} sur Miva-Fid : {link}'**
+  String merchantQrCodeWhatsappShareMessage(String name, String link);
 
   /// No description provided for @merchantProgrammeTitle.
   ///

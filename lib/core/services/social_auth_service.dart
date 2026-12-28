@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../errors/error_translator.dart';
+import '../../firebase_options.dart';
+import 'social_auth_focus_stub.dart'
+    if (dart.library.js_interop) 'social_auth_focus_web.dart';
 
 class SocialAuthService {
   static bool _googleInitialized = false;
@@ -28,13 +34,10 @@ class SocialAuthService {
   /// Le backend valide l'`id_token` Google comme un jeton **Firebase**.
   /// Sans `Firebase.initializeApp()` réussi, `signInWithCredential` échoue avec
   /// un message opaque ; on préfère dire tout de suite ce qui manque.
-  static void _assertFirebaseReady() {
+  static Future<void> _ensureFirebaseReady() async {
     if (Firebase.apps.isNotEmpty) return;
-    throw StateError(
-      'Firebase n\'est pas initialisé : le fichier de configuration '
-      '(android/app/google-services.json ou ios/Runner/GoogleService-Info.plist) '
-      'est absent. Lancer `flutterfire configure` avant d\'utiliser la '
-      'connexion Google.',
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
     );
   }
 
@@ -56,34 +59,82 @@ class SocialAuthService {
     _googleInitialized = true;
   }
 
+  /// Déconnecte proprement les sessions Google / Firebase locales afin de
+  /// permettre le changement de compte ou la connexion à un autre compte sur
+  /// mobile comme sur web.
+  static Future<void> signOut() async {
+    final futures = <Future<void>>[];
+
+    if (Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null) {
+      futures.add(
+        FirebaseAuth.instance.signOut().catchError((Object e) {
+          debugPrint('Erreur Firebase signOut: $e');
+        }),
+      );
+    }
+
+    if (!kIsWeb) {
+      futures.add(
+        _ensureInitialized().then((_) => GoogleSignIn.instance.signOut()).catchError((Object e) {
+          debugPrint('Erreur GoogleSignIn signOut: $e');
+        }),
+      );
+    }
+
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
+    }
+  }
+
   /// S'authentifie avec Google puis Firebase, et retourne l'id_token Firebase pour le backend
   static Future<String?> signInWithGoogle() async {
     try {
-      _assertFirebaseReady();
-
       // Sur le Web, on utilise directement le flux popup natif Firebase Auth.
-      // Cela évite les contraintes de rendu de bouton GIS de google_sign_in_web,
-      // ouvre la fenêtre Google officielle et retourne directement le jeton Firebase requis par Laravel.
+      // IMPORTANT : aucun `await` (ex. `signOut()`) ne doit précéder
+      // `signInWithPopup` lorsque Firebase est déjà prêt afin de conserver
+      // le geste utilisateur synchrone exigé par Safari iOS / WebKit.
       if (kIsWeb) {
+        if (Firebase.apps.isEmpty) {
+          await _ensureFirebaseReady();
+        }
+
         final GoogleAuthProvider googleProvider = GoogleAuthProvider();
         googleProvider.addScope('email');
         googleProvider.addScope('profile');
         googleProvider.setCustomParameters({'prompt': 'select_account'});
 
-        final UserCredential userCredential =
-            await FirebaseAuth.instance.signInWithPopup(googleProvider);
+        return await _awaitPopupWithFastCancel(() async {
+          final UserCredential userCredential =
+              await FirebaseAuth.instance.signInWithPopup(googleProvider);
 
-        final String? firebaseIdToken = await userCredential.user?.getIdToken();
+          // `signInWithPopup` vient tout juste de délivrer un jeton frais :
+          // `forceRefresh: false` évite un aller-retour réseau redondant vers
+          // `securetoken.googleapis.com`.
+          final String? firebaseIdToken =
+              await userCredential.user?.getIdToken(false);
 
-        if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
-          throw Exception(
-              'Impossible de récupérer le jeton Firebase après l\'authentification.');
-        }
+          if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+            throw Exception(
+                'Impossible de récupérer le jeton Firebase après l\'authentification.');
+          }
 
-        return firebaseIdToken;
+          return firebaseIdToken;
+        });
       }
 
+      await _ensureFirebaseReady();
+
+      // Purge la session Google locale pour afficher le sélecteur de compte
+      // sans bloquer inutilement sur FirebaseAuth.signOut().
+      if (FirebaseAuth.instance.currentUser != null) {
+        unawaited(FirebaseAuth.instance.signOut().catchError((Object e) {
+          debugPrint('Erreur Firebase signOut: $e');
+        }));
+      }
       await _ensureInitialized();
+      await GoogleSignIn.instance.signOut().catchError((Object e) {
+        debugPrint('Erreur GoogleSignIn signOut: $e');
+      });
 
       // Flux interactif systématique : la reconnexion silencieuse reprenait
       // toujours le dernier compte Google utilisé, sans jamais laisser
@@ -111,9 +162,10 @@ class SocialAuthService {
       final UserCredential userCredential =
           await FirebaseAuth.instance.signInWithCredential(credential);
 
-      // Récupère le jeton JWT Firebase (idToken)
-      // Ce jeton sera validé par le backend Laravel
-      final String? firebaseIdToken = await userCredential.user?.getIdToken();
+      // Récupère le jeton JWT Firebase (idToken) sans forcer de refresh réseau
+      // superflu puisque `signInWithCredential` vient de le fournir.
+      final String? firebaseIdToken =
+          await userCredential.user?.getIdToken(false);
 
       if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
         throw Exception(
@@ -186,4 +238,109 @@ class SocialAuthService {
   static bool get _needsAppleWebFlow =>
       defaultTargetPlatform != TargetPlatform.iOS &&
       defaultTargetPlatform != TargetPlatform.macOS;
+
+  /// Sur Web / PWA, Firebase `signInWithPopup` peut mettre 8 à 30 s avant de
+  /// lever `popup-closed-by-user` lorsque l'utilisateur ferme la fenêtre sans
+  /// choisir de compte. Dès que la fenêtre principale retrouve le focus, on
+  /// accorde un délai suffisant (5 s) pour laisser l'échange `signInWithIdp`
+  /// aboutir sur mobile/PWA, et on vérifie `authStateChanges` / `currentUser`
+  /// avant de conclure à une annulation.
+  static Future<String?> _awaitPopupWithFastCancel(
+    Future<String?> Function() popupAction,
+  ) {
+    final completer = Completer<String?>();
+    Timer? cancelTimer;
+    VoidCallback? unwatchFocus;
+    _AppResumeObserver? lifecycleObserver;
+    StreamSubscription<User?>? authSub;
+
+    void cleanup() {
+      cancelTimer?.cancel();
+      cancelTimer = null;
+      unwatchFocus?.call();
+      unwatchFocus = null;
+      authSub?.cancel();
+      authSub = null;
+      if (lifecycleObserver != null) {
+        WidgetsBinding.instance.removeObserver(lifecycleObserver!);
+        lifecycleObserver = null;
+      }
+    }
+
+    void scheduleCancelCheck() {
+      if (completer.isCompleted) return;
+      cancelTimer?.cancel();
+      cancelTimer = Timer(const Duration(seconds: 5), () async {
+        if (completer.isCompleted) return;
+        // Si Firebase a déjà authentifié l'utilisateur entre-temps, on récupère
+        // son jeton au lieu d'annuler faussement la connexion sur PWA.
+        final currentUser =
+            Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
+        if (currentUser != null) {
+          try {
+            final token = await currentUser.getIdToken(false);
+            if (!completer.isCompleted && token != null && token.isNotEmpty) {
+              cleanup();
+              completer.complete(token);
+              return;
+            }
+          } catch (_) {}
+        }
+        if (!completer.isCompleted) {
+          cleanup();
+          completer.complete(null);
+        }
+      });
+    }
+
+    if (Firebase.apps.isNotEmpty) {
+      var initialEmission = true;
+      authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (initialEmission) {
+          initialEmission = false;
+          return;
+        }
+        if (user != null && !completer.isCompleted) {
+          // Un utilisateur vient d'être authentifié : on annule le timer
+          // d'annulation pour laisser `popupAction` finaliser proprement.
+          cancelTimer?.cancel();
+        }
+      });
+    }
+
+    unwatchFocus = watchWindowFocus(scheduleCancelCheck);
+    final observer = _AppResumeObserver(scheduleCancelCheck);
+    lifecycleObserver = observer;
+    WidgetsBinding.instance.addObserver(observer);
+
+    popupAction().then((token) {
+      cleanup();
+      if (!completer.isCompleted) {
+        completer.complete(token);
+      }
+    }).catchError((Object e, StackTrace st) {
+      cleanup();
+      if (!completer.isCompleted) {
+        if (ErrorTranslator.isUserCancellation(e)) {
+          completer.complete(null);
+        } else {
+          completer.completeError(e, st);
+        }
+      }
+    });
+
+    return completer.future;
+  }
+}
+
+class _AppResumeObserver with WidgetsBindingObserver {
+  final VoidCallback onResumed;
+  _AppResumeObserver(this.onResumed);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      onResumed();
+    }
+  }
 }

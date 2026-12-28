@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/errors/app_error.dart';
+import '../../../core/errors/error_translator.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/toast_service.dart';
+import '../../../core/services/app_notification_service.dart';
 import '../../../models/campaign_model.dart';
 import '../providers/merchant_auth_provider.dart';
 import '../providers/sms_campaign_draft_provider.dart';
@@ -40,7 +42,7 @@ class _CampaignSummaryScreenState
     final scheduled =
         DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (scheduled.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation doit être au moins 5 minutes dans le futur.',
       );
       return;
@@ -51,7 +53,7 @@ class _CampaignSummaryScreenState
   Future<void> _send() async {
     final restaurant = ref.read(merchantAuthProvider).restaurant;
     if (restaurant?.isFcmSuspended == true) {
-      ToastService.showError(
+      AppNotificationService.showError(
         restaurant?.fcmSuspensionReason != null && restaurant!.fcmSuspensionReason!.isNotEmpty
             ? 'Service suspendu : ${restaurant.fcmSuspensionReason}'
             : 'Le service de notifications FCM est temporairement suspendu par l\'administrateur.',
@@ -63,16 +65,16 @@ class _CampaignSummaryScreenState
     final isEditing = widget.editingCampaign != null;
 
     if (draft.title.trim().isEmpty && draft.message.trim().isEmpty) {
-      ToastService.showError('Veuillez saisir un titre ou un message');
+      AppNotificationService.showError('Veuillez saisir un titre ou un message');
       return;
     }
     if (isEditing && draft.scheduledAt == null && widget.editingCampaign?.status != 'draft') {
-      ToastService.showError('Une date de programmation est requise.');
+      AppNotificationService.showError('Une date de programmation est requise.');
       return;
     }
     if (draft.scheduledAt != null &&
         draft.scheduledAt!.isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
-      ToastService.showError(
+      AppNotificationService.showError(
         'La date de programmation est déjà passée. Veuillez choisir une date future.',
       );
       return;
@@ -91,7 +93,7 @@ class _CampaignSummaryScreenState
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'Ce message sera envoyé à ${draft.selectedClientIds.length} client(s).',
+          'Ce message sera envoyé à ${draft.effectiveRecipientsCount} client(s).',
           style: const TextStyle(fontSize: 14),
         ),
         actions: [
@@ -120,16 +122,19 @@ class _CampaignSummaryScreenState
           .submit();
       if (mounted) {
         context.go('/merchant/sms');
-        ToastService.showSuccess(
+        AppNotificationService.showSuccess(
           isEditing
               ? 'Campagne modifiée !'
               : (draft.scheduledAt != null
                   ? 'Campagne programmée !'
-                  : 'Campagne envoyée avec succès !'),
+                  : 'Notification mise en file d\'attente !'),
         );
       }
     } catch (e) {
-      if (mounted) ToastService.showError('Erreur: $e');
+      if (mounted) {
+        final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+        AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'envoyer la campagne.');
+      }
     }
   }
 
@@ -145,14 +150,12 @@ class _CampaignSummaryScreenState
     final restaurant = authState.restaurant;
     final isFcmSuspended = restaurant?.isFcmSuspended ?? false;
     final fcmSuspensionReason = restaurant?.fcmSuspensionReason;
-    final smsCredits = restaurant?.smsCredits ?? 0;
 
     final cost = isEditing
         ? (draft.selectedClientIds.length -
             (widget.editingCampaign!.recipientsCount))
         : draft.selectedClientIds.length;
-    final finalBalance = smsCredits - cost;
-    final canSend = finalBalance >= 0 && !isFcmSuspended;
+    final canSend = !isFcmSuspended;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -171,11 +174,14 @@ class _CampaignSummaryScreenState
               try {
                 await notifier.saveAsDraft(4);
                 if (context.mounted) {
-                  ToastService.showSuccess('Brouillon sauvegardé');
+                  AppNotificationService.showSuccess('Brouillon sauvegardé');
                   context.go('/merchant/sms');
                 }
               } catch (e) {
-                if (context.mounted) ToastService.showError('$e');
+                if (context.mounted) {
+                  final err = ErrorTranslator.translate(e, context: ErrorContext.merchantCampaign);
+                  AppNotificationService.showError(err.displayMessage ?? 'Impossible d\'enregistrer le brouillon.');
+                }
               }
             },
           ),
@@ -422,7 +428,7 @@ class _CampaignSummaryScreenState
                                       fontSize: 13,
                                       color: AppColors.textSecondary)),
                               Text(
-                                '$smsCredits crédit${smsCredits > 1 ? 's' : ''}',
+                                'Illimité (∞)',
                                 style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -434,12 +440,12 @@ class _CampaignSummaryScreenState
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Coût estimé',
+                              Text('Destinataires',
                                   style: TextStyle(
                                       fontSize: 13,
                                       color: AppColors.textSecondary)),
                               Text(
-                                '${cost > 0 ? '-' : (cost < 0 ? '+' : '')}${cost.abs()} crédit${cost.abs() > 1 ? 's' : ''}',
+                                '${cost.abs()} client${cost.abs() > 1 ? 's' : ''}',
                                 style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -459,33 +465,15 @@ class _CampaignSummaryScreenState
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.textPrimary)),
-                              Text(
-                                '$finalBalance crédit${finalBalance.abs() > 1 ? 's' : ''}',
+                              const Text(
+                                'Illimité (∞)',
                                 style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: finalBalance < 0
-                                        ? Colors.red
-                                        : AppColors.textPrimary),
+                                    color: Color(0xFF10B981)),
                               ),
                             ],
                           ),
-                          if (finalBalance < 0) ...[
-                            const SizedBox(height: 8),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(LucideIcons.alertCircle, size: 14, color: Colors.red),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    'Crédit insuffisant. Veuillez recharger votre compte.',
-                                    style: TextStyle(fontSize: 12, color: Colors.red.shade700),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -510,7 +498,7 @@ class _CampaignSummaryScreenState
                     onPressed: (draft.sending || !canSend)
                         ? (isFcmSuspended
                             ? () {
-                                ToastService.showError(
+                                AppNotificationService.showError(
                                   fcmSuspensionReason != null && fcmSuspensionReason.isNotEmpty
                                       ? 'Service suspendu : $fcmSuspensionReason'
                                       : 'Le service de notifications FCM est temporairement indisponible.',

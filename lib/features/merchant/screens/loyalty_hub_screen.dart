@@ -44,18 +44,18 @@ class LoyaltyHubScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.creditCard,
                   label: t.merchantMoreCustomizeCard,
-                  onTap: () => context.push('/merchant/more/programme/design'),
+                  onTap: () => context.go('/merchant/more/programme/design'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.gift,
                   label: t.merchantMoreGoalReward,
                   tag: '10 visites',
-                  onTap: () => context.push('/merchant/more/programme/tiers'),
+                  onTap: () => context.go('/merchant/more/programme/tiers'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.sparkles,
                   label: t.merchantMoreLoyaltyProgram,
-                  onTap: () => context.push('/merchant/more/programme/rules'),
+                  onTap: () => context.go('/merchant/more/programme/rules'),
                 ),
               ]),
             ],

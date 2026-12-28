@@ -47,6 +47,27 @@ class Reward {
   /// Utilisable maintenant : disponible et non expirée.
   bool get isRedeemable => status == RewardStatus.available && !isExpired;
 
+  Reward copyWith({
+    RewardStatus? status,
+    bool? isExpired,
+    DateTime? usedAt,
+  }) {
+    return Reward(
+      id: id,
+      cardId: cardId,
+      restaurantName: restaurantName,
+      title: title,
+      status: status ?? this.status,
+      isExpired: isExpired ?? this.isExpired,
+      redeemToken: redeemToken,
+      unlockedAt: unlockedAt,
+      expiresAt: expiresAt,
+      usedAt: usedAt ?? this.usedAt,
+      isBirthday: isBirthday,
+      isSurprise: isSurprise,
+    );
+  }
+
   bool get isExpiringSoon =>
       expiresAt != null && expiresAt!.difference(DateTime.now()).inHours < 48;
 

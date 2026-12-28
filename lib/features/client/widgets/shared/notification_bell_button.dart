@@ -21,7 +21,7 @@ class NotificationBellButton extends StatelessWidget {
           ? 'Notifications, $unreadCount non lues'
           : 'Notifications',
       child: AppTapScale(
-        onTap: () => context.push('/client/notifications'),
+        onTap: () => context.go('/client/notifications'),
         child: Stack(
           clipBehavior: Clip.none,
           children: [

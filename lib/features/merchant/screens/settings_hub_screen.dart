@@ -45,7 +45,7 @@ class SettingsHubScreen extends ConsumerWidget {
                 _buildMenuItem(
                   icon: LucideIcons.sliders,
                   label: t.settingsPreferences,
-                  onTap: () => context.push('/merchant/more/preferences'),
+                  onTap: () => context.go('/merchant/more/preferences'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.globe,
@@ -53,12 +53,12 @@ class SettingsHubScreen extends ConsumerWidget {
                   tag: locale.languageCode == 'en'
                       ? t.settingsLanguageEnglish
                       : t.settingsLanguageFrench,
-                  onTap: () => context.push('/merchant/more/language'),
+                  onTap: () => context.go('/merchant/more/language'),
                 ),
                 _buildMenuItem(
                   icon: LucideIcons.bell,
                   label: 'Notifications', // Assuming there might be a translation key for this if needed
-                  onTap: () => context.push('/merchant/more/notifications'),
+                  onTap: () => context.go('/merchant/more/notifications'),
                 ),
               ]),
             ],

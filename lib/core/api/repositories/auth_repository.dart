@@ -3,6 +3,7 @@ import '../services/auth_service.dart';
 import '../storage/token_storage.dart';
 import '../core/api_exceptions.dart';
 import '../../cache/offline_cache_service.dart';
+import '../../services/social_auth_service.dart';
 import '../../../features/client/models/user.dart';
 
 class AuthRepository {
@@ -18,8 +19,11 @@ class AuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final clientData = response['client'] ?? {};
-    if (clientData is Map<String, dynamic>) {
+    final rawClient = response['client'];
+    final clientData = rawClient is Map
+        ? Map<String, dynamic>.from(rawClient)
+        : <String, dynamic>{};
+    if (clientData.isNotEmpty) {
       await _cache?.saveClientUser(clientData);
     }
     return AppUser.fromJson(clientData);
@@ -31,24 +35,46 @@ class AuthRepository {
     if (token != null) {
       await _tokenStorage.saveToken(token);
     }
-    final clientData = response['client'] ?? {};
-    if (clientData is Map<String, dynamic>) {
+    final rawClient = response['client'];
+    final clientData = rawClient is Map
+        ? Map<String, dynamic>.from(rawClient)
+        : <String, dynamic>{};
+    if (clientData.isNotEmpty) {
       await _cache?.saveClientUser(clientData);
     }
     return AppUser.fromJson(clientData);
   }
 
-  Future<Map<String, dynamic>> socialLogin(String provider, String idToken,
-      {String action = 'login'}) async {
-    final response =
-        await _authService.socialLogin(provider, idToken, action: action);
+  Future<Map<String, dynamic>> socialLogin(
+    String provider,
+    String idToken, {
+    String action = 'login',
+    bool? termsAccepted,
+    String? termsVersion,
+    bool? marketingOptIn,
+  }) async {
+    final response = await _authService.socialLogin(
+      provider,
+      idToken,
+      action: action,
+      termsAccepted: termsAccepted,
+      termsVersion: termsVersion,
+      marketingOptIn: marketingOptIn,
+    );
     final token = response['access_token'];
+    final rawClient = response['client'];
+    final clientData = rawClient is Map
+        ? Map<String, dynamic>.from(rawClient)
+        : <String, dynamic>{};
+    final writes = <Future<void>>[];
     if (token != null) {
-      await _tokenStorage.saveToken(token);
+      writes.add(_tokenStorage.saveToken(token));
     }
-    final clientData = response['client'] ?? {};
-    if (clientData is Map<String, dynamic>) {
-      await _cache?.saveClientUser(clientData);
+    if (clientData.isNotEmpty && _cache != null) {
+      writes.add(_cache.saveClientUser(clientData));
+    }
+    if (writes.isNotEmpty) {
+      await Future.wait(writes);
     }
     return {
       'client': AppUser.fromJson(clientData),
@@ -98,6 +124,7 @@ class AuthRepository {
     } finally {
       await _tokenStorage.deleteToken();
       await _cache?.clearClientData();
+      await SocialAuthService.signOut();
       unawaited(Future.delayed(const Duration(seconds: 2), () {
         _authService.suppressUnauthorized = false;
       }));
@@ -163,5 +190,19 @@ class AuthRepository {
     final response =
         await _authService.changePassword(currentPassword, newPassword);
     return response['message'] ?? 'Mot de passe modifié';
+  }
+
+  Future<void> deleteAccount() async {
+    _authService.suppressUnauthorized = true;
+    try {
+      await _authService.deleteAccount();
+    } finally {
+      await _tokenStorage.deleteToken();
+      await _cache?.clearClientData();
+      await SocialAuthService.signOut();
+      unawaited(Future.delayed(const Duration(seconds: 2), () {
+        _authService.suppressUnauthorized = false;
+      }));
+    }
   }
 }
