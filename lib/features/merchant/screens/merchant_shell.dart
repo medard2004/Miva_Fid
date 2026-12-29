@@ -217,53 +217,6 @@ class _MerchantShellState extends ConsumerState<MerchantShell> {
                   ),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildNavItem(
-                    index: 0,
-                    icon: Icons.people_outline_rounded,
-                    activeIcon: Icons.people_rounded,
-                    label: t.merchantNavClients,
-                    currentIndex: currentIndex,
-                    ref: ref,
-                  ),
-                  _buildNavItem(
-                    index: 1,
-                    icon: Icons.bar_chart_rounded,
-                    activeIcon: Icons.insert_chart_rounded,
-                    label: t.merchantNavStats,
-                    currentIndex: currentIndex,
-                    ref: ref,
-                  ),
-                  _buildNavItem(
-                    index: 2,
-                    icon: Icons.qr_code_scanner_rounded,
-                    activeIcon: Icons.qr_code_2_rounded,
-                    label: t.merchantNavValidate,
-                    currentIndex: currentIndex,
-                    ref: ref,
-                  ),
-                  _buildNavItem(
-                    index: 3,
-                    icon: Icons.notifications_none_rounded,
-                    activeIcon: Icons.notifications_rounded,
-                    label: t.merchantNavSms,
-                    currentIndex: currentIndex,
-                    ref: ref,
-                  ),
-                  _buildNavItem(
-                    index: 4,
-                    icon: Icons.settings_outlined,
-                    activeIcon: Icons.settings_rounded,
-                    label: t.merchantNavSettings,
-                    currentIndex: currentIndex,
-                    ref: ref,
-                  ),
-                ],
-              ),
-            ),
       ),
     );
   }
