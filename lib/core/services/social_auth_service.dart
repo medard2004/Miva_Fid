@@ -124,14 +124,15 @@ class SocialAuthService {
 
       await _ensureFirebaseReady();
 
-      // Purge la session Google locale pour afficher le sélecteur de compte
-      // sans bloquer inutilement sur FirebaseAuth.signOut().
-      if (FirebaseAuth.instance.currentUser != null) {
-        unawaited(FirebaseAuth.instance.signOut().catchError((Object e) {
-          debugPrint('Erreur Firebase signOut: $e');
-        }));
-      }
+      // Purge la session Google/Firebase locale de manière séquentielle afin
+      // d'éviter toute course entre `FirebaseAuth.signOut()` et
+      // `signInWithCredential()` qui suivra la sélection du compte.
       await _ensureInitialized();
+      if (FirebaseAuth.instance.currentUser != null) {
+        await FirebaseAuth.instance.signOut().catchError((Object e) {
+          debugPrint('Erreur Firebase signOut: $e');
+        });
+      }
       await GoogleSignIn.instance.signOut().catchError((Object e) {
         debugPrint('Erreur GoogleSignIn signOut: $e');
       });
@@ -242,9 +243,9 @@ class SocialAuthService {
   /// Sur Web / PWA, Firebase `signInWithPopup` peut mettre 8 à 30 s avant de
   /// lever `popup-closed-by-user` lorsque l'utilisateur ferme la fenêtre sans
   /// choisir de compte. Dès que la fenêtre principale retrouve le focus, on
-  /// accorde un délai suffisant (5 s) pour laisser l'échange `signInWithIdp`
-  /// aboutir sur mobile/PWA, et on vérifie `authStateChanges` / `currentUser`
-  /// avant de conclure à une annulation.
+  /// accorde un délai suffisant (12 s) pour laisser l'échange `signInWithIdp`
+  /// aboutir même sur réseau lent/mobile, et on vérifie `authStateChanges` /
+  /// `currentUser` avant de conclure à une annulation.
   static Future<String?> _awaitPopupWithFastCancel(
     Future<String?> Function() popupAction,
   ) {
@@ -253,6 +254,7 @@ class SocialAuthService {
     VoidCallback? unwatchFocus;
     _AppResumeObserver? lifecycleObserver;
     StreamSubscription<User?>? authSub;
+    var authDetected = false;
 
     void cleanup() {
       cancelTimer?.cancel();
@@ -268,15 +270,16 @@ class SocialAuthService {
     }
 
     void scheduleCancelCheck() {
-      if (completer.isCompleted) return;
+      if (completer.isCompleted || authDetected) return;
       cancelTimer?.cancel();
-      cancelTimer = Timer(const Duration(seconds: 5), () async {
-        if (completer.isCompleted) return;
+      cancelTimer = Timer(const Duration(seconds: 12), () async {
+        if (completer.isCompleted || authDetected) return;
         // Si Firebase a déjà authentifié l'utilisateur entre-temps, on récupère
-        // son jeton au lieu d'annuler faussement la connexion sur PWA.
+        // son jeton au lieu d'annuler faussement la connexion sur Web/PWA.
         final currentUser =
             Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
         if (currentUser != null) {
+          authDetected = true;
           try {
             final token = await currentUser.getIdToken(false);
             if (!completer.isCompleted && token != null && token.isNotEmpty) {
@@ -285,6 +288,7 @@ class SocialAuthService {
               return;
             }
           } catch (_) {}
+          return;
         }
         if (!completer.isCompleted) {
           cleanup();
@@ -301,9 +305,11 @@ class SocialAuthService {
           return;
         }
         if (user != null && !completer.isCompleted) {
-          // Un utilisateur vient d'être authentifié : on annule le timer
+          // Un utilisateur vient d'être authentifié : on neutralise le timer
           // d'annulation pour laisser `popupAction` finaliser proprement.
+          authDetected = true;
           cancelTimer?.cancel();
+          cancelTimer = null;
         }
       });
     }
